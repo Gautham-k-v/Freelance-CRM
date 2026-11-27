@@ -1,0 +1,71 @@
+export function formatMoney(amount) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+function toDate(value) {
+  if (value instanceof Date) return value
+  const text = String(value)
+  return new Date(text.includes("T") ? text : `${text}T00:00:00`)
+}
+
+export function formatDate(value) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(toDate(value))
+}
+
+export function formatRelative(value) {
+  const date = toDate(value)
+  const diff = Date.now() - date.getTime()
+  const day = 24 * 60 * 60 * 1000
+  if (Number.isNaN(diff) || diff < 0) return formatDate(value)
+  if (diff < day) return "Today"
+  if (diff < 2 * day) return "Yesterday"
+  if (diff < 7 * day) return `${Math.floor(diff / day)} days ago`
+  return formatDate(value)
+}
+
+export function initials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  const letters = parts.slice(0, 2).map((part) => part[0].toUpperCase())
+  return letters.join("") || "FC"
+}
+
+export function firstName(name) {
+  return String(name || "").trim().split(/\s+/)[0] || "there"
+}
+
+const BADGE_KEYS = {
+  New: "new",
+  Contacted: "contacted",
+  Qualified: "qualified",
+  Proposal: "proposal",
+  Won: "won",
+  Lost: "lost",
+  Active: "progress",
+  "In progress": "progress",
+  Review: "review",
+  Completed: "completed",
+  "On hold": "hold",
+  Paid: "paid",
+  Pending: "pending",
+  Overdue: "overdue",
+}
+
+export function badgeClass(status) {
+  return `badge badge-${BADGE_KEYS[status] || "neutral"}`
+}
+
+export function uid() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID()
+  return `id-${Date.now()}-${Math.random().toString(16).slice(2)}`
+}

@@ -1,10 +1,24 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import App from './App.jsx'
+import { StrictMode } from "react"
+import { createRoot } from "react-dom/client"
+import { BrowserRouter } from "react-router-dom"
+import App from "./App.jsx"
+import { CrmProvider } from "./context/CrmContext.jsx"
+import { checkSupabaseConnection } from "./lib/supabase.js"
+import "./index.css"
 
-createRoot(document.getElementById('root')).render(
+if (import.meta.env.DEV) {
+  checkSupabaseConnection().then((result) => {
+    const write = result.ok ? console.info : console.warn
+    write(`[Supabase] ${result.message}`)
+  })
+}
+
+createRoot(document.getElementById("root")).render(
   <StrictMode>
-    <App />
+    <BrowserRouter>
+      <CrmProvider>
+        <App />
+      </CrmProvider>
+    </BrowserRouter>
   </StrictMode>,
 )
