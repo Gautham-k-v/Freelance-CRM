@@ -11,6 +11,7 @@ import StatCard from "../components/StatCard.jsx"
 import { IconDevelopers } from "../components/icons.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { createDeveloperAccount, fetchAssignmentCounts, fetchDevelopers, saveDeveloperDetails, setDeveloperStatus } from "../lib/developersApi.js"
+import { fetchTaskCounts } from "../lib/tasksApi.js"
 import { emptyDeveloperForm, formFromDeveloper, validateDeveloperForm } from "../lib/developerValidation.js"
 
 const PAGE_SIZE = 8
@@ -19,6 +20,7 @@ export default function DevelopersAdminPage() {
   const [params] = useSearchParams()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [assignmentCounts, setAssignmentCounts] = useState(null)
+  const [taskCounts, setTaskCounts] = useState({ status: "loading", counts: {}, message: "" })
   const [query, setQuery] = useState(params.get("q") || "")
   const [status, setStatus] = useState("all")
   const [designation, setDesignation] = useState("all")
@@ -34,6 +36,7 @@ export default function DevelopersAdminPage() {
 
   function reload() {
     setResult((current) => ({ ...current, status: "loading" }))
+    setTaskCounts({ status: "loading", counts: {}, message: "" })
     fetchDevelopers().then(setResult)
   }
 
@@ -50,8 +53,10 @@ export default function DevelopersAdminPage() {
   useEffect(() => {
     if (result.status !== "ready") return undefined
     let active = true
-    fetchAssignmentCounts().then((counts) => {
-      if (active) setAssignmentCounts(counts.connected ? counts.counts : null)
+    Promise.all([fetchAssignmentCounts(), fetchTaskCounts()]).then(([assignments, tasks]) => {
+      if (!active) return
+      setAssignmentCounts(assignments.connected ? assignments.counts : null)
+      setTaskCounts(tasks.connected ? { status: "ready", counts: tasks.counts, message: "" } : { status: "error", counts: {}, message: tasks.message })
     })
     return () => {
       active = false
@@ -190,6 +195,7 @@ export default function DevelopersAdminPage() {
           </select>
         </div>
       </div>
+      {taskCounts.status === "error" ? <p className="form-banner">{taskCounts.message}</p> : null}
       {result.status === "loading" ? <p>Loading employees…</p> : null}
       {result.status === "missing" || result.status === "error" ? (
         <div className="card card-pad">
@@ -206,7 +212,7 @@ export default function DevelopersAdminPage() {
         </div>
       ) : null}
       {result.status === "ready" && pageRows.length > 0 ? (
-        <DeveloperRoster developers={pageRows} assignmentCounts={assignmentCounts} onEdit={openEdit} onStatus={(developer, next) => setConfirming({ developer, status: next })} />
+        <DeveloperRoster developers={pageRows} assignmentCounts={assignmentCounts} taskCounts={taskCounts} onEdit={openEdit} onStatus={(developer, next) => setConfirming({ developer, status: next })} />
       ) : null}
       {result.status === "ready" && visible.length > PAGE_SIZE ? (
         <div className="form-actions">

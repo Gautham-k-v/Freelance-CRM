@@ -178,6 +178,54 @@ export async function removeDeveloperAssignment(assignmentId) {
   return ""
 }
 
+export async function fetchProjectTeam(projectId) {
+  if (!supabase || projectId == null) return { connected: false, rows: [] }
+  const { data, error } = await supabase
+    .from("project_assignments")
+    .select("id, project_id, user_id, project_role, responsibility, assigned_at")
+    .eq("project_id", projectId)
+    .order("assigned_at", { ascending: false })
+  if (error) return { connected: false, rows: [] }
+  const ids = [...new Set((data ?? []).map((row) => row.user_id).filter(Boolean))]
+  const employees = ids.length ? await supabase.from("employees").select(DEVELOPER_COLUMNS).in("user_id", ids) : { data: [] }
+  const byUser = new Map((employees.data ?? []).map((row) => [row.user_id, row]))
+  const missing = ids.filter((id) => !byUser.has(id))
+  const profiles = missing.length
+    ? await supabase.from("profiles").select("id, full_name, email, phone, status, avatar_url").in("id", missing)
+    : { data: [] }
+  const profileById = new Map((profiles.data ?? []).map((row) => [row.id, row]))
+  return {
+    connected: true,
+    rows: (data ?? []).map((row) => ({
+      ...row,
+      employee: byUser.get(row.user_id) || null,
+      profile: byUser.get(row.user_id)?.profile || profileById.get(row.user_id) || null,
+    })),
+  }
+}
+
+export async function assignDevelopersToProject(projectId, userIds, projectRole, responsibility) {
+  if (!supabase) return "Supabase is not connected."
+  const ids = [...new Set(userIds.filter(Boolean))]
+  if (!ids.length) return "Choose at least one developer."
+  const { error } = await supabase.from("project_assignments").insert(
+    ids.map((userId) => ({
+      user_id: userId,
+      project_id: projectId,
+      project_role: projectRole || null,
+      responsibility: responsibility.trim() || null,
+    })),
+  )
+  if (error) {
+    if (/duplicate|unique/i.test(error.message || "")) return "One of these developers is already assigned to this project."
+    if (/PGRST205|42P01|could not find/i.test(`${error.code || ""} ${error.message || ""}`)) {
+      return "Project assignments are not set up yet. Run supabase/developer_management.sql."
+    }
+    return "The assignment could not be saved."
+  }
+  return ""
+}
+
 export async function fetchEmployeeTasks(userId) {
   if (!supabase) return { connected: false, rows: [] }
   const { data, error } = await supabase.from("tasks").select("*").limit(200)
@@ -214,7 +262,7 @@ export function taskGroups(rows) {
 }
 
 function taskAssignee(row) {
-  return row.assignee_id || row.assigned_to || row.developer_user_id || row.employee_id || null
+  return row.assignee_user_id || row.assignee_id || row.assigned_to || row.developer_user_id || row.employee_id || null
 }
 
 function developerLoadProblem(error) {

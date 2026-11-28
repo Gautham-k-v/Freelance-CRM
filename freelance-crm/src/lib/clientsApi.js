@@ -91,12 +91,14 @@ export async function fetchProjectCounts() {
 }
 
 export async function fetchProjectSummary(userId) {
-  if (!supabase) return { connected: false, total: 0, active: 0, completed: 0 }
+  const empty = { status: "error", rows: [], total: 0, active: 0, completed: 0 }
+  if (!supabase) return empty
   const { data, error } = await supabase.from("projects").select("*").eq("client_user_id", userId)
-  if (error) return { connected: false, total: 0, active: 0, completed: 0 }
+  if (error) return empty
   const rows = data ?? []
   return {
-    connected: true,
+    status: "ready",
+    rows,
     total: rows.length,
     active: rows.filter((row) => isActiveStatus(projectStatus(row))).length,
     completed: rows.filter((row) => isCompleteStatus(projectStatus(row))).length,

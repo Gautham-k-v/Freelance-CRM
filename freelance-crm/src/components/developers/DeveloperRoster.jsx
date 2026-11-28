@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom"
 import StatusBadge from "../StatusBadge.jsx"
 import { labelFor, EMPLOYMENT_TYPES } from "../../lib/developerValidation.js"
+import { emptyTaskCount } from "../../lib/tasksApi.js"
 import { formatDate } from "../../utils/format.js"
 
-export default function DeveloperRoster({ developers, assignmentCounts, onEdit, onStatus }) {
+export default function DeveloperRoster({ developers, assignmentCounts, taskCounts, onEdit, onStatus }) {
   return (
     <>
       <div className="only-cards">
@@ -18,6 +19,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, onEdit, 
             <p>{developer.profile?.email || "No email stored"}</p>
             <p>{developer.designation || "No designation stored"} · {labelFor(EMPLOYMENT_TYPES, developer.employment_type)}</p>
             <p>{countLabel(assignmentCounts, developer.user_id)} assigned projects</p>
+            <p>{taskLine(taskCounts, developer.user_id)}</p>
             <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} />
           </article>
         ))}
@@ -33,6 +35,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, onEdit, 
               <th>Type</th>
               <th>Status</th>
               <th>Projects</th>
+              <th>Tasks</th>
               <th>Joined</th>
               <th>Actions</th>
             </tr>
@@ -53,6 +56,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, onEdit, 
                   <StatusBadge status={statusLabel(developer)} />
                 </td>
                 <td>{countLabel(assignmentCounts, developer.user_id)}</td>
+                <td>{taskLine(taskCounts, developer.user_id)}</td>
                 <td>{joinedLabel(developer)}</td>
                 <td>
                   <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} />
@@ -82,6 +86,13 @@ function DeveloperActions({ developer, onEdit, onStatus }) {
 
 function statusLabel(developer) {
   return developer.profile?.status === "inactive" ? "Inactive" : "Active"
+}
+
+function taskLine(taskCounts, userId) {
+  if (!taskCounts || taskCounts.status === "loading") return "Loading tasks…"
+  if (taskCounts.status !== "ready") return "Tasks unavailable"
+  const count = taskCounts.counts[userId] || emptyTaskCount()
+  return `${count.total} total · ${count.in_progress} in progress · ${count.completed} completed`
 }
 
 function countLabel(assignmentCounts, userId) {

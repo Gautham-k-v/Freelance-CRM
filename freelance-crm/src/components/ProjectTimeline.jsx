@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { loadProjectStory } from "../lib/portalData.js"
+import { loadPeople, loadProjectStory } from "../lib/portalData.js"
 import { humanStatus, projectCreated, projectDeadline, projectStart } from "../lib/projectFields.js"
 import { formatDate, formatDateTime } from "../utils/format.js"
 
@@ -8,14 +8,18 @@ function when(value, withTime) {
   return withTime ? formatDateTime(value) : formatDate(value)
 }
 
-export default function ProjectTimeline({ project, projectRef, refreshKey = 0 }) {
+export default function ProjectTimeline({ project, projectRef, refreshKey = 0, onEditMilestone }) {
   const [story, setStory] = useState(null)
+  const [people, setPeople] = useState([])
 
   useEffect(() => {
     if (!projectRef) return undefined
     let active = true
-    loadProjectStory(projectRef).then((result) => {
-      if (active) setStory(result)
+    loadProjectStory(projectRef).then(async (result) => {
+      const authors = await loadPeople((result.updates.rows || []).map((row) => row.author_id))
+      if (!active) return
+      setStory(result)
+      setPeople(authors)
     })
     return () => {
       active = false
@@ -32,13 +36,18 @@ export default function ProjectTimeline({ project, projectRef, refreshKey = 0 })
   for (const item of milestones) {
     events.push({
       id: item.id,
+      kind: "milestone",
+      record: item,
       title: item.title,
       meta: `${humanStatus(item.status)}${item.completed_at ? ` · ${when(item.completed_at, true)}` : ""}`,
       detail: item.detail,
     })
   }
-  for (const item of story?.updates.rows ?? []) {
-    events.push({ id: item.id, title: item.body, meta: when(item.created_at, true) })
+  const updates = [...(story?.updates.rows ?? [])].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+  for (const item of updates) {
+    const author = people.find((person) => person.id === item.author_id)
+    const name = author?.full_name || author?.email || "Author unavailable"
+    events.push({ id: item.id, title: item.body, meta: `${name} · ${when(item.created_at, true)}` })
   }
   for (const item of story?.tasks.rows ?? []) {
     events.push({
@@ -60,6 +69,8 @@ export default function ProjectTimeline({ project, projectRef, refreshKey = 0 })
         <p className="stat-hint">No milestones are stored yet. Completed stages are not added automatically.</p>
       ) : null}
       {!story ? <p>Loading project history…</p> : null}
+      {story?.milestones.unavailable ? <p className="form-banner">Milestones could not be loaded.</p> : null}
+      {story?.updates.unavailable ? <p className="form-banner">Project updates could not be loaded.</p> : null}
       {story && events.length === 0 ? (
         <p>This project has no stored dates, milestones, or updates yet.</p>
       ) : (
@@ -69,6 +80,11 @@ export default function ProjectTimeline({ project, projectRef, refreshKey = 0 })
               <strong>{item.title}</strong>
               {item.meta ? <span>{item.meta}</span> : null}
               {item.detail ? <p>{item.detail}</p> : null}
+              {onEditMilestone && item.kind === "milestone" ? (
+                <button type="button" className="btn btn-ghost" onClick={() => onEditMilestone(item.record)}>
+                  Edit
+                </button>
+              ) : null}
             </li>
           ))}
         </ol>

@@ -6,6 +6,17 @@ export function formatMoney(amount) {
   }).format(amount)
 }
 
+export function formatInr(amount) {
+  const number = Number(amount)
+  if (!Number.isFinite(number)) return "—"
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(number)
+}
+
 function toDate(value) {
   if (value instanceof Date) return value
   const text = String(value)
@@ -62,13 +73,23 @@ const BADGE_KEYS = {
   Lost: "lost",
   Active: "progress",
   Inactive: "hold",
+  "To Do": "pending",
   "In progress": "progress",
+  "In Progress": "progress",
   Review: "review",
   Completed: "completed",
+  Blocked: "hold",
+  Low: "neutral",
+  Medium: "contacted",
+  High: "review",
+  Urgent: "overdue",
   "On hold": "hold",
   Paid: "paid",
   Pending: "pending",
   Overdue: "overdue",
+  Draft: "pending",
+  Sent: "progress",
+  Void: "hold",
 }
 
 export function badgeClass(status) {

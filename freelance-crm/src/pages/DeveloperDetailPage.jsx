@@ -11,12 +11,12 @@ import {
   fetchAssignableProjects,
   fetchDeveloper,
   fetchDeveloperAssignments,
-  fetchEmployeeTasks,
   fetchSalaryPayments,
   projectLabel,
   removeDeveloperAssignment,
-  taskGroups,
 } from "../lib/developersApi.js"
+import { fetchAssigneeTaskCount } from "../lib/tasksApi.js"
+import { TASK_STATUSES } from "../lib/taskValidation.js"
 import { EMPLOYMENT_TYPES, PAY_TYPES, PROJECT_ROLES, labelFor } from "../lib/developerValidation.js"
 import { isActiveStatus, projectStatus } from "../lib/projectFields.js"
 import { formatDate, formatMoney, initials } from "../utils/format.js"
@@ -40,7 +40,7 @@ export default function DeveloperDetailPage() {
   function loadRelated(userId) {
     fetchDeveloperAssignments(userId).then(setAssignments)
     fetchAssignableProjects().then(setProjects)
-    fetchEmployeeTasks(userId).then(setTasks)
+    fetchAssigneeTaskCount(userId).then(setTasks)
     fetchSalaryPayments(userId).then(setPayments)
   }
 
@@ -107,7 +107,6 @@ export default function DeveloperDetailPage() {
   const rows = assignments?.rows || []
   const activeProjects = rows.filter((row) => row.project && isActiveStatus(projectStatus(row.project))).length
   const completedProjects = completedAssignmentCount(rows)
-  const groups = taskGroups(tasks?.rows || [])
 
   return (
     <div className="stack">
@@ -222,14 +221,17 @@ export default function DeveloperDetailPage() {
       <section className="card card-pad stack">
         <h2>Tasks</h2>
         {!tasks ? <p>Loading tasks…</p> : null}
-        {tasks && !tasks.connected ? <EmptyState title="Tasks module not yet connected" text="No tasks table is available, so pending, completed, and overdue tasks are not shown." /> : null}
-        {tasks?.connected && tasks.rows.length === 0 ? <EmptyState title="No tasks assigned" text="No stored task is linked to this employee." /> : null}
-        {tasks?.connected && tasks.rows.length > 0 ? (
-          <dl className="meta-grid">
-            <Info label="Pending" value={String(groups.pending.length)} />
-            <Info label="Completed" value={String(groups.completed.length)} />
-            <Info label="Overdue" value={String(groups.overdue.length)} />
-          </dl>
+        {tasks && !tasks.connected ? <EmptyState title="Tasks could not be loaded" text={tasks.message} /> : null}
+        {tasks?.connected ? (
+          <>
+            <dl className="meta-grid">
+              <Info label="Total tasks" value={String(tasks.count.total)} />
+              {TASK_STATUSES.map(([value, label]) => (
+                <Info key={value} label={label} value={String(tasks.count[value])} />
+              ))}
+            </dl>
+            {tasks.count.total === 0 ? <p>No tasks are assigned to this employee.</p> : null}
+          </>
         ) : null}
       </section>
       <section className="card card-pad stack">

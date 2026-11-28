@@ -5,15 +5,19 @@ import {
   progressPercent,
   projectClientUser,
   projectDeadline,
+  projectBudget,
   projectDescription,
   projectDeveloperUser,
+  projectEmployerUser,
   projectName,
   projectScope,
   projectStart,
   projectStatus,
 } from "../lib/projectFields.js"
-import { formatDate } from "../utils/format.js"
+import { formatDate, formatMoney } from "../utils/format.js"
 import PersonName from "./PersonName.jsx"
+import ProjectTasks from "./projects/ProjectTasks.jsx"
+import ProjectTeam from "./projects/ProjectTeam.jsx"
 import ProjectChat from "./ProjectChat.jsx"
 import ProjectTimeline from "./ProjectTimeline.jsx"
 import { MilestoneForm, ProjectUpdateForm } from "./ProjectUpdateForm.jsx"
@@ -28,14 +32,16 @@ function Fact({ label, children }) {
   )
 }
 
-export default function ProjectDetail({ project, canManage, backTo, backLabel }) {
+export default function ProjectDetail({ project, canManage, backTo, backLabel, onEdit, leadLabel }) {
   const [refreshKey, setRefreshKey] = useState(0)
+  const [editingMilestone, setEditingMilestone] = useState(null)
   const status = projectStatus(project)
   const progress = progressPercent(project)
   const description = projectDescription(project)
   const scope = projectScope(project)
   const start = projectStart(project)
   const deadline = projectDeadline(project)
+  const budget = projectBudget(project)
 
   return (
     <div className="stack">
@@ -47,16 +53,28 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel })
           <h1>{projectName(project)}</h1>
           <p>{description || "This project row has no description yet."}</p>
         </div>
-        {status ? <StatusBadge status={humanStatus(status)} /> : null}
+        <div className="page-actions">
+          {onEdit ? (
+            <button type="button" className="btn btn-secondary" onClick={onEdit}>
+              Edit project
+            </button>
+          ) : null}
+          {status ? <StatusBadge status={humanStatus(status)} /> : null}
+        </div>
       </header>
       <section className="card card-pad stack">
         <dl className="meta-grid">
           <Fact label="Status">{status ? humanStatus(status) : null}</Fact>
           <Fact label="Progress">{progress == null ? null : `${progress}%`}</Fact>
+          <Fact label="Budget">{budget == null ? null : formatMoney(Number(budget))}</Fact>
           <Fact label="Start">{start ? formatDate(start) : null}</Fact>
           <Fact label="Expected delivery">{deadline ? formatDate(deadline) : null}</Fact>
+          {leadLabel ? <Fact label="Lead">{leadLabel}</Fact> : null}
           <Fact label="Client">
             <PersonName userId={projectClientUser(project)} empty="Not linked to a login" />
+          </Fact>
+          <Fact label="Employer">
+            <PersonName userId={projectEmployerUser(project)} empty="Not linked to a login" />
           </Fact>
           <Fact label="Developer">
             <PersonName userId={projectDeveloperUser(project)} empty="Not assigned" />
@@ -76,10 +94,26 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel })
           </div>
         ) : null}
       </section>
-      <ProjectTimeline project={project} projectRef={project.id} refreshKey={refreshKey} />
+      {canManage ? <ProjectTeam projectId={project.id} /> : null}
+      {canManage ? <ProjectTasks project={project} /> : null}
+      <ProjectTimeline
+        project={project}
+        projectRef={project.id}
+        refreshKey={refreshKey}
+        onEditMilestone={canManage ? setEditingMilestone : undefined}
+      />
       {canManage ? (
         <>
-          <MilestoneForm projectRef={project.id} onSaved={() => setRefreshKey((value) => value + 1)} />
+          <MilestoneForm
+            key={editingMilestone?.id || "new"}
+            projectRef={project.id}
+            milestone={editingMilestone}
+            onCancel={() => setEditingMilestone(null)}
+            onSaved={(next) => {
+              setEditingMilestone(next)
+              setRefreshKey((value) => value + 1)
+            }}
+          />
           <ProjectUpdateForm projectRef={project.id} onSaved={() => setRefreshKey((value) => value + 1)} />
         </>
       ) : null}

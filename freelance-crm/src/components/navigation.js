@@ -79,7 +79,10 @@ export const CLIENT_NAV = [
 
 export function navForRole(role) {
   if (role === "developer") {
-    return [{ to: "/work", label: "My work", end: true, icon: IconDashboard }]
+    return [
+      { to: "/work", label: "My work", end: true, icon: IconDashboard },
+      { to: "/work/tasks", label: "My tasks", icon: IconTasks },
+    ]
   }
   if (role === "client") {
     return CLIENT_NAV.flatMap((group) => group.items)

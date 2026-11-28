@@ -9,6 +9,7 @@ import EmployerHomePage from "./pages/EmployerHomePage.jsx"
 import EmployersAdminPage from "./pages/EmployersAdminPage.jsx"
 import DashboardPage from "./pages/DashboardPage.jsx"
 import DeveloperDetailPage from "./pages/DeveloperDetailPage.jsx"
+import DeveloperTasksPage from "./pages/DeveloperTasksPage.jsx"
 import DevelopersAdminPage from "./pages/DevelopersAdminPage.jsx"
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx"
 import LoginPage from "./pages/LoginPage.jsx"
@@ -18,7 +19,13 @@ import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
 import RoleHomePage from "./pages/RoleHomePage.jsx"
 import SettingsPage from "./pages/SettingsPage.jsx"
 import AdminMessagesPage from "./pages/AdminMessagesPage.jsx"
+import InvoiceDetailPage from "./pages/InvoiceDetailPage.jsx"
+import InvoiceEditPage from "./pages/InvoiceEditPage.jsx"
+import InvoicePrintPage from "./pages/InvoicePrintPage.jsx"
+import InvoicesAdminPage from "./pages/InvoicesAdminPage.jsx"
 import AdminProjectPage from "./pages/AdminProjectPage.jsx"
+import ProjectsAdminPage from "./pages/ProjectsAdminPage.jsx"
+import TasksAdminPage from "./pages/TasksAdminPage.jsx"
 import ClientDocumentsPage from "./pages/portal/ClientDocumentsPage.jsx"
 import ClientInvoicesPage from "./pages/portal/ClientInvoicesPage.jsx"
 import ClientMessagesPage from "./pages/portal/ClientMessagesPage.jsx"
@@ -49,22 +56,32 @@ export default function App() {
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<RequireAuth />}>
+          <Route
+            path="invoices/:invoiceId/print"
+            element={
+              <RequireRole allow={["admin"]}>
+                <InvoicePrintPage />
+              </RequireRole>
+            }
+          />
           <Route element={<AppLayout />}>
             <Route element={<RequireRole allow={["admin"]} />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="clients" element={<ClientsAdminPage />} />
               <Route path="clients/:clientId" element={<ClientDetailPage />} />
-              <Route path="projects" element={<AdminModulePage moduleKey="projects" />} />
+              <Route path="projects" element={<ProjectsAdminPage />} />
               <Route path="projects/:projectId" element={<AdminProjectPage />} />
               <Route path="developers" element={<DevelopersAdminPage />} />
               <Route path="developers/:developerId" element={<DeveloperDetailPage />} />
               <Route path="employers" element={<EmployersAdminPage />} />
               <Route path="employers/:employerId" element={<EmployerDetailPage />} />
-              <Route path="tasks" element={<AdminModulePage moduleKey="tasks" />} />
+              <Route path="tasks" element={<TasksAdminPage />} />
               <Route path="messages" element={<AdminMessagesPage />} />
               <Route path="notifications" element={<AdminModulePage moduleKey="notifications" />} />
-              <Route path="invoices" element={<AdminModulePage moduleKey="invoices" />} />
+              <Route path="invoices" element={<InvoicesAdminPage />} />
+              <Route path="invoices/:invoiceId/edit" element={<InvoiceEditPage />} />
+              <Route path="invoices/:invoiceId" element={<InvoiceDetailPage />} />
               <Route path="expenses" element={<AdminModulePage moduleKey="expenses" />} />
               <Route path="payments" element={<AdminModulePage moduleKey="payments" />} />
               <Route path="reports" element={<ReportsPage />} />
@@ -75,6 +92,14 @@ export default function App() {
               element={
                 <RequireRole allow={["developer"]}>
                   <RoleHomePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="work/tasks"
+              element={
+                <RequireRole allow={["developer"]}>
+                  <DeveloperTasksPage />
                 </RequireRole>
               }
             />

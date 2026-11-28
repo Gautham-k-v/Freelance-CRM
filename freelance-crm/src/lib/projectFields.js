@@ -37,6 +37,14 @@ export function projectClientUser(row) {
   return value(row, ["client_user_id"])
 }
 
+export function projectEmployerUser(row) {
+  return value(row, ["employer_user_id"])
+}
+
+export function projectBudget(row) {
+  return value(row, ["budget"])
+}
+
 export function projectDeveloperUser(row) {
   return value(row, ["developer_user_id", "assigned_developer_id"])
 }

@@ -4,6 +4,7 @@ import EmptyState from "../components/EmptyState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { fetchClient, fetchPaymentSummary, fetchProjectSummary } from "../lib/clientsApi.js"
+import { humanStatus, progressPercent, projectDeadline, projectName, projectStart, projectStatus } from "../lib/projectFields.js"
 import { formatDate, formatMoney, initials } from "../utils/format.js"
 
 export default function ClientDetailPage() {
@@ -75,13 +76,18 @@ export default function ClientDetailPage() {
       <section className="card card-pad stack">
         <h2>Projects</h2>
         {!projects ? <p>Loading projects…</p> : null}
-        {projects && !projects.connected ? <EmptyState title="Projects module not yet connected" text="Project rows are not linked to this client yet, so no project counts are shown." /> : null}
-        {projects?.connected ? (
-          <dl className="meta-grid">
-            <Info label="Total projects" value={String(projects.total)} />
-            <Info label="Active projects" value={String(projects.active)} />
-            <Info label="Completed projects" value={String(projects.completed)} />
-          </dl>
+        {projects?.status === "error" ? <EmptyState title="Projects could not be loaded" text="The projects linked to this client could not be read." /> : null}
+        {projects?.status === "ready" ? (
+          <>
+            <dl className="meta-grid">
+              <Info label="Total projects" value={String(projects.total)} />
+              <Info label="Active projects" value={String(projects.active)} />
+              <Info label="Completed projects" value={String(projects.completed)} />
+            </dl>
+            {projects.rows.length === 0 ? <EmptyState title="No projects assigned" text="No projects are linked to this client." /> : projects.rows.map((project) => (
+              <ClientProject key={project.id} project={project} />
+            ))}
+          </>
         ) : null}
       </section>
       <section className="card card-pad stack">
@@ -102,6 +108,35 @@ export default function ClientDetailPage() {
         <EmptyState title="No recent activity" text="No activity log is stored for clients." />
       </section>
     </div>
+  )
+}
+
+function ClientProject({ project }) {
+  const status = projectStatus(project)
+  const progress = progressPercent(project)
+  const start = projectStart(project)
+  const deadline = projectDeadline(project)
+
+  return (
+    <article className="card record-card">
+      <div className="section-title">
+        <h3>
+          <Link to={`/projects/${project.id}`}>{projectName(project)}</Link>
+        </h3>
+        {status ? <StatusBadge status={humanStatus(status)} /> : null}
+      </div>
+      <dl className="meta-grid">
+        {status ? null : <Info label="Status" value="" />}
+        <Info label="Progress" value={progress == null ? "" : `${progress}%`} />
+        <Info label="Start" value={start ? formatDate(start) : ""} />
+        <Info label="Due" value={deadline ? formatDate(deadline) : ""} />
+      </dl>
+      {progress != null ? (
+        <div className="progress-track" role="img" aria-label={`${progress}% complete`}>
+          <span className="progress-fill is-progress" style={{ width: `${progress}%` }} />
+        </div>
+      ) : null}
+    </article>
   )
 }
 
