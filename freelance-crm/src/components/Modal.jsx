@@ -4,6 +4,11 @@ import { IconX } from "./icons.jsx"
 
 export default function Modal({ title, subtitle, onClose, children }) {
   const dialogRef = useRef(null)
+  const onCloseRef = useRef(onClose)
+
+  useEffect(() => {
+    onCloseRef.current = onClose
+  }, [onClose])
 
   useEffect(() => {
     const previousFocus = document.activeElement
@@ -14,7 +19,7 @@ export default function Modal({ title, subtitle, onClose, children }) {
     field?.focus()
 
     function onKeyDown(event) {
-      if (event.key === "Escape") onClose()
+      if (event.key === "Escape") onCloseRef.current()
     }
 
     document.addEventListener("keydown", onKeyDown)
@@ -23,7 +28,7 @@ export default function Modal({ title, subtitle, onClose, children }) {
       document.removeEventListener("keydown", onKeyDown)
       if (previousFocus instanceof HTMLElement) previousFocus.focus()
     }
-  }, [onClose])
+  }, [])
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={onClose}>

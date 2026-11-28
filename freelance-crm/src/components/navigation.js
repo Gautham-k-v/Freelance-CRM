@@ -1,19 +1,92 @@
 import {
+  IconBell,
   IconClients,
   IconDashboard,
-  IconLeads,
+  IconDevelopers,
+  IconEmployers,
+  IconExpenses,
+  IconInvoices,
+  IconMessages,
   IconPayments,
+  IconProfile,
   IconProjects,
+  IconReports,
   IconSettings,
+  IconTasks,
 } from "./icons.jsx"
 
-export const NAV_ITEMS = [
-  { to: "/", label: "Dashboard", end: true, icon: IconDashboard },
-  { to: "/leads", label: "Leads", icon: IconLeads },
-  { to: "/clients", label: "Clients", icon: IconClients },
-  { to: "/projects", label: "Projects", icon: IconProjects },
-  { to: "/payments", label: "Payments", icon: IconPayments },
-  { to: "/settings", label: "Settings", icon: IconSettings },
+export const ADMIN_NAV = [
+  {
+    label: "Main",
+    items: [
+      { to: "/dashboard", label: "Dashboard", end: true, icon: IconDashboard },
+      { to: "/clients", label: "Clients", icon: IconClients },
+      { to: "/projects", label: "Projects", icon: IconProjects },
+      { to: "/developers", label: "Developers / Employees", icon: IconDevelopers },
+      { to: "/employers", label: "Employers", icon: IconEmployers },
+      { to: "/tasks", label: "Tasks", icon: IconTasks },
+    ],
+  },
+  {
+    label: "Communication",
+    items: [
+      { to: "/messages", label: "Messages", icon: IconMessages },
+      { to: "/notifications", label: "Notifications", icon: IconBell },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      { to: "/invoices", label: "Invoices", icon: IconInvoices },
+      { to: "/expenses", label: "Expenses", icon: IconExpenses },
+      { to: "/payments", label: "Salary & Payments", icon: IconPayments },
+    ],
+  },
+  {
+    label: "Analytics",
+    items: [{ to: "/reports", label: "Reports & Analytics", icon: IconReports }],
+  },
+  {
+    label: "System",
+    items: [
+      { to: "/settings", label: "Settings", icon: IconSettings },
+      { to: "/profile", label: "My Profile", icon: IconProfile },
+    ],
+  },
 ]
 
-export const MOBILE_NAV_ITEMS = NAV_ITEMS.filter((item) => item.to !== "/settings")
+export const NAV_ITEMS = ADMIN_NAV[0].items
+
+export const CLIENT_NAV = [
+  {
+    label: "Workspace",
+    items: [
+      { to: "/portal", label: "Overview", end: true, icon: IconDashboard },
+      { to: "/portal/projects", label: "My Projects", icon: IconProjects },
+      { to: "/portal/messages", label: "Messages", icon: IconMessages },
+      { to: "/portal/documents", label: "Documents", icon: IconInvoices },
+      { to: "/portal/invoices", label: "Invoices", icon: IconPayments },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { to: "/portal/notifications", label: "Notifications", icon: IconBell },
+      { to: "/portal/profile", label: "My Profile", icon: IconProfile },
+    ],
+  },
+]
+
+export function navForRole(role) {
+  if (role === "developer") {
+    return [{ to: "/work", label: "My work", end: true, icon: IconDashboard }]
+  }
+  if (role === "client") {
+    return CLIENT_NAV.flatMap((group) => group.items)
+  }
+  return NAV_ITEMS
+}
+
+export function mobileNavForRole(role) {
+  return navForRole(role).filter((item) => item.to !== "/settings")
+}

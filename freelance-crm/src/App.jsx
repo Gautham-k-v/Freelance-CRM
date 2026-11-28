@@ -1,39 +1,106 @@
-import { Navigate, Route, Routes, useLocation } from "react-router-dom"
-import AddLeadModal from "./components/AddLeadModal.jsx"
+import { Navigate, Route, Routes } from "react-router-dom"
 import AppLayout from "./components/AppLayout.jsx"
-import AddLeadPage from "./pages/AddLeadPage.jsx"
-import ClientProfilePage from "./pages/ClientProfilePage.jsx"
-import ClientsPage from "./pages/ClientsPage.jsx"
+import { GuestOnly, RequireAuth, RequireRole, RoleRedirect } from "./components/RequireAuth.jsx"
+import AdminModulePage from "./pages/AdminModulePage.jsx"
+import ClientDetailPage from "./pages/ClientDetailPage.jsx"
+import ClientsAdminPage from "./pages/ClientsAdminPage.jsx"
+import EmployerDetailPage from "./pages/EmployerDetailPage.jsx"
+import EmployerHomePage from "./pages/EmployerHomePage.jsx"
+import EmployersAdminPage from "./pages/EmployersAdminPage.jsx"
 import DashboardPage from "./pages/DashboardPage.jsx"
-import LeadsPage from "./pages/LeadsPage.jsx"
-import PaymentsPage from "./pages/PaymentsPage.jsx"
-import ProjectsPage from "./pages/ProjectsPage.jsx"
+import DeveloperDetailPage from "./pages/DeveloperDetailPage.jsx"
+import DevelopersAdminPage from "./pages/DevelopersAdminPage.jsx"
+import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx"
+import LoginPage from "./pages/LoginPage.jsx"
+import ProfilePage from "./pages/ProfilePage.jsx"
+import ReportsPage from "./pages/ReportsPage.jsx"
+import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
+import RoleHomePage from "./pages/RoleHomePage.jsx"
 import SettingsPage from "./pages/SettingsPage.jsx"
+import AdminMessagesPage from "./pages/AdminMessagesPage.jsx"
+import AdminProjectPage from "./pages/AdminProjectPage.jsx"
+import ClientDocumentsPage from "./pages/portal/ClientDocumentsPage.jsx"
+import ClientInvoicesPage from "./pages/portal/ClientInvoicesPage.jsx"
+import ClientMessagesPage from "./pages/portal/ClientMessagesPage.jsx"
+import ClientNotificationsPage from "./pages/portal/ClientNotificationsPage.jsx"
+import ClientOverviewPage from "./pages/portal/ClientOverviewPage.jsx"
+import ClientProjectPage from "./pages/portal/ClientProjectPage.jsx"
+import ClientProjectsPage from "./pages/portal/ClientProjectsPage.jsx"
 
 export default function App() {
-  const location = useLocation()
-  const background = location.state?.background
-
   return (
     <>
-      <Routes location={background || location}>
-        <Route element={<AppLayout />}>
-          <Route index element={<DashboardPage />} />
-          <Route path="leads" element={<LeadsPage />} />
-          <Route path="leads/new" element={<AddLeadPage />} />
-          <Route path="clients" element={<ClientsPage />} />
-          <Route path="clients/:clientId" element={<ClientProfilePage />} />
-          <Route path="projects" element={<ProjectsPage />} />
-          <Route path="payments" element={<PaymentsPage />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <GuestOnly>
+              <LoginPage />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <GuestOnly>
+              <ForgotPasswordPage />
+            </GuestOnly>
+          }
+        />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route element={<RequireAuth />}>
+          <Route element={<AppLayout />}>
+            <Route element={<RequireRole allow={["admin"]} />}>
+              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route path="dashboard" element={<DashboardPage />} />
+              <Route path="clients" element={<ClientsAdminPage />} />
+              <Route path="clients/:clientId" element={<ClientDetailPage />} />
+              <Route path="projects" element={<AdminModulePage moduleKey="projects" />} />
+              <Route path="projects/:projectId" element={<AdminProjectPage />} />
+              <Route path="developers" element={<DevelopersAdminPage />} />
+              <Route path="developers/:developerId" element={<DeveloperDetailPage />} />
+              <Route path="employers" element={<EmployersAdminPage />} />
+              <Route path="employers/:employerId" element={<EmployerDetailPage />} />
+              <Route path="tasks" element={<AdminModulePage moduleKey="tasks" />} />
+              <Route path="messages" element={<AdminMessagesPage />} />
+              <Route path="notifications" element={<AdminModulePage moduleKey="notifications" />} />
+              <Route path="invoices" element={<AdminModulePage moduleKey="invoices" />} />
+              <Route path="expenses" element={<AdminModulePage moduleKey="expenses" />} />
+              <Route path="payments" element={<AdminModulePage moduleKey="payments" />} />
+              <Route path="reports" element={<ReportsPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
+            <Route
+              path="work"
+              element={
+                <RequireRole allow={["developer"]}>
+                  <RoleHomePage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="company"
+              element={
+                <RequireRole allow={["employer"]}>
+                  <EmployerHomePage />
+                </RequireRole>
+              }
+            />
+            <Route path="portal" element={<RequireRole allow={["client"]} />}>
+              <Route index element={<ClientOverviewPage />} />
+              <Route path="projects" element={<ClientProjectsPage />} />
+              <Route path="projects/:projectId" element={<ClientProjectPage />} />
+              <Route path="messages" element={<ClientMessagesPage />} />
+              <Route path="documents" element={<ClientDocumentsPage />} />
+              <Route path="invoices" element={<ClientInvoicesPage />} />
+              <Route path="notifications" element={<ClientNotificationsPage />} />
+              <Route path="profile" element={<ProfilePage />} />
+            </Route>
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="*" element={<RoleRedirect />} />
+          </Route>
         </Route>
       </Routes>
-      {background ? (
-        <Routes>
-          <Route path="leads/new" element={<AddLeadModal />} />
-        </Routes>
-      ) : null}
     </>
   )
 }

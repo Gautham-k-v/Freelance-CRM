@@ -1,166 +1,196 @@
 import { Link } from "react-router-dom"
+import { useEffect, useState } from "react"
+import EmptyState from "../components/EmptyState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import StatCard from "../components/StatCard.jsx"
-import StatusBadge from "../components/StatusBadge.jsx"
-import { IconClients, IconLeads, IconPayments, IconProjects } from "../components/icons.jsx"
-import { useCrm } from "../context/CrmContext.jsx"
 import {
-  LEAD_STATUSES,
-  clientById,
-  clients,
-  payments,
-  projectById,
-  projects,
-  summarizePayments,
-} from "../data/mockData.js"
+  IconClients,
+  IconDevelopers,
+  IconEmployers,
+  IconExpenses,
+  IconPayments,
+  IconProjects,
+} from "../components/icons.jsx"
+import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { firstName, formatDate, formatMoney, formatRelative } from "../utils/format.js"
+import { loadCount, loadRows, moneyValue, recordFacts, recordTitle } from "../lib/crmAccess.js"
+import { fetchDeveloperStats } from "../lib/developersApi.js"
+import { firstName, formatMoney } from "../utils/format.js"
+
+function statValue(result) {
+  if (!result) return "…"
+  if (result.status !== "ready") return "0"
+  return String(result.count ?? 0)
+}
+
+function employeeValue(stats, key) {
+  if (!stats) return "…"
+  if (stats.status !== "ready" || stats[key] == null) return stats.status === "ready" ? "No data available" : "0"
+  return String(stats[key])
+}
+
+function employeeHint(stats, key, readyHint) {
+  if (!stats) return "Checking the database…"
+  if (stats.status !== "ready" || stats[key] == null) return "No data available"
+  return readyHint
+}
+
+function statHint(result, readyHint) {
+  if (!result) return "Checking the database…"
+  if (result.status !== "ready") return "No data available"
+  return readyHint
+}
 
 export default function DashboardPage() {
-  const { leads, activity, profile } = useCrm()
+  const { profile } = useAuth()
+  const [stats, setStats] = useState(null)
+  const [projects, setProjects] = useState({ rows: [], status: "loading" })
+  const [payments, setPayments] = useState({ rows: [], status: "loading" })
+  const [clients, setClients] = useState({ rows: [], status: "loading" })
+  const [employees, setEmployees] = useState(null)
   usePageTitle("Dashboard")
 
-  const totals = summarizePayments(payments)
-  const openLeads = leads.filter((lead) => lead.status !== "Won" && lead.status !== "Lost").length
-  const newLeads = leads.filter((lead) => lead.status === "New").length
-  const activeProjects = projects.filter((project) => project.status === "In progress" || project.status === "Review")
+  useEffect(() => {
+    let active = true
+    Promise.all([
+      loadCount("clients"),
+      loadCount("projects"),
+      fetchDeveloperStats(),
+      loadCount("employers"),
+      loadCount("expenses"),
+      loadRows("projects", { limit: 5 }),
+      loadRows("payments", { limit: 20 }),
+      loadRows("clients", { limit: 5 }),
+      loadCount("tasks"),
+    ]).then(([clients, projectCount, employeeStats, employers, expenses, projectRows, paymentRows, clientRows, tasks]) => {
+      if (!active) return
+      setEmployees(employeeStats)
+      setStats({ clients, projectCount, employers, expenses, tasks })
+      setProjects(projectRows)
+      setPayments(paymentRows)
+      setClients(clientRows)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const paymentAmounts = payments.rows.map(moneyValue).filter((value) => value != null)
+  const revenue = paymentAmounts.length ? paymentAmounts.reduce((sum, value) => sum + value, 0) : null
+  const pendingPayments = payments.rows.filter((row) => /pending|unpaid|due/i.test(String(row.status || row.state || ""))).length
+  const deadlines = projects.rows.filter((row) => row.due_date || row.deadline || row.due_on)
 
   return (
     <div className="stack">
       <PageHeader
         title="Dashboard"
-        subtitle={`Welcome back, ${firstName(profile.name)}. Here's an overview of your leads, clients, projects, and payments.`}
+        subtitle={`Welcome back, ${firstName(profile?.full_name || profile?.email || "there")}. Counts come from Supabase. Zero means nothing was returned.`}
       />
 
-      <section className="stat-grid cols-4" aria-label="Summary">
-        <StatCard icon={<IconLeads />} label="Leads" value={leads.length} hint={`${openLeads} open · ${newLeads} new`} />
-        <StatCard icon={<IconClients />} label="Clients" value={clients.length} hint="Active relationships" />
-        <StatCard icon={<IconProjects />} label="Projects" value={projects.length} hint={`${activeProjects.length} still in motion`} />
+      <section className="stat-grid admin-stats" aria-label="Summary">
+        <StatCard icon={<IconClients />} label="Total clients" value={statValue(stats?.clients)} hint={statHint(stats?.clients, "Rows in clients")} />
+        <StatCard icon={<IconProjects />} label="Active projects" value={statValue(stats?.projectCount)} hint={statHint(stats?.projectCount, "Rows in projects")} />
+        <StatCard icon={<IconDevelopers />} label="Total employees" value={employeeValue(employees, "total")} hint={employeeHint(employees, "total", "Rows in employees")} />
+        <StatCard icon={<IconDevelopers />} label="Active employees" value={employeeValue(employees, "active")} hint={employeeHint(employees, "active", "Status is active")} />
+        <StatCard icon={<IconDevelopers />} label="Inactive employees" value={employeeValue(employees, "inactive")} hint={employeeHint(employees, "inactive", "Status is inactive")} />
+        <StatCard icon={<IconDevelopers />} label="Assigned employees" value={employeeValue(employees, "assigned")} hint={employeeHint(employees, "assigned", "Employees with a project assignment")} />
+        <StatCard icon={<IconEmployers />} label="Total employers" value={statValue(stats?.employers)} hint={statHint(stats?.employers, "Rows in employers")} />
         <StatCard
           icon={<IconPayments />}
-          label="Outstanding"
-          value={formatMoney(totals.pending)}
-          hint={totals.overdue ? `${formatMoney(totals.overdue)} overdue` : "Nothing overdue"}
+          label="Total revenue"
+          value={payments.status === "loading" ? "…" : payments.status !== "ready" || revenue == null ? "No data available" : formatMoney(revenue)}
+          hint={payments.status === "ready" && revenue != null ? "Sum of amount fields on the latest payments" : "No data available"}
         />
+        <StatCard
+          icon={<IconPayments />}
+          label="Pending payments"
+          value={payments.status === "loading" ? "…" : payments.status === "ready" ? String(pendingPayments) : "0"}
+          hint={payments.status === "ready" ? "Payments whose status looks pending" : "No data available"}
+        />
+        <StatCard icon={<IconExpenses />} label="Total expenses" value={statValue(stats?.expenses)} hint={statHint(stats?.expenses, "Rows in expenses")} />
       </section>
 
-      <section className="split">
+      <section className="dash-grid">
+        <article className="card card-pad">
+          <div className="section-title">
+            <h2>Recent projects</h2>
+            <Link className="text-link" to="/projects">View projects</Link>
+          </div>
+          <RecordPreview result={projects} empty="No projects yet." />
+        </article>
+        <article className="card card-pad">
+          <div className="section-title">
+            <h2>Recent clients</h2>
+            <Link className="text-link" to="/clients">View clients</Link>
+          </div>
+          <RecordPreview result={clients} empty="No clients yet." />
+        </article>
         <article className="card card-pad">
           <div className="section-title">
             <h2>Recent activity</h2>
           </div>
-          <ul className="activity-list">
-            {activity.slice(0, 6).map((item) => (
-              <li key={item.id}>
-                <Link to={item.href}>
-                  <span className="activity-copy">
-                    <strong>{item.title}</strong>
-                    <small>{item.detail}</small>
-                  </span>
-                  <time dateTime={item.at}>{formatRelative(item.at)}</time>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <EmptyState title="No recent activity" text="No activity has been recorded." />
         </article>
-
         <article className="card card-pad">
           <div className="section-title">
-            <h2>Lead pipeline</h2>
-            <Link className="text-link" to="/leads">
-              View leads
-            </Link>
+            <h2>Upcoming deadlines</h2>
           </div>
-          <ul className="pipeline">
-            {LEAD_STATUSES.map((status) => {
-              const count = leads.filter((lead) => lead.status === status).length
-              const width = leads.length ? (count / leads.length) * 100 : 0
-              return (
-                <li key={status}>
-                  <span>{status}</span>
-                  <span className="pipeline-track">
-                    <span style={{ width: `${width}%` }} />
-                  </span>
-                  <strong>{count}</strong>
+          {projects.status === "loading" ? (
+            <p>Loading…</p>
+          ) : projects.status === "unavailable" ? (
+            <EmptyState title="Could not load deadlines" text="Supabase did not return the project list." />
+          ) : deadlines.length === 0 ? (
+            <EmptyState title="No deadlines yet" text="No project deadline is stored." />
+          ) : (
+            <ul className="plain-list">
+              {deadlines.map((row) => (
+                <li key={row.id}>
+                  <strong>{recordTitle(row)}</strong>
+                  <span>{row.due_date || row.deadline || row.due_on}</span>
                 </li>
-              )
-            })}
-          </ul>
+              ))}
+            </ul>
+          )}
         </article>
-      </section>
-
-      <section className="split">
         <article className="card card-pad">
           <div className="section-title">
-            <h2>Active projects</h2>
-            <Link className="text-link" to="/projects">
-              View projects
-            </Link>
+            <h2>Pending tasks</h2>
+            <Link className="text-link" to="/tasks">View tasks</Link>
           </div>
-          <ul className="compact-list">
-            {activeProjects.map((project) => {
-              const client = clientById(project.clientId)
-              return (
-                <li key={project.id}>
-                  <div>
-                    <strong>{project.name}</strong>
-                    <small>{client?.company}</small>
-                  </div>
-                  <div className="compact-progress">
-                    <span>{project.progress}%</span>
-                    <span className="progress-track">
-                      <span className="progress-fill is-progress" style={{ width: `${project.progress}%` }} />
-                    </span>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          {!stats ? (
+            <p>Loading…</p>
+          ) : stats.tasks?.status === "unavailable" ? (
+            <EmptyState title="Could not load tasks" text="Supabase did not return a task count." />
+          ) : stats.tasks?.status === "ready" && stats.tasks.count > 0 ? (
+            <p>{stats.tasks.count} tasks are stored for this account.</p>
+          ) : (
+            <EmptyState title="No tasks yet" text="No tasks are stored." />
+          )}
         </article>
-
         <article className="card card-pad">
           <div className="section-title">
-            <h2>Payments</h2>
-            <Link className="text-link" to="/payments">
-              View payments
-            </Link>
+            <h2>Revenue overview</h2>
+            <Link className="text-link" to="/reports">View reports</Link>
           </div>
-          <dl className="money-list">
-            <div>
-              <dt>Total revenue</dt>
-              <dd>{formatMoney(totals.total)}</dd>
-            </div>
-            <div>
-              <dt>Paid</dt>
-              <dd>{formatMoney(totals.paid)}</dd>
-            </div>
-            <div>
-              <dt>Pending</dt>
-              <dd>{formatMoney(totals.pending)}</dd>
-            </div>
-          </dl>
-          <ul className="compact-list">
-            {payments.slice(0, 3).map((payment) => {
-              const client = clientById(payment.clientId)
-              const project = projectById(payment.projectId)
-              return (
-                <li key={payment.id}>
-                  <div>
-                    <strong>{client?.company}</strong>
-                    <small>
-                      {project?.name} · {formatDate(payment.date)}
-                    </small>
-                  </div>
-                  <div className="compact-end">
-                    <strong>{formatMoney(payment.amount)}</strong>
-                    <StatusBadge status={payment.status} />
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
+          <EmptyState title="No data available" text="A revenue chart is not connected yet." />
         </article>
       </section>
     </div>
+  )
+}
+
+function RecordPreview({ result, empty }) {
+  if (result.status === "loading") return <p>Loading…</p>
+  if (result.status === "unavailable") return <EmptyState title="Could not load records" text="Supabase did not return this list." />
+  if (result.status !== "ready" || result.rows.length === 0) return <EmptyState title={empty} text="No records are stored." />
+  return (
+    <ul className="plain-list">
+      {result.rows.map((row) => (
+        <li key={row.id || recordTitle(row)}>
+          <strong>{recordTitle(row)}</strong>
+          <span>{recordFacts(row).join(" · ") || "No status fields on this row"}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

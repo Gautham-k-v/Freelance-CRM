@@ -20,6 +20,15 @@ export function formatDate(value) {
   }).format(toDate(value))
 }
 
+export function formatDateTime(value) {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(new Date(value))
+}
+
 export function formatRelative(value) {
   const date = toDate(value)
   const diff = Date.now() - date.getTime()
@@ -52,6 +61,7 @@ const BADGE_KEYS = {
   Won: "won",
   Lost: "lost",
   Active: "progress",
+  Inactive: "hold",
   "In progress": "progress",
   Review: "review",
   Completed: "completed",
@@ -63,9 +73,4 @@ const BADGE_KEYS = {
 
 export function badgeClass(status) {
   return `badge badge-${BADGE_KEYS[status] || "neutral"}`
-}
-
-export function uid() {
-  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID()
-  return `id-${Date.now()}-${Math.random().toString(16).slice(2)}`
 }

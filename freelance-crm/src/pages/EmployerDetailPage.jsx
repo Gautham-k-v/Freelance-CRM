@@ -1,0 +1,115 @@
+import { useEffect, useState } from "react"
+import { Link, useParams } from "react-router-dom"
+import EmptyState from "../components/EmptyState.jsx"
+import StatusBadge from "../components/StatusBadge.jsx"
+import { usePageTitle } from "../hooks/usePageTitle.js"
+import { fetchEmployer, fetchEmployerPayments, fetchEmployerProjects } from "../lib/employersApi.js"
+import { projectName } from "../lib/projectFields.js"
+import { formatDate, formatMoney, initials } from "../utils/format.js"
+
+export default function EmployerDetailPage() {
+  const { employerId } = useParams()
+  const [employer, setEmployer] = useState(null)
+  const [state, setState] = useState("loading")
+  const [projects, setProjects] = useState(null)
+  const [payments, setPayments] = useState(null)
+  usePageTitle(employer?.profile?.full_name || "Employer")
+
+  useEffect(() => {
+    let active = true
+    fetchEmployer(employerId).then((result) => {
+      if (!active) return
+      if (result.status !== "ready") {
+        setState(result.status === "missing" ? "missing" : "error")
+        return
+      }
+      setEmployer(result.row)
+      setState("ready")
+      fetchEmployerProjects(result.row.user_id).then((summary) => {
+        if (active) setProjects(summary)
+      })
+      fetchEmployerPayments(result.row.user_id).then((summary) => {
+        if (active) setPayments(summary)
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [employerId])
+
+  if (state === "loading") return <p>Loading employer…</p>
+  if (state !== "ready") {
+    return (
+      <div className="card card-pad">
+        <EmptyState title="Employer unavailable" text="This employer could not be loaded from Supabase." />
+      </div>
+    )
+  }
+
+  const profile = employer.profile || {}
+  const status = profile.status === "inactive" ? "Inactive" : "Active"
+
+  return (
+    <div className="stack">
+      <Link className="text-link" to="/employers">Back to employers</Link>
+      <section className="card card-pad profile-hero">
+        <span className="avatar lg">{initials(profile.full_name || profile.email)}</span>
+        <div className="profile-ident">
+          <h1>{profile.full_name || "Unnamed employer"}</h1>
+          <p>{profile.email || "No email stored"}</p>
+          <StatusBadge status={status} />
+        </div>
+      </section>
+      <section className="card card-pad stack">
+        <h2>Company</h2>
+        <dl className="meta-grid">
+          <Info label="Phone" value={profile.phone} />
+          <Info label="Company" value={employer.company_name} />
+          <Info label="Website" value={employer.website} />
+          <Info label="Address" value={employer.address} />
+          <Info label="Status" value={status} />
+          <Info label="Created" value={employer.created_at ? formatDate(employer.created_at) : ""} />
+        </dl>
+        <h2>Company description</h2>
+        <p>{employer.company_description || "No company description is stored."}</p>
+        <h2>Notes</h2>
+        <p>{employer.notes || "No notes are stored."}</p>
+      </section>
+      <section className="card card-pad stack">
+        <h2>Developers</h2>
+        <EmptyState title="Developers are not linked" text="There is no database link from a developer to an employer yet, so no developer list is shown." />
+      </section>
+      <section className="card card-pad stack">
+        <h2>Projects</h2>
+        {!projects ? <p>Loading projects…</p> : null}
+        {projects && !projects.connected ? <EmptyState title="Projects are not linked" text="Project rows do not have an employer field yet, so no projects are shown." /> : null}
+        {projects?.connected && projects.rows.length === 0 ? <EmptyState title="No projects yet" text="No projects are stored for this employer." /> : null}
+        {projects?.connected && projects.rows.length > 0 ? (
+          <ul className="plain-list">
+            {projects.rows.map((project) => (
+              <li key={project.id}>
+                <strong>{projectName(project)}</strong>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+      <section className="card card-pad stack">
+        <h2>Financial information</h2>
+        {!payments ? <p>Loading payments…</p> : null}
+        {payments && !payments.connected ? <EmptyState title="No linked payments" text="Payment rows are not linked to this employer yet, so no amounts are shown." /> : null}
+        {payments?.connected && payments.total == null ? <EmptyState title="No amounts stored" text="Linked payment rows do not include an amount yet." /> : null}
+        {payments?.connected && payments.total != null ? <p>{formatMoney(payments.total)} recorded</p> : null}
+      </section>
+    </div>
+  )
+}
+
+function Info({ label, value }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value || "Not stored"}</dd>
+    </div>
+  )
+}

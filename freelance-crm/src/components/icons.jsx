@@ -142,3 +142,92 @@ export function IconArrowLeft() {
     </Icon>
   )
 }
+
+export function IconMenu() {
+  return (
+    <Icon>
+      <path d="M4 7h16M4 12h16M4 17h16" />
+    </Icon>
+  )
+}
+
+export function IconDevelopers() {
+  return (
+    <Icon>
+      <path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2" />
+      <circle cx="9.5" cy="7" r="3" />
+      <path d="M19 8v6M16 11h6" />
+    </Icon>
+  )
+}
+
+export function IconEmployers() {
+  return (
+    <Icon>
+      <path d="M4 20V6l8-3 8 3v14" />
+      <path d="M9 20v-6h6v6" />
+    </Icon>
+  )
+}
+
+export function IconTasks() {
+  return (
+    <Icon>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="m8 12 2.5 2.5L16 9" />
+    </Icon>
+  )
+}
+
+export function IconMessages() {
+  return (
+    <Icon>
+      <path d="M5 17.5 3.5 21 8 19a8.5 8.5 0 1 0-3-1.5Z" />
+    </Icon>
+  )
+}
+
+export function IconInvoices() {
+  return (
+    <Icon>
+      <path d="M7 3h8l4 4v14H7Z" />
+      <path d="M15 3v4h4M9 12h6M9 16h6" />
+    </Icon>
+  )
+}
+
+export function IconExpenses() {
+  return (
+    <Icon>
+      <path d="M4 7h16v12H4Z" />
+      <path d="M8 7V5h8v2M12 11v4M10 13h4" />
+    </Icon>
+  )
+}
+
+export function IconReports() {
+  return (
+    <Icon>
+      <path d="M4 19V5M4 19h16" />
+      <path d="M8 15v-4M12 15V8M16 15v-6" />
+    </Icon>
+  )
+}
+
+export function IconProfile() {
+  return (
+    <Icon>
+      <circle cx="12" cy="8" r="3" />
+      <path d="M5 19a7 7 0 0 1 14 0" />
+    </Icon>
+  )
+}
+
+export function IconLogout() {
+  return (
+    <Icon>
+      <path d="M10 7V5h9v14h-9v-2" />
+      <path d="M13 12H4M7 9l-3 3 3 3" />
+    </Icon>
+  )
+}

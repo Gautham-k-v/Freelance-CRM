@@ -1,10 +1,14 @@
 import { NavLink } from "react-router-dom"
-import { MOBILE_NAV_ITEMS } from "./navigation.js"
+import { useAuth } from "../context/AuthContext.jsx"
+import { mobileNavForRole } from "./navigation.js"
 
 export default function MobileNav() {
+  const { profile } = useAuth()
+  const items = mobileNavForRole(profile?.role)
+
   return (
     <nav className="mobile-nav" aria-label="Mobile">
-      {MOBILE_NAV_ITEMS.map((item) => {
+      {items.map((item) => {
         const ItemIcon = item.icon
         return (
           <NavLink

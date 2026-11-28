@@ -1,24 +1,29 @@
 import { useEffect, useRef, useState } from "react"
-import { Link, useLocation, useNavigate } from "react-router-dom"
-import { useCrm } from "../context/CrmContext.jsx"
-import { formatRelative, initials } from "../utils/format.js"
-import { IconBell } from "./icons.jsx"
+import { Link, useNavigate } from "react-router-dom"
+import { useAuth } from "../context/AuthContext.jsx"
+import { homeForRole, roleLabel } from "../lib/roles.js"
+import { initials } from "../utils/format.js"
+import { IconBell, IconMenu } from "./icons.jsx"
 import SearchInput from "./SearchInput.jsx"
 
-export default function Header() {
-  const { profile, activity, leadQuery, setLeadQuery } = useCrm()
-  const [open, setOpen] = useState(false)
-  const panelRef = useRef(null)
+export default function Header({ onOpenNav }) {
+  const { profile: account, signOut } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const menuRef = useRef(null)
   const navigate = useNavigate()
-  const location = useLocation()
+  const accountName = account?.full_name || account?.email || "Account"
+  const isAdmin = account?.role === "admin"
+  const isClient = account?.role === "client"
+  const usesDrawer = isAdmin || isClient
 
   useEffect(() => {
-    if (!open) return undefined
+    if (!menuOpen) return undefined
     function onPointerDown(event) {
-      if (!panelRef.current?.contains(event.target)) setOpen(false)
+      if (!menuRef.current?.contains(event.target)) setMenuOpen(false)
     }
     function onKeyDown(event) {
-      if (event.key === "Escape") setOpen(false)
+      if (event.key === "Escape") setMenuOpen(false)
     }
     document.addEventListener("mousedown", onPointerDown)
     document.addEventListener("keydown", onKeyDown)
@@ -26,65 +31,77 @@ export default function Header() {
       document.removeEventListener("mousedown", onPointerDown)
       document.removeEventListener("keydown", onKeyDown)
     }
-  }, [open])
+  }, [menuOpen])
 
   function onSearch(value) {
-    setLeadQuery(value)
-    if (value && !location.pathname.startsWith("/leads")) navigate("/leads")
+    setSearch(value)
+    const query = value.trim()
+    navigate(query ? `/clients?q=${encodeURIComponent(query)}` : "/clients")
   }
 
   return (
     <header className="topbar">
-      <Link to="/" className="brand brand-mobile">
+      {usesDrawer ? (
+        <button type="button" className="icon-btn menu-btn" aria-label="Open menu" onClick={onOpenNav}>
+          <IconMenu />
+        </button>
+      ) : null}
+      <Link to={homeForRole(account?.role)} className="brand brand-mobile">
         <span className="brand-mark">F</span>
         <strong>Freelance CRM</strong>
       </Link>
-      <div className="topbar-search">
-        <SearchInput
-          id="header-search"
-          label="Search leads"
-          value={leadQuery}
-          onChange={onSearch}
-          placeholder="Search leads"
-        />
-      </div>
+      {isAdmin ? (
+        <div className="topbar-search">
+          <SearchInput
+            id="header-search"
+            label="Search clients"
+            value={search}
+            onChange={onSearch}
+            placeholder="Search clients"
+          />
+        </div>
+      ) : (
+        <div className="topbar-search" />
+      )}
       <div className="topbar-actions">
-        <div className="notif" ref={panelRef}>
+        {isAdmin || isClient ? (
+          <Link to={isClient ? "/portal/notifications" : "/notifications"} className="icon-btn" aria-label="Notifications">
+            <IconBell />
+          </Link>
+        ) : null}
+        <div className="notif" ref={menuRef}>
           <button
             type="button"
-            className="icon-btn bell-wrap"
-            aria-label="Recent activity"
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
+            className="user-chip"
+            aria-label="Account menu"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((value) => !value)}
           >
-            <IconBell />
-            <span className="bell-dot" />
+            <span className="avatar">{initials(accountName)}</span>
+            <span className="user-meta">
+              <strong>{accountName}</strong>
+              <small>{roleLabel(account?.role)}</small>
+            </span>
           </button>
-          {open ? (
-            <div className="notif-pop">
-              <p className="notif-title">Recent activity</p>
-              <ul>
-                {activity.slice(0, 5).map((item) => (
-                  <li key={item.id}>
-                    <Link to={item.href} onClick={() => setOpen(false)}>
-                      <strong>{item.title}</strong>
-                      <span>
-                        {item.detail} · {formatRelative(item.at)}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+          {menuOpen ? (
+            <div className="notif-pop account-menu">
+              <p className="notif-title">{roleLabel(account?.role)}</p>
+              <Link to="/settings" onClick={() => setMenuOpen(false)}>
+                <strong>Account settings</strong>
+              </Link>
+              <button
+                type="button"
+                onClick={async () => {
+                  setMenuOpen(false)
+                  await signOut()
+                  navigate("/login", { replace: true })
+                }}
+              >
+                Sign out
+              </button>
             </div>
           ) : null}
         </div>
-        <Link to="/settings" className="user-chip" aria-label="Account settings">
-          <span className="avatar">{initials(profile.name)}</span>
-          <span className="user-meta">
-            <strong>{profile.name}</strong>
-            <small>Freelancer</small>
-          </span>
-        </Link>
       </div>
     </header>
   )

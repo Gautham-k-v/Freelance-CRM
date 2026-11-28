@@ -39,12 +39,39 @@ export function getSupabaseConfigError() {
   return invalidUrlMessage()
 }
 
+const authStorage = {
+  getItem(key) {
+    return chosenStore().getItem(key)
+  },
+  setItem(key, value) {
+    const keep = chosenStore()
+    const other = keep === localStorage ? sessionStorage : localStorage
+    other.removeItem(key)
+    keep.setItem(key, value)
+  },
+  removeItem(key) {
+    localStorage.removeItem(key)
+    sessionStorage.removeItem(key)
+  },
+}
+
+function chosenStore() {
+  return localStorage.getItem("crm-auth-remember") === "0" ? sessionStorage : localStorage
+}
+
 function createSupabaseClient() {
   const configError = getSupabaseConfigError()
   if (configError) return null
 
   try {
-    return createClient(supabaseUrl, supabaseAnonKey)
+    return createClient(supabaseUrl, supabaseAnonKey, {
+      auth: {
+        storage: authStorage,
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+      },
+    })
   } catch {
     console.error("[Supabase] The client could not be created.")
     return null

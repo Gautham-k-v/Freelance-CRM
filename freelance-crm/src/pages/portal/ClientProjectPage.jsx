@@ -1,0 +1,50 @@
+import { useEffect, useState } from "react"
+import { useParams } from "react-router-dom"
+import EmptyState from "../../components/EmptyState.jsx"
+import ProjectDetail from "../../components/ProjectDetail.jsx"
+import { usePageTitle } from "../../hooks/usePageTitle.js"
+import { projectName } from "../../lib/projectFields.js"
+import { supabase } from "../../lib/supabase.js"
+
+export default function ClientProjectPage() {
+  const { projectId } = useParams()
+  const [project, setProject] = useState(null)
+  const [state, setState] = useState("loading")
+  usePageTitle(project ? projectName(project) : "Project")
+
+  useEffect(() => {
+    if (!supabase || !projectId) return undefined
+    let active = true
+    supabase
+      .from("projects")
+      .select("*")
+      .eq("id", projectId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error || !data) {
+          setState("missing")
+          return
+        }
+        setProject(data)
+        setState("ready")
+      })
+    return () => {
+      active = false
+    }
+  }, [projectId])
+
+  if (state === "loading") return <p>Loading this project…</p>
+  if (state === "missing") {
+    return (
+      <div className="card card-pad">
+        <EmptyState
+          title="Project unavailable"
+          text="This project is not shared with the signed-in client. Opening another client’s project id does not reveal it."
+        />
+      </div>
+    )
+  }
+
+  return <ProjectDetail project={project} canManage={false} backTo="/portal/projects" backLabel="Back to my projects" />
+}
