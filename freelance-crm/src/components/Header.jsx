@@ -164,9 +164,11 @@ export default function Header({ onOpenNav }) {
           {menuOpen ? (
             <div className="notif-pop account-menu">
               <p className="notif-title">{roleLabel(account?.role)}</p>
-              <Link to="/settings" onClick={() => setMenuOpen(false)}>
-                <strong>Account settings</strong>
-              </Link>
+              {account?.role === "employer" ? null : (
+                <Link to="/settings" onClick={() => setMenuOpen(false)}>
+                  <strong>Account settings</strong>
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={async () => {

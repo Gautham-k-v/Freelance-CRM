@@ -835,13 +835,15 @@ img {
 }
 
 .meta-grid dt,
-.detail-list dt {
+.detail-list dt,
+.employer-facts dt {
   color: var(--muted);
   font-size: 12px;
 }
 
 .meta-grid dd,
-.detail-list dd {
+.detail-list dd,
+.employer-facts dd {
   margin: 2px 0 0;
   font-size: 14px;
   font-weight: 500;
@@ -1812,6 +1814,47 @@ button.record-card.is-selected {
 .filter-row {
   display: grid;
   gap: 12px;
+}
+
+.employer-filters,
+.employer-facts {
+  display: grid;
+  gap: 12px;
+}
+
+.employer-facts {
+  margin: 0;
+}
+
+@media (min-width: 640px) {
+  .employer-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 800px) {
+  .employer-filters {
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+
+  .employer-filters .search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  .employer-facts {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+
+  .employer-filters {
+    grid-template-columns: minmax(0, 1.4fr) minmax(160px, 0.8fr) minmax(160px, 0.8fr);
+  }
+
+  .employer-filters .search {
+    grid-column: auto;
+  }
 }
 
 .timeline {

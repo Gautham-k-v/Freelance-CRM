@@ -88,6 +88,9 @@ export function navForRole(role) {
   if (role === "client") {
     return CLIENT_NAV.flatMap((group) => group.items)
   }
+  if (role === "employer") {
+    return [{ to: "/company", label: "Company", end: true, icon: IconDashboard }]
+  }
   return NAV_ITEMS
 }
 

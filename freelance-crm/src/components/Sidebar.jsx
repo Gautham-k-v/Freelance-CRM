@@ -10,6 +10,7 @@ export default function Sidebar({ open = false, onNavigate }) {
   const navigate = useNavigate()
   const isAdmin = account?.role === "admin"
   const isClient = account?.role === "client"
+  const isEmployer = account?.role === "employer"
   const groups = isAdmin ? ADMIN_NAV : isClient ? CLIENT_NAV : [{ label: "", items: navForRole(account?.role) }]
   const accountName = account?.full_name || account?.email || "Account"
 
@@ -49,7 +50,7 @@ export default function Sidebar({ open = false, onNavigate }) {
             })}
           </div>
         ))}
-        {isAdmin || isClient ? (
+        {isAdmin || isClient || isEmployer ? (
           <button type="button" className="nav-link sign-out" onClick={logout}>
             <IconLogout />
             <span>Logout</span>
@@ -57,7 +58,7 @@ export default function Sidebar({ open = false, onNavigate }) {
         ) : null}
       </nav>
       <NavLink
-        to={isAdmin ? "/profile" : isClient ? "/portal/profile" : "/settings"}
+        to={isAdmin ? "/profile" : isClient ? "/portal/profile" : isEmployer ? "/company" : "/settings"}
         className={({ isActive }) => (isActive ? "sidebar-user is-active" : "sidebar-user")}
         onClick={onNavigate}
       >

@@ -58,6 +58,12 @@ export function progressPercent(row) {
   return Math.max(0, Math.min(100, Math.round(percent)))
 }
 
+export function storedProgress(value) {
+  if (value == null || value === "") return "Not stored"
+  const number = Number(value)
+  return Number.isFinite(number) ? `${number}%` : "Not stored"
+}
+
 export function humanStatus(status) {
   if (status == null || status === "") return ""
   const text = String(status).replaceAll("_", " ")
