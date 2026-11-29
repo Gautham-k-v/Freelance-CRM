@@ -1,0 +1,350 @@
+-- Task activity notifications.
+-- Run this file once in the Supabase SQL Editor after supabase/notifications_system.sql
+-- and supabase/tasks_management.sql. Project assignments and projects.developer_user_id
+-- must already exist.
+-- It is safe to run again. It replaces only public.tasks_notify_activity and its trigger.
+-- It does not change task policies, tasks_guard_developer_update, tasks_sync_project_progress,
+-- project progress, invoice triggers, or notification policies.
+-- It does not grant execute on public.create_notification.
+-- It does not insert sample rows.
+
+begin;
+
+do $$
+declare
+  missing text;
+begin
+  if to_regclass('public.tasks') is null then
+    raise exception 'public.tasks was not found. Run supabase/tasks_management.sql first.';
+  end if;
+  if to_regclass('public.notifications') is null
+    or to_regprocedure('public.create_notification(uuid,uuid,text,integer,text,text,text,text,text,text)') is null
+  then
+    raise exception 'public.notifications or public.create_notification(...) was not found. Run supabase/notifications_system.sql first.';
+  end if;
+  if to_regclass('public.profiles') is null
+    or to_regclass('public.projects') is null
+    or to_regclass('public.project_assignments') is null
+  then
+    raise exception 'Task notifications need profiles, projects, and project_assignments. This file does not create them.';
+  end if;
+
+  with needed(table_name, column_name, udt_name) as (
+    values
+      ('tasks', 'id', 'uuid'),
+      ('tasks', 'title', 'text'),
+      ('tasks', 'project_id', 'int4'),
+      ('tasks', 'assignee_user_id', 'uuid'),
+      ('tasks', 'status', 'text'),
+      ('tasks', 'priority', 'text'),
+      ('tasks', 'due_date', 'date'),
+      ('tasks', 'updated_at', 'timestamptz'),
+      ('profiles', 'id', 'uuid'),
+      ('profiles', 'role', 'text'),
+      ('profiles', 'status', 'text'),
+      ('projects', 'id', 'int4'),
+      ('projects', 'developer_user_id', 'uuid'),
+      ('project_assignments', 'project_id', 'int4'),
+      ('project_assignments', 'user_id', 'uuid')
+  )
+  select needed.table_name || '.' || needed.column_name
+    into missing
+  from needed
+  where not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = needed.table_name
+      and column_name = needed.column_name
+      and udt_name = needed.udt_name
+  )
+  limit 1;
+
+  if missing is not null then
+    raise exception 'public.% does not have the expected type. Task notifications were not created.', missing;
+  end if;
+
+  if not exists (
+    select 1
+    from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'projects'
+      and column_name = 'name'
+      and udt_name in ('text', 'varchar')
+  ) then
+    raise exception 'public.projects.name was not found as text. Task notifications were not created.';
+  end if;
+end $$;
+
+-- Foreign-key cascades run inside PostgreSQL RI triggers. A direct task write
+-- fires this trigger at depth 1. A project delete or a profile delete reaches
+-- the task through that RI trigger, so this trigger then sees a depth above 1.
+-- The project-progress trigger is a sibling on the same statement, not a parent,
+-- and does not increase this depth.
+create or replace function public.tasks_notify_activity()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  actor uuid := auth.uid();
+  actor_role text;
+  task_row_id uuid;
+  project_ref integer;
+  assignee uuid;
+  task_title text;
+  task_status text;
+  row_updated timestamptz;
+  project_label text;
+  stamp text;
+  event_name text;
+  title_prefix text;
+  detail text;
+  audience text := 'none';
+  recipient_id uuid;
+  notification_title text;
+  notification_body text;
+  dedupe_key text;
+  link_path text;
+  room integer;
+  label text;
+  priority_label text;
+  status_label text;
+  parts text[];
+begin
+  if tg_op is null or tg_op not in ('INSERT', 'UPDATE', 'DELETE') then
+    raise exception 'tasks_notify_activity can only run as a trigger.';
+  end if;
+
+  if actor is null or pg_trigger_depth() > 1 then
+    return null;
+  end if;
+
+  select role into actor_role from public.profiles where id = actor;
+
+  if tg_op = 'DELETE' then
+    task_row_id := old.id;
+    project_ref := old.project_id;
+    assignee := old.assignee_user_id;
+    task_title := old.title;
+    task_status := old.status;
+    row_updated := old.updated_at;
+    if assignee is not null then
+      audience := 'developer';
+      event_name := 'task.deleted';
+      title_prefix := 'Deleted: ';
+      detail := 'This task was deleted.';
+    end if;
+  elsif tg_op = 'INSERT' then
+    task_row_id := new.id;
+    project_ref := new.project_id;
+    assignee := new.assignee_user_id;
+    task_title := new.title;
+    task_status := new.status;
+    row_updated := new.updated_at;
+    if assignee is not null then
+      audience := 'developer';
+      event_name := 'task.assigned';
+      title_prefix := 'Assigned: ';
+      detail := 'This task was assigned to you.';
+    end if;
+  else
+    task_row_id := new.id;
+    project_ref := new.project_id;
+    assignee := new.assignee_user_id;
+    task_title := new.title;
+    task_status := new.status;
+    row_updated := new.updated_at;
+
+    if old.assignee_user_id is distinct from new.assignee_user_id and new.assignee_user_id is not null then
+      audience := 'developer';
+      event_name := 'task.assigned';
+      title_prefix := 'Assigned: ';
+      detail := 'This task was assigned to you.';
+    elsif old.status is distinct from new.status then
+      event_name := 'task.status';
+      status_label := case new.status
+        when 'todo' then 'To do'
+        when 'in_progress' then 'In progress'
+        when 'review' then 'Review'
+        when 'completed' then 'Completed'
+        when 'blocked' then 'Blocked'
+        else 'Updated'
+      end;
+      if new.status = 'completed' then
+        title_prefix := 'Completed: ';
+        detail := 'This task was marked completed.';
+      else
+        title_prefix := 'Status: ';
+        detail := 'The status is now ' || status_label || '.';
+      end if;
+      if actor_role = 'developer' then
+        audience := 'admins';
+      elsif actor_role = 'admin' then
+        audience := 'developer';
+      end if;
+    elsif actor_role = 'admin'
+      and old.assignee_user_id is not distinct from new.assignee_user_id
+      and old.status is not distinct from new.status
+      and (
+        old.title is distinct from new.title
+        or old.priority is distinct from new.priority
+        or old.due_date is distinct from new.due_date
+      )
+    then
+      audience := 'developer';
+      event_name := 'task.updated';
+      title_prefix := 'Updated: ';
+      priority_label := case new.priority
+        when 'low' then 'Low'
+        when 'medium' then 'Medium'
+        when 'high' then 'High'
+        when 'urgent' then 'Urgent'
+        else 'Updated'
+      end;
+      parts := array[]::text[];
+      if old.title is distinct from new.title then
+        parts := parts || 'The title was changed.';
+      end if;
+      if old.priority is distinct from new.priority then
+        parts := parts || ('Priority is now ' || priority_label || '.');
+      end if;
+      if old.due_date is distinct from new.due_date then
+        if new.due_date is null then
+          parts := parts || 'The due date was removed.';
+        else
+          parts := parts || ('The due date is now ' || to_char(new.due_date, 'YYYY-MM-DD') || '.');
+        end if;
+      end if;
+      detail := array_to_string(parts, ' ');
+    end if;
+  end if;
+
+  if audience = 'none' or event_name is null or detail is null then
+    return null;
+  end if;
+
+  select nullif(btrim(name), '') into project_label
+  from public.projects
+  where id = project_ref;
+  if project_label is not null then
+    detail := detail || ' Project: ' || left(project_label, 160) || '.';
+  end if;
+  if char_length(detail) > 2000 then
+    detail := left(detail, 1999) || '…';
+  end if;
+
+  label := nullif(btrim(coalesce(task_title, '')), '');
+  if label is null then
+    label := 'Task';
+  end if;
+  room := 160 - char_length(title_prefix);
+  if room < 1 then
+    notification_title := left(title_prefix, 160);
+  else
+    if char_length(label) > room then
+      if room = 1 then
+        label := '…';
+      else
+        label := left(label, room - 1) || '…';
+      end if;
+    end if;
+    notification_title := title_prefix || label;
+  end if;
+
+  stamp := coalesce(
+    (extract(epoch from row_updated) * 1000000)::bigint,
+    (extract(epoch from timezone('utc', now())) * 1000000)::bigint
+  )::text;
+
+  if audience = 'admins' then
+    for recipient_id in
+      select id
+      from public.profiles
+      where role = 'admin'
+        and status = 'active'
+        and id is distinct from actor
+    loop
+      dedupe_key := 'task_status:' || task_row_id::text || ':' || recipient_id::text || ':' || task_status || ':' || stamp;
+      perform public.create_notification(
+        recipient_id,
+        actor,
+        event_name,
+        project_ref,
+        'tasks',
+        task_row_id::text,
+        notification_title,
+        detail,
+        '/tasks',
+        dedupe_key
+      );
+    end loop;
+    return null;
+  end if;
+
+  if assignee is null or assignee = actor then
+    return null;
+  end if;
+
+  if not exists (
+    select 1
+    from public.profiles
+    where id = assignee
+      and role = 'developer'
+      and status = 'active'
+      and id is distinct from actor
+      and (
+        exists (
+          select 1
+          from public.project_assignments
+          where user_id = assignee
+            and project_id = project_ref
+        )
+        or exists (
+          select 1
+          from public.projects
+          where id = project_ref
+            and developer_user_id = assignee
+        )
+      )
+  ) then
+    return null;
+  end if;
+
+  if event_name = 'task.assigned' then
+    dedupe_key := 'task_assign:' || task_row_id::text || ':' || assignee::text || ':' || stamp;
+  elsif event_name = 'task.updated' then
+    dedupe_key := 'task_update:' || task_row_id::text || ':' || assignee::text || ':' || stamp;
+  elsif event_name = 'task.deleted' then
+    dedupe_key := 'task_delete:' || task_row_id::text || ':' || assignee::text || ':' || stamp;
+  else
+    dedupe_key := 'task_status:' || task_row_id::text || ':' || assignee::text || ':' || task_status || ':' || stamp;
+  end if;
+
+  link_path := '/work/tasks';
+  notification_body := detail;
+  perform public.create_notification(
+    assignee,
+    actor,
+    event_name,
+    project_ref,
+    'tasks',
+    task_row_id::text,
+    notification_title,
+    notification_body,
+    link_path,
+    dedupe_key
+  );
+  return null;
+end;
+$$;
+
+revoke all on function public.tasks_notify_activity() from public, anon, authenticated;
+
+drop trigger if exists tasks_notify_activity on public.tasks;
+create trigger tasks_notify_activity
+  after insert or update or delete on public.tasks
+  for each row execute function public.tasks_notify_activity();
+
+commit;

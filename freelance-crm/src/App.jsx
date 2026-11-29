@@ -10,6 +10,7 @@ import EmployersAdminPage from "./pages/EmployersAdminPage.jsx"
 import ExpensesAdminPage from "./pages/ExpensesAdminPage.jsx"
 import DashboardPage from "./pages/DashboardPage.jsx"
 import DeveloperDetailPage from "./pages/DeveloperDetailPage.jsx"
+import DeveloperNotificationsPage from "./pages/DeveloperNotificationsPage.jsx"
 import DeveloperTasksPage from "./pages/DeveloperTasksPage.jsx"
 import DevelopersAdminPage from "./pages/DevelopersAdminPage.jsx"
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx"
@@ -102,6 +103,14 @@ export default function App() {
               element={
                 <RequireRole allow={["developer"]}>
                   <DeveloperTasksPage />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="work/notifications"
+              element={
+                <RequireRole allow={["developer"]}>
+                  <DeveloperNotificationsPage />
                 </RequireRole>
               }
             />

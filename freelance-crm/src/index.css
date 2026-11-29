@@ -672,6 +672,40 @@ img {
   justify-content: center;
 }
 
+
+.bell-link {
+  position: relative;
+}
+
+.bell-count {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--indigo);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.activity-chip {
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--text);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 .row-actions {
   display: flex;
   justify-content: flex-end;
@@ -1675,6 +1709,42 @@ button.record-card.is-selected {
 .plain-list span {
   color: var(--muted);
   font-size: 13px;
+}
+
+
+.notice-section {
+  display: grid;
+  gap: 12px;
+}
+
+.notice-section h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.section-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notice-list li {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.notice-list li.is-unread strong,
+.notice-list li.is-unread a {
+  font-weight: 700;
+}
+
+.notice-list p {
+  margin: 0;
+  font-size: 14px;
 }
 
 .limit-note {

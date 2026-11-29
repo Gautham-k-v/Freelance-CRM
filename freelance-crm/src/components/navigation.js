@@ -82,6 +82,7 @@ export function navForRole(role) {
     return [
       { to: "/work", label: "My work", end: true, icon: IconDashboard },
       { to: "/work/tasks", label: "My tasks", icon: IconTasks },
+      { to: "/work/notifications", label: "Notifications", icon: IconBell },
     ]
   }
   if (role === "client") {
