@@ -13,9 +13,10 @@ import {
 } from "../components/icons.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { loadCount, loadRows, moneyValue, recordFacts, recordTitle } from "../lib/crmAccess.js"
+import { loadCount, loadRows, recordFacts, recordTitle } from "../lib/crmAccess.js"
 import { fetchDeveloperStats } from "../lib/developersApi.js"
-import { firstName, formatMoney } from "../utils/format.js"
+import { fetchRecordedInvoiceRevenue } from "../lib/invoicesApi.js"
+import { firstName, formatInr } from "../utils/format.js"
 
 function statValue(result) {
   if (!result) return "…"
@@ -46,6 +47,7 @@ export default function DashboardPage() {
   const [stats, setStats] = useState(null)
   const [projects, setProjects] = useState({ rows: [], status: "loading" })
   const [payments, setPayments] = useState({ rows: [], status: "loading" })
+  const [revenue, setRevenue] = useState({ status: "loading", amount: null })
   const [clients, setClients] = useState({ rows: [], status: "loading" })
   const [employees, setEmployees] = useState(null)
   usePageTitle("Dashboard")
@@ -75,8 +77,16 @@ export default function DashboardPage() {
     }
   }, [])
 
-  const paymentAmounts = payments.rows.map(moneyValue).filter((value) => value != null)
-  const revenue = paymentAmounts.length ? paymentAmounts.reduce((sum, value) => sum + value, 0) : null
+  useEffect(() => {
+    let active = true
+    fetchRecordedInvoiceRevenue().then((next) => {
+      if (active) setRevenue(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const pendingPayments = payments.rows.filter((row) => /pending|unpaid|due/i.test(String(row.status || row.state || ""))).length
   const deadlines = projects.rows.filter((row) => row.due_date || row.deadline || row.due_on)
 
@@ -98,8 +108,8 @@ export default function DashboardPage() {
         <StatCard
           icon={<IconPayments />}
           label="Total revenue"
-          value={payments.status === "loading" ? "…" : payments.status !== "ready" || revenue == null ? "No data available" : formatMoney(revenue)}
-          hint={payments.status === "ready" && revenue != null ? "Sum of amount fields on the latest payments" : "No data available"}
+          value={revenue.status === "loading" ? "…" : revenue.status !== "ready" || revenue.amount == null ? "No data available" : formatInr(revenue.amount)}
+          hint={revenue.status === "ready" && revenue.amount != null ? "Sum of recorded invoice payments" : "No data available"}
         />
         <StatCard
           icon={<IconPayments />}
