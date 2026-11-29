@@ -32,7 +32,7 @@ export default function PortalProjectCard({ project, to }) {
       <dl className="meta-grid compact">
         <div>
           <dt>Progress</dt>
-          <dd>{progress == null ? "Not stored" : `${progress}%`}</dd>
+          <dd>{progress == null ? "No tasks yet" : `${progress}%`}</dd>
         </div>
         <div>
           <dt>Developer</dt>

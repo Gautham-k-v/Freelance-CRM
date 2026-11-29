@@ -127,7 +127,7 @@ function ClientProject({ project }) {
       </div>
       <dl className="meta-grid">
         {status ? null : <Info label="Status" value="" />}
-        <Info label="Progress" value={progress == null ? "" : `${progress}%`} />
+        <Info label="Progress" value={progress == null ? "No tasks yet" : `${progress}%`} />
         <Info label="Start" value={start ? formatDate(start) : ""} />
         <Info label="Due" value={deadline ? formatDate(deadline) : ""} />
       </dl>

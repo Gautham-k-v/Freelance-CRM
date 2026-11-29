@@ -17,7 +17,6 @@ export function emptyProjectForm() {
     clientUserId: "",
     employerUserId: "",
     scope: "",
-    progress: "",
   }
 }
 
@@ -33,7 +32,6 @@ export function formFromProject(project) {
     clientUserId: project?.client_user_id || "",
     employerUserId: project?.employer_user_id || "",
     scope: project?.scope || "",
-    progress: project?.progress == null ? "" : String(project.progress),
   }
 }
 
@@ -46,12 +44,6 @@ export function validateProjectForm(form, choices) {
   const budget = Number(String(form.budget ?? "").trim())
   if (String(form.budget ?? "").trim() === "" || !Number.isFinite(budget) || budget < 0) {
     errors.budget = "Budget is required and must be a valid number that is zero or greater."
-  }
-
-  const progressText = String(form.progress ?? "").trim()
-  if (progressText) {
-    const progress = Number(progressText)
-    if (!Number.isInteger(progress) || progress < 0 || progress > 100) errors.progress = "Progress must be a whole number from 0 to 100."
   }
 
   if (form.startDate && form.deadline && form.deadline < form.startDate) {
@@ -68,7 +60,6 @@ export function validateProjectForm(form, choices) {
 }
 
 export function projectPayload(form) {
-  const progressText = String(form.progress ?? "").trim()
   return {
     name: String(form.name || "").trim(),
     lead_id: Number(form.leadId),
@@ -80,7 +71,6 @@ export function projectPayload(form) {
     client_user_id: form.clientUserId || null,
     employer_user_id: form.employerUserId || null,
     scope: String(form.scope || "").trim() || null,
-    progress: progressText ? Number(progressText) : null,
   }
 }
 

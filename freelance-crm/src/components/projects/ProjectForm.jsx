@@ -38,9 +38,6 @@ export default function ProjectForm({ form, errors, saving, choices, submitLabel
             ))}
           </select>
         </Field>
-        <Field id="project-progress" label="Progress" error={errors.progress}>
-          <input id="project-progress" inputMode="numeric" value={form.progress} placeholder="0–100" onChange={(event) => onChange("progress", event.target.value)} />
-        </Field>
         <Field id="project-start" label="Start date" error={errors.startDate}>
           <input id="project-start" type="date" value={form.startDate} onChange={(event) => onChange("startDate", event.target.value)} />
         </Field>
@@ -71,6 +68,7 @@ export default function ProjectForm({ form, errors, saving, choices, submitLabel
           <textarea id="project-scope" value={form.scope} onChange={(event) => onChange("scope", event.target.value)} />
         </Field>
       </div>
+      <p className="stat-hint">Progress is calculated from completed tasks. It is not edited on this form.</p>
       {choices.message ? <p className="form-banner">{choices.message}</p> : null}
       {!choices.ready ? <p className="stat-hint">Loading leads, clients, and employers…</p> : null}
       {choices.ready && choices.leads.length === 0 ? <p className="form-banner">No leads are stored yet. A project needs an existing lead.</p> : null}

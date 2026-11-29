@@ -65,7 +65,7 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel, o
       <section className="card card-pad stack">
         <dl className="meta-grid">
           <Fact label="Status">{status ? humanStatus(status) : null}</Fact>
-          <Fact label="Progress">{progress == null ? null : `${progress}%`}</Fact>
+          <Fact label="Progress">{progress == null ? "No tasks yet" : `${progress}%`}</Fact>
           <Fact label="Budget">{budget == null ? null : formatMoney(Number(budget))}</Fact>
           <Fact label="Start">{start ? formatDate(start) : null}</Fact>
           <Fact label="Expected delivery">{deadline ? formatDate(deadline) : null}</Fact>
@@ -82,6 +82,7 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel, o
         </dl>
         <h2>Scope of work</h2>
         <p>{scope || "Scope of work is not stored on this project yet."}</p>
+        <p className="stat-hint">Calculated from completed tasks.</p>
         {progress != null ? (
           <div className="progress">
             <div className="progress-label">
