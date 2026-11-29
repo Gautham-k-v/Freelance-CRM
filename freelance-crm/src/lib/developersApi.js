@@ -167,14 +167,42 @@ export async function assignDeveloperToProject(userId, projectId, projectRole, r
     }
     return "The assignment could not be saved."
   }
-  await supabase.from("projects").update({ developer_user_id: userId }).eq("id", projectId)
   return ""
 }
 
 export async function removeDeveloperAssignment(assignmentId) {
   if (!supabase) return "Supabase is not connected."
+  const existing = await supabase
+    .from("project_assignments")
+    .select("id, project_id, user_id")
+    .eq("id", assignmentId)
+    .maybeSingle()
+  if (existing.error || !existing.data) return "The assignment could not be removed."
+
+  const project = await supabase
+    .from("projects")
+    .select("id, developer_user_id")
+    .eq("id", existing.data.project_id)
+    .maybeSingle()
+  if (project.error) return "The project link could not be checked, so the assignment was kept."
+
+  const removedUserId = existing.data.user_id
+  const columnMatches = Boolean(removedUserId && project.data && String(project.data.developer_user_id) === String(removedUserId))
+  if (columnMatches) {
+    const cleared = await supabase
+      .from("projects")
+      .update({ developer_user_id: null })
+      .eq("id", existing.data.project_id)
+      .eq("developer_user_id", removedUserId)
+    if (cleared.error) return "The project link could not be cleared, so the assignment was kept."
+  }
+
   const { error } = await supabase.from("project_assignments").delete().eq("id", assignmentId)
-  if (error) return "The assignment could not be removed."
+  if (error) {
+    return columnMatches
+      ? "The project link was cleared where it matched this employee, but the assignment could not be removed."
+      : "The assignment could not be removed."
+  }
   return ""
 }
 

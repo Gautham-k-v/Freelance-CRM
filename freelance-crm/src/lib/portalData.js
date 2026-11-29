@@ -50,12 +50,11 @@ export async function unreadByProject(userId) {
 }
 
 export async function rememberProjectMember(userId, role, recordId) {
-  if (!supabase || (role !== "client" && role !== "developer")) return ""
-  const column = role === "client" ? "client_user_id" : "developer_user_id"
-  const { error } = await supabase.from("projects").update({ [column]: userId }).eq("id", recordId)
+  if (!supabase || role !== "client") return ""
+  const { error } = await supabase.from("projects").update({ client_user_id: userId }).eq("id", recordId)
   if (!error) return ""
   if (error.code === "PGRST204" || /column|schema cache/i.test(error.message || "")) {
-    return "Access was granted. Run supabase/client_portal.sql so the project stores which client and developer belong to it."
+    return "Access was granted. Run supabase/client_portal.sql so the project stores which client belongs to it."
   }
   return ""
 }

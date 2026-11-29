@@ -1,6 +1,7 @@
 -- Tasks for the Freelance CRM.
 -- Run this entire file once in the Supabase SQL Editor after the project and profile tables exist.
--- It is safe to run again: the table, keys, indexes, and policies are created only when missing.
+-- It is safe to run again. Running it again replaces the public.tasks policies.
+-- The developer read rule below stays limited to that developer's own assigned tasks.
 -- It creates public.tasks only.
 -- It does not change projects, profiles, task_updates, project_assignments, or can_read_record.
 -- It does not change existing policies on other tables.
@@ -198,10 +199,21 @@ revoke all on public.tasks from authenticated;
 revoke all on public.tasks from service_role;
 grant select, insert, update, delete on public.tasks to authenticated;
 
+-- Developers read only tasks assigned to themselves, and only when they can read the project.
+-- Admins read every task. Every other role reads the tasks on a project that role can read.
 drop policy if exists tasks_select on public.tasks;
 create policy tasks_select on public.tasks
   for select to authenticated
-  using (public.can_read_record('projects', project_id::text));
+  using (
+    case
+      when public.is_admin() then true
+      when public.app_role() = 'developer' then
+        assignee_user_id = auth.uid()
+        and public.can_read_record('projects', project_id::text)
+      else
+        public.can_read_record('projects', project_id::text)
+    end
+  );
 
 drop policy if exists tasks_admin_insert on public.tasks;
 create policy tasks_admin_insert on public.tasks
