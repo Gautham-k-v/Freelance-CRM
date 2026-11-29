@@ -180,6 +180,7 @@ create policy project_messages_insert on public.project_messages
   for insert to authenticated
   with check (
     author_id = auth.uid()
+    and public.app_role() is distinct from 'employer'
     and public.can_read_record('projects', project_ref)
   );
 
