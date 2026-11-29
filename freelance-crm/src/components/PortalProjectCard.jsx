@@ -4,13 +4,11 @@ import {
   progressPercent,
   projectDeadline,
   projectDescription,
-  projectDeveloperUser,
   projectName,
   projectStart,
   projectStatus,
 } from "../lib/projectFields.js"
 import { formatDate } from "../utils/format.js"
-import PersonName from "./PersonName.jsx"
 import StatusBadge from "./StatusBadge.jsx"
 
 export default function PortalProjectCard({ project, to }) {
@@ -33,12 +31,6 @@ export default function PortalProjectCard({ project, to }) {
         <div>
           <dt>Progress</dt>
           <dd>{progress == null ? "No tasks yet" : `${progress}%`}</dd>
-        </div>
-        <div>
-          <dt>Developer</dt>
-          <dd>
-            <PersonName userId={projectDeveloperUser(project)} />
-          </dd>
         </div>
         <div>
           <dt>Start</dt>

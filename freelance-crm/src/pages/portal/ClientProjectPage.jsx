@@ -46,5 +46,5 @@ export default function ClientProjectPage() {
     )
   }
 
-  return <ProjectDetail project={project} canManage={false} backTo="/portal/projects" backLabel="Back to my projects" />
+  return <ProjectDetail project={project} canManage={false} showInternal={false} backTo="/portal/projects" backLabel="Back to my projects" />
 }

@@ -16,6 +16,7 @@ import {
 } from "../lib/projectFields.js"
 import { formatDate, formatMoney } from "../utils/format.js"
 import PersonName from "./PersonName.jsx"
+import ClientProjectTeam from "./projects/ClientProjectTeam.jsx"
 import ProjectTasks from "./projects/ProjectTasks.jsx"
 import ProjectTeam from "./projects/ProjectTeam.jsx"
 import ProjectChat from "./ProjectChat.jsx"
@@ -32,7 +33,7 @@ function Fact({ label, children }) {
   )
 }
 
-export default function ProjectDetail({ project, canManage, backTo, backLabel, onEdit, leadLabel }) {
+export default function ProjectDetail({ project, canManage, backTo, backLabel, onEdit, leadLabel, showInternal = true }) {
   const [refreshKey, setRefreshKey] = useState(0)
   const [editingMilestone, setEditingMilestone] = useState(null)
   const status = projectStatus(project)
@@ -66,19 +67,23 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel, o
         <dl className="meta-grid">
           <Fact label="Status">{status ? humanStatus(status) : null}</Fact>
           <Fact label="Progress">{progress == null ? "No tasks yet" : `${progress}%`}</Fact>
-          <Fact label="Budget">{budget == null ? null : formatMoney(Number(budget))}</Fact>
+          {showInternal ? <Fact label="Budget">{budget == null ? null : formatMoney(Number(budget))}</Fact> : null}
           <Fact label="Start">{start ? formatDate(start) : null}</Fact>
           <Fact label="Expected delivery">{deadline ? formatDate(deadline) : null}</Fact>
           {leadLabel ? <Fact label="Lead">{leadLabel}</Fact> : null}
           <Fact label="Client">
             <PersonName userId={projectClientUser(project)} empty="Not linked to a login" />
           </Fact>
-          <Fact label="Employer">
-            <PersonName userId={projectEmployerUser(project)} empty="Not linked to a login" />
-          </Fact>
-          <Fact label="Developer">
-            <PersonName userId={projectDeveloperUser(project)} empty="Not assigned" />
-          </Fact>
+          {showInternal ? (
+            <Fact label="Employer">
+              <PersonName userId={projectEmployerUser(project)} empty="Not linked to a login" />
+            </Fact>
+          ) : null}
+          {showInternal ? (
+            <Fact label="Developer">
+              <PersonName userId={projectDeveloperUser(project)} empty="Not assigned" />
+            </Fact>
+          ) : null}
         </dl>
         <h2>Scope of work</h2>
         <p>{scope || "Scope of work is not stored on this project yet."}</p>
@@ -96,6 +101,7 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel, o
         ) : null}
       </section>
       {canManage ? <ProjectTeam projectId={project.id} /> : null}
+      {showInternal ? null : <ClientProjectTeam projectId={project.id} />}
       {canManage ? <ProjectTasks project={project} /> : null}
       <ProjectTimeline
         project={project}

@@ -24,6 +24,28 @@ export function loadProjectStory(projectRef) {
   ]).then(([updates, milestones, tasks]) => ({ updates, milestones, tasks }))
 }
 
+export async function fetchClientProjectTeam(projectId) {
+  if (!supabase || projectId == null) return { status: "error", rows: [] }
+  const [assignments, names] = await Promise.all([
+    supabase
+      .from("project_assignments")
+      .select("id, user_id, project_role")
+      .eq("project_id", projectId)
+      .order("assigned_at", { ascending: false }),
+    supabase.rpc("project_assignee_names", { target_project_id: String(projectId) }),
+  ])
+  if (assignments.error || names.error) return { status: "error", rows: [] }
+  const nameById = new Map((names.data ?? []).map((row) => [row.user_id, row.full_name || ""]))
+  return {
+    status: "ready",
+    rows: (assignments.data ?? []).map((row) => ({
+      id: row.id,
+      role: row.project_role || "",
+      name: nameById.get(row.user_id) || "",
+    })),
+  }
+}
+
 export async function loadPeople(ids) {
   const unique = [...new Set(ids.filter(Boolean).map(String))]
   if (!supabase || unique.length === 0) return []
