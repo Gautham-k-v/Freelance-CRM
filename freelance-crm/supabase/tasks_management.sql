@@ -2,6 +2,7 @@
 -- Run this entire file once in the Supabase SQL Editor after the project and profile tables exist.
 -- It is safe to run again. Running it again replaces the public.tasks policies.
 -- The developer read rule below stays limited to that developer's own assigned tasks.
+-- A client cannot read tasks. Running this file again keeps that rule.
 -- It creates public.tasks only.
 -- It does not change projects, profiles, task_updates, project_assignments, or can_read_record.
 -- It does not change existing policies on other tables.
@@ -199,8 +200,9 @@ revoke all on public.tasks from authenticated;
 revoke all on public.tasks from service_role;
 grant select, insert, update, delete on public.tasks to authenticated;
 
+-- Admins read every task.
 -- Developers read only tasks assigned to themselves, and only when they can read the project.
--- Admins read every task. Every other role reads the tasks on a project that role can read.
+-- Clients cannot read tasks. Other roles still read tasks on a project that role can read.
 drop policy if exists tasks_select on public.tasks;
 create policy tasks_select on public.tasks
   for select to authenticated
@@ -210,6 +212,7 @@ create policy tasks_select on public.tasks
       when public.app_role() = 'developer' then
         assignee_user_id = auth.uid()
         and public.can_read_record('projects', project_id::text)
+      when public.app_role() = 'client' then false
       else
         public.can_read_record('projects', project_id::text)
     end

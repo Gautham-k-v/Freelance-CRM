@@ -7,8 +7,8 @@
 -- It does not change can_read_record, projects, project_assignments, or task_updates.
 -- It does not insert, update, or delete any rows.
 --
--- Running supabase/tasks_management.sql again recreates the old tasks_select policy.
--- Run this file again after that.
+-- supabase/tasks_management.sql installs this same tasks_select rule.
+-- Running either file keeps clients from reading tasks.
 
 begin;
 
@@ -31,6 +31,7 @@ create policy tasks_select on public.tasks
       when public.app_role() = 'developer' then
         assignee_user_id = auth.uid()
         and public.can_read_record('projects', project_id::text)
+      when public.app_role() = 'client' then false
       else
         public.can_read_record('projects', project_id::text)
     end
