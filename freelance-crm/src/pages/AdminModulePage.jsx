@@ -76,14 +76,6 @@ const MODULES = {
     empty: "No invoices yet.",
     missing: "No invoices yet.",
   },
-  expenses: {
-    title: "Expenses",
-    description: "Money spent on the studio.",
-    action: "Add expense",
-    table: "expenses",
-    empty: "No expenses recorded.",
-    missing: "No expenses recorded.",
-  },
   payments: {
     title: "Salary & Payments",
     description: "Payments the admin account is allowed to read.",

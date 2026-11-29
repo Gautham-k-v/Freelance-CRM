@@ -7,6 +7,7 @@ import ClientsAdminPage from "./pages/ClientsAdminPage.jsx"
 import EmployerDetailPage from "./pages/EmployerDetailPage.jsx"
 import EmployerHomePage from "./pages/EmployerHomePage.jsx"
 import EmployersAdminPage from "./pages/EmployersAdminPage.jsx"
+import ExpensesAdminPage from "./pages/ExpensesAdminPage.jsx"
 import DashboardPage from "./pages/DashboardPage.jsx"
 import DeveloperDetailPage from "./pages/DeveloperDetailPage.jsx"
 import DeveloperTasksPage from "./pages/DeveloperTasksPage.jsx"
@@ -82,7 +83,7 @@ export default function App() {
               <Route path="invoices" element={<InvoicesAdminPage />} />
               <Route path="invoices/:invoiceId/edit" element={<InvoiceEditPage />} />
               <Route path="invoices/:invoiceId" element={<InvoiceDetailPage />} />
-              <Route path="expenses" element={<AdminModulePage moduleKey="expenses" />} />
+              <Route path="expenses" element={<ExpensesAdminPage />} />
               <Route path="payments" element={<AdminModulePage moduleKey="payments" />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="profile" element={<ProfilePage />} />
