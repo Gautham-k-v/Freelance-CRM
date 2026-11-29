@@ -15,7 +15,7 @@ import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loadCount, loadRows, recordFacts, recordTitle } from "../lib/crmAccess.js"
 import { fetchDeveloperStats } from "../lib/developersApi.js"
-import { fetchRecordedInvoiceRevenue, fetchSentInvoiceOutstanding } from "../lib/invoicesApi.js"
+import { fetchRecordedInvoiceRevenue, fetchRecordedInvoiceRevenueByMonth, fetchSentInvoiceOutstanding } from "../lib/invoicesApi.js"
 import { firstName, formatInr } from "../utils/format.js"
 
 function statValue(result) {
@@ -54,6 +54,7 @@ export default function DashboardPage() {
   const [projects, setProjects] = useState({ rows: [], status: "loading" })
   const [revenue, setRevenue] = useState({ status: "loading", amount: null })
   const [pending, setPending] = useState({ status: "loading", amount: null })
+  const [overview, setOverview] = useState({ status: "loading", months: [] })
   const [clients, setClients] = useState({ rows: [], status: "loading" })
   const [employees, setEmployees] = useState(null)
   usePageTitle("Dashboard")
@@ -95,6 +96,16 @@ export default function DashboardPage() {
     let active = true
     fetchSentInvoiceOutstanding().then((next) => {
       if (active) setPending(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchRecordedInvoiceRevenueByMonth().then((next) => {
+      if (active) setOverview(next)
     })
     return () => {
       active = false
@@ -195,11 +206,38 @@ export default function DashboardPage() {
             <h2>Revenue overview</h2>
             <Link className="text-link" to="/reports">View reports</Link>
           </div>
-          <EmptyState title="No data available" text="A revenue chart is not connected yet." />
+          {overview.status === "loading" ? <p>Loading…</p> : null}
+          {overview.status === "error" ? (
+            <EmptyState title="Unable to load revenue overview" text={overview.message || "Unable to load revenue overview."} />
+          ) : null}
+          {overview.status === "ready" && overview.months.length === 0 ? (
+            <EmptyState title="No recorded invoice payments yet" text="Recorded invoice payments will appear here by month." />
+          ) : null}
+          {overview.status === "ready" && overview.months.length > 0 ? (
+            <div className="stack">
+              {overview.months.map((month) => (
+                <div key={month.key}>
+                  <div className="progress-label">
+                    <span>{month.label}</span>
+                    <span>{formatInr(month.amount)}</span>
+                  </div>
+                  <div className="progress-track" role="img" aria-label={`${month.label}, ${formatInr(month.amount)}`}>
+                    <span className="progress-fill" style={{ width: `${monthShare(month.amount, overview.months)}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
         </article>
       </section>
     </div>
   )
+}
+
+function monthShare(amount, months) {
+  const max = Math.max(...months.map((month) => month.amount))
+  if (!Number.isFinite(max) || max <= 0) return 0
+  return Math.max(1, Math.round((amount / max) * 100))
 }
 
 function RecordPreview({ result, empty }) {

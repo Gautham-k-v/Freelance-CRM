@@ -120,6 +120,47 @@ export async function fetchRecordedInvoiceRevenue() {
   }
 }
 
+export async function fetchRecordedInvoiceRevenueByMonth() {
+  if (!supabase) return { status: "error", months: [], message: "Unable to load revenue overview." }
+  const totals = new Map()
+  let from = 0
+  for (;;) {
+    const page = await supabase
+      .from("invoice_payments")
+      .select("amount, paid_on")
+      .eq("status", "recorded")
+      .order("id", { ascending: true })
+      .range(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) return { status: "error", months: [], message: "Unable to load revenue overview." }
+    const rows = page.data ?? []
+    for (const row of rows) {
+      const cents = paymentPaise(row.amount)
+      const month = paymentMonth(row.paid_on)
+      if (cents == null || !month) return { status: "error", months: [], message: "Unable to load revenue overview." }
+      totals.set(month, (totals.get(month) || 0) + cents)
+    }
+    if (rows.length < RECORDED_PAYMENT_PAGE) break
+    from += RECORDED_PAYMENT_PAGE
+  }
+  const months = [...totals.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, paise]) => ({ key, label: monthLabel(key), amount: paise / 100 }))
+  return { status: "ready", months, message: "" }
+}
+
+function paymentMonth(value) {
+  const match = /^(\d{4})-(\d{2})/.exec(String(value || ""))
+  if (!match) return ""
+  const month = Number(match[2])
+  if (month < 1 || month > 12) return ""
+  return `${match[1]}-${match[2]}`
+}
+
+function monthLabel(key) {
+  const [year, month] = key.split("-")
+  return new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(new Date(Number(year), Number(month) - 1, 1))
+}
+
 function paymentPaise(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return null
