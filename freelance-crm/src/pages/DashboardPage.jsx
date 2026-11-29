@@ -24,6 +24,12 @@ function statValue(result) {
   return String(result.count ?? 0)
 }
 
+function expenseValue(result) {
+  if (!result) return "…"
+  if (result.status !== "ready") return "No data available"
+  return String(result.count ?? 0)
+}
+
 function employeeValue(stats, key) {
   if (!stats) return "…"
   if (stats.status !== "ready" || stats[key] == null) return stats.status === "ready" ? "No data available" : "0"
@@ -124,7 +130,7 @@ export default function DashboardPage() {
           value={pending.status === "loading" ? "…" : pending.status !== "ready" || pending.amount == null ? "No data available" : formatInr(pending.amount)}
           hint={pending.status === "ready" && pending.amount != null ? "Outstanding balance on sent invoices" : "No data available"}
         />
-        <StatCard icon={<IconExpenses />} label="Total expenses" value={statValue(stats?.expenses)} hint={statHint(stats?.expenses, "Rows in expenses")} />
+        <StatCard icon={<IconExpenses />} label="Expense records" value={expenseValue(stats?.expenses)} hint={statHint(stats?.expenses, "Rows in expenses")} />
       </section>
 
       <section className="dash-grid">
