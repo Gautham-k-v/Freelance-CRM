@@ -3,15 +3,8 @@ import EmptyState from "../../components/EmptyState.jsx"
 import PageHeader from "../../components/PageHeader.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
-import { INVOICE_PAYMENT_METHODS, fetchClientInvoices } from "../../lib/invoicesApi.js"
+import { INVOICE_PAYMENT_METHODS, fetchClientInvoices, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, outstandingPaise, recordedPaise } from "../../lib/invoicesApi.js"
 import { formatDate, formatInr } from "../../utils/format.js"
-
-const INVOICE_STATUS_LABELS = {
-  draft: "Draft",
-  sent: "Sent",
-  paid: "Paid",
-  void: "Void",
-}
 
 const METHOD_LABELS = Object.fromEntries(INVOICE_PAYMENT_METHODS)
 
@@ -53,14 +46,17 @@ export default function ClientInvoicesPage() {
 }
 
 function ClientInvoice({ invoice }) {
-  const paid = recordedCents(invoice.payments)
-  const total = moneyCents(invoice.total_amount)
-  const outstanding = total == null ? null : total - paid
+  const paid = recordedPaise(invoice.payments)
+  const outstanding = outstandingPaise(invoice.total_amount, paid)
+  const display = paid == null ? invoice.status : invoiceDisplayStatus(invoice, paid)
   return (
     <article className="card card-pad stack">
       <div className="section-title">
         <h2>{invoice.invoice_number || "Invoice"}</h2>
-        <StatusBadge status={INVOICE_STATUS_LABELS[invoice.status] || invoice.status || "Invoice"} />
+        <span className="card-actions">
+          <StatusBadge status={invoiceDisplayLabel(display)} />
+          {paid != null && invoiceIsOverdue(invoice, paid) ? <StatusBadge status="Overdue" /> : null}
+        </span>
       </div>
       <dl className="meta-grid">
         <Info label="Issue date" value={invoice.issue_date ? formatDate(invoice.issue_date) : "—"} />
@@ -100,20 +96,6 @@ function Info({ label, value }) {
       <dd>{value}</dd>
     </div>
   )
-}
-
-function recordedCents(rows) {
-  return rows.reduce((sum, row) => {
-    if (row.status !== "recorded") return sum
-    const cents = moneyCents(row.amount)
-    return cents == null ? sum : sum + cents
-  }, 0)
-}
-
-function moneyCents(value) {
-  const number = Number(value)
-  if (!Number.isFinite(number)) return null
-  return Math.round(number * 100)
 }
 
 function formatCents(cents) {

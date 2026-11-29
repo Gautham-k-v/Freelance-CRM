@@ -70,21 +70,23 @@ export default function ReportsPage() {
     <div className="stack">
       <PageHeader
         title="Reports & Analytics"
-        subtitle="Project, client, and milestone-payment counts come from Supabase. Revenue is the monthly total of recorded invoice payments."
+        subtitle="Revenue is money collected from recorded invoice payments. Void invoices and void payment rows are excluded. Milestone payment records are a separate count and are not added to that revenue."
       />
       <section className="stat-grid cols-3" aria-label="Report totals">
         <StatCard icon={<IconProjects />} label="Projects" value={countValue(counts?.[0])} hint={countHint(counts?.[0], "Rows in projects")} />
         <StatCard icon={<IconClients />} label="Clients" value={countValue(counts?.[1])} hint={countHint(counts?.[1], "Rows in clients")} />
-        <StatCard icon={<IconPayments />} label="Milestone Payment Records" value={countValue(counts?.[2])} hint={countHint(counts?.[2], "Rows in milestone payments")} />
+        <StatCard icon={<IconPayments />} label="Milestone Payment Records" value={countValue(counts?.[2])} hint={countHint(counts?.[2], "Legacy milestone payment rows. Not included in invoice revenue.")} />
       </section>
       <article className="card card-pad stack">
         <h2>Revenue</h2>
+        <p className="stat-hint">Collected revenue from recorded invoice payments, by the payment date. Void invoices and void payment rows are excluded.</p>
         {revenue.status === "loading" ? <p>Loading…</p> : null}
         {revenue.status === "error" ? (
           <EmptyState title="Unable to load revenue" text="Recorded invoice payments could not be loaded." />
         ) : null}
+        {revenue.status === "ready" && revenue.warning && revenue.months.length > 0 ? <p className="stat-hint">{revenue.warning}</p> : null}
         {revenue.status === "ready" && revenue.months.length === 0 ? (
-          <EmptyState title="No recorded invoice payments yet" text="Recorded invoice payments will appear here by month." />
+          <EmptyState title="No recorded invoice payments yet" text={revenue.warning || "Recorded invoice payments will appear here by month."} />
         ) : null}
         {revenue.status === "ready" && revenue.months.length > 0 ? (
           <div className="stack">

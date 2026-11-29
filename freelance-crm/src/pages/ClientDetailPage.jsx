@@ -3,16 +3,17 @@ import { Link, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { fetchClient, fetchPaymentSummary, fetchProjectSummary } from "../lib/clientsApi.js"
+import { fetchClient, fetchProjectSummary } from "../lib/clientsApi.js"
+import { fetchClientInvoiceSummary } from "../lib/invoicesApi.js"
 import { humanStatus, progressPercent, projectDeadline, projectName, projectStart, projectStatus } from "../lib/projectFields.js"
-import { formatDate, formatMoney, initials } from "../utils/format.js"
+import { formatDate, formatInr, initials } from "../utils/format.js"
 
 export default function ClientDetailPage() {
   const { clientId } = useParams()
   const [client, setClient] = useState(null)
   const [state, setState] = useState("loading")
   const [projects, setProjects] = useState(null)
-  const [payments, setPayments] = useState(null)
+  const [invoices, setInvoices] = useState(null)
   usePageTitle(client?.profile?.full_name || "Client")
 
   useEffect(() => {
@@ -28,8 +29,8 @@ export default function ClientDetailPage() {
       fetchProjectSummary(result.row.user_id).then((summary) => {
         if (active) setProjects(summary)
       })
-      fetchPaymentSummary(result.row.user_id).then((summary) => {
-        if (active) setPayments(summary)
+      fetchClientInvoiceSummary(result.row.user_id).then((summary) => {
+        if (active) setInvoices(summary)
       })
     })
     return () => {
@@ -91,15 +92,21 @@ export default function ClientDetailPage() {
         ) : null}
       </section>
       <section className="card card-pad stack">
-        <h2>Financial information</h2>
-        {!payments ? <p>Loading payments…</p> : null}
-        {payments && !payments.connected ? <EmptyState title="No linked invoices" text="Payment rows are not linked to this client yet, so no amounts are shown." /> : null}
-        {payments?.connected && payments.total == null ? <EmptyState title="No amounts stored" text="Linked payment rows do not include an amount yet." /> : null}
-        {payments?.connected && payments.total != null ? (
+        <h2>Invoice summary</h2>
+        <p className="stat-hint">Sent and paid invoices. Drafts, void invoices, and void payment rows are excluded.</p>
+        {!invoices ? <p>Loading invoice totals…</p> : null}
+        {invoices?.status === "error" ? (
+          <EmptyState title="Invoice totals could not be loaded" text={invoices.message || "The invoice totals for this client could not be read."} />
+        ) : null}
+        {invoices?.status === "empty" ? (
+          <EmptyState title="No sent or paid invoices" text="This client has no sent or paid invoices. Draft and void invoices are not included." />
+        ) : null}
+        {invoices?.status === "ready" ? (
           <dl className="meta-grid">
-            <Info label="Total recorded" value={formatMoney(payments.total)} />
-            <Info label="Paid" value={formatMoney(payments.paid)} />
-            <Info label="Outstanding" value={formatMoney(payments.outstanding)} />
+            <Info label="Invoice total" value={formatInr(invoices.totalPaise / 100)} />
+            <Info label="Recorded payments" value={formatInr(invoices.recordedPaise / 100)} />
+            <Info label="Outstanding" value={formatInr(invoices.outstandingPaise / 100)} />
+            <Info label="Overdue" value={formatInr(invoices.overduePaise / 100)} />
           </dl>
         ) : null}
       </section>

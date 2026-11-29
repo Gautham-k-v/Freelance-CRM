@@ -8,7 +8,7 @@ import StatCard from "../components/StatCard.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import InvoiceEditor from "../components/invoices/InvoiceEditor.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { fetchInvoices, invoiceIsOverdue, localDateKey } from "../lib/invoicesApi.js"
+import { fetchInvoices, invoiceDisplayStatus, invoiceIsOverdue, localDateKey } from "../lib/invoicesApi.js"
 import { projectName } from "../lib/projectFields.js"
 
 const PAGE_SIZE = 8
@@ -37,9 +37,12 @@ export default function InvoicesAdminPage() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     const rows = result.rows.filter((invoice) => {
-      const overdue = invoiceIsOverdue(invoice, today)
+      const paidPaise = invoice.recordedPaise ?? 0
+      const display = invoiceDisplayStatus(invoice, paidPaise)
       if (status === "overdue") {
-        if (!overdue) return false
+        if (!invoiceIsOverdue(invoice, paidPaise, today)) return false
+      } else if (status === "partially_paid" || status === "sent" || status === "paid") {
+        if (display !== status) return false
       } else if (status !== "all" && invoice.status !== status) {
         return false
       }
@@ -52,7 +55,7 @@ export default function InvoicesAdminPage() {
         .includes(needle)
     })
     rows.sort((a, b) => compareInvoices(a, b, sort))
-    return rows.map((invoice) => ({ ...invoice, overdue: invoiceIsOverdue(invoice, today) }))
+    return rows.map((invoice) => ({ ...invoice, overdue: invoiceIsOverdue(invoice, invoice.recordedPaise ?? 0, today) }))
   }, [query, result.rows, sort, status, today])
 
   const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
@@ -66,15 +69,15 @@ export default function InvoicesAdminPage() {
     <div className="stack">
       <PageHeader
         title="Invoices"
-        subtitle="Bills stored in Supabase."
+        subtitle="Bills stored in Supabase. Counts use the invoices loaded on this page."
         actions={<PrimaryButton onClick={() => { setNotice(""); setCreating(true) }}>New invoice</PrimaryButton>}
       />
       {notice ? <p className="save-note">{notice}</p> : null}
       <section className="stat-grid" aria-label="Invoice summary">
-        <StatCard icon={<IconInvoices />} label="Total invoices" value={summaryValue(result, counts.total)} hint={summaryHint(result, "Invoices returned from Supabase")} />
-        <StatCard icon={<IconInvoices />} label="Draft invoices" value={summaryValue(result, counts.draft)} hint={summaryHint(result, "Status is draft")} />
-        <StatCard icon={<IconInvoices />} label="Sent invoices" value={summaryValue(result, counts.sent)} hint={summaryHint(result, "Status is sent")} />
-        <StatCard icon={<IconInvoices />} label="Paid invoices" value={summaryValue(result, counts.paid)} hint={summaryHint(result, "Status is paid")} />
+        <StatCard icon={<IconInvoices />} label="Total invoices" value={summaryValue(result, counts.total)} hint={summaryHint(result, "Loaded invoices")} />
+        <StatCard icon={<IconInvoices />} label="Draft invoices" value={summaryValue(result, counts.draft)} hint={summaryHint(result, "Loaded invoices with stored status draft")} />
+        <StatCard icon={<IconInvoices />} label="Sent invoices" value={summaryValue(result, counts.sent)} hint={summaryHint(result, "Loaded invoices with stored status sent, including a remaining balance")} />
+        <StatCard icon={<IconInvoices />} label="Paid invoices" value={summaryValue(result, counts.paid)} hint={summaryHint(result, "Loaded invoices with stored status paid")} />
       </section>
       <div className="toolbar">
         <SearchInput
@@ -90,6 +93,7 @@ export default function InvoicesAdminPage() {
             <option value="all">All</option>
             <option value="draft">Draft</option>
             <option value="sent">Sent</option>
+            <option value="partially_paid">Partially paid</option>
             <option value="paid">Paid</option>
             <option value="void">Void</option>
             <option value="overdue">Overdue</option>

@@ -1,14 +1,8 @@
 import { Link } from "react-router-dom"
 import StatusBadge from "../StatusBadge.jsx"
 import { projectName } from "../../lib/projectFields.js"
+import { invoiceDisplayLabel, invoiceDisplayStatus } from "../../lib/invoicesApi.js"
 import { formatDate, formatInr } from "../../utils/format.js"
-
-const STATUS_LABELS = {
-  draft: "Draft",
-  sent: "Sent",
-  paid: "Paid",
-  void: "Void",
-}
 
 export default function InvoiceRoster({ invoices }) {
   return (
@@ -77,9 +71,10 @@ function InvoiceFacts({ invoice }) {
 }
 
 function InvoiceStatus({ invoice }) {
+  const label = invoiceDisplayLabel(invoiceDisplayStatus(invoice, invoice.recordedPaise ?? 0))
   return (
     <span className="card-actions">
-      <StatusBadge status={STATUS_LABELS[invoice.status] || invoice.status} />
+      <StatusBadge status={label} />
       {invoice.overdue ? <StatusBadge status="Overdue" /> : null}
     </span>
   )

@@ -1,5 +1,4 @@
 import { isActiveStatus, isCompleteStatus, projectStatus } from "./projectFields.js"
-import { moneyValue } from "./crmAccess.js"
 import { supabase } from "./supabase.js"
 
 const CLIENT_COLUMNS = `
@@ -103,23 +102,6 @@ export async function fetchProjectSummary(userId) {
     active: rows.filter((row) => isActiveStatus(projectStatus(row))).length,
     completed: rows.filter((row) => isCompleteStatus(projectStatus(row))).length,
   }
-}
-
-export async function fetchPaymentSummary(userId) {
-  if (!supabase) return { connected: false, total: null, paid: null, outstanding: null }
-  const byUser = await supabase.from("payments").select("*").eq("client_user_id", userId)
-  const result = byUser.error ? await supabase.from("payments").select("*").eq("client_id", userId) : byUser
-  if (result.error) return { connected: false, total: null, paid: null, outstanding: null }
-  const rows = result.data ?? []
-  const amounts = rows.map(moneyValue).filter((value) => value != null)
-  if (amounts.length === 0) return { connected: true, total: null, paid: null, outstanding: null }
-  const paid = rows
-    .filter((row) => /paid|complete/i.test(String(row.status || row.state || "")))
-    .map(moneyValue)
-    .filter((value) => value != null)
-    .reduce((sum, value) => sum + value, 0)
-  const total = amounts.reduce((sum, value) => sum + value, 0)
-  return { connected: true, total, paid, outstanding: total - paid }
 }
 
 function clientLoadProblem(error) {

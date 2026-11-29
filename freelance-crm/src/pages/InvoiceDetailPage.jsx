@@ -5,15 +5,8 @@ import Modal from "../components/Modal.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { INVOICE_PAYMENT_METHODS, createInvoicePayment, fetchInvoice, fetchInvoicePayments, invoiceIsOverdue, localDateKey, updateInvoiceStatus } from "../lib/invoicesApi.js"
+import { INVOICE_PAYMENT_METHODS, createInvoicePayment, fetchInvoice, fetchInvoicePayments, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, outstandingPaise, recordedPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
 import { formatDate, formatInr } from "../utils/format.js"
-
-const STATUS_LABELS = {
-  draft: "Draft",
-  sent: "Sent",
-  paid: "Paid",
-  void: "Void",
-}
 
 const STATUS_ACTIONS = {
   draft: [
@@ -21,7 +14,7 @@ const STATUS_ACTIONS = {
     { to: "void", label: "Void Invoice", title: "Void Invoice", text: "This invoice will become void and cannot be changed again." },
   ],
   sent: [
-    { to: "paid", label: "Mark as Paid", title: "Mark as Paid", text: "This invoice will be marked paid. This does not create or record a payment." },
+    { to: "paid", label: "Mark as Paid", title: "Mark as Paid", text: "Marking this invoice as Paid does not create a payment record. Payments must already cover the invoice total." },
     { to: "void", label: "Void Invoice", title: "Void Invoice", text: "This invoice will become void and cannot be changed again." },
   ],
   paid: [
@@ -49,6 +42,9 @@ export default function InvoiceDetailPage() {
   const [payments, setPayments] = useState({ status: "loading", invoiceId: "", rows: [], message: "" })
   const [paymentReload, setPaymentReload] = useState(0)
   const [recording, setRecording] = useState(false)
+  const [editing, setEditing] = useState(null)
+  const [voiding, setVoiding] = useState(null)
+  const [voidReason, setVoidReason] = useState("")
   const [paymentForm, setPaymentForm] = useState(emptyPaymentForm)
   const [paymentErrors, setPaymentErrors] = useState({})
   const savingLock = useRef(false)
@@ -62,6 +58,8 @@ export default function InvoiceDetailPage() {
       if (!active) return
       setConfirming(null)
       setRecording(false)
+      setEditing(null)
+      setVoiding(null)
       setActionError("")
       setNotice(arrivalNotice)
       setNoticeTone(arrivalTone)
@@ -87,6 +85,8 @@ export default function InvoiceDetailPage() {
   function openRecord() {
     if (savingLock.current || paymentLock.current) return
     setConfirming(null)
+    setEditing(null)
+    setVoiding(null)
     setActionError("")
     setPaymentErrors({})
     setPaymentForm(emptyPaymentForm())
@@ -99,6 +99,46 @@ export default function InvoiceDetailPage() {
     setPaymentErrors({})
   }
 
+  function openEdit(payment) {
+    if (savingLock.current || paymentLock.current || payment?.status !== "recorded") return
+    setConfirming(null)
+    setRecording(false)
+    setVoiding(null)
+    setActionError("")
+    setPaymentErrors({})
+    setPaymentForm({
+      amount: paymentAmountInput(payment.amount),
+      paidOn: payment.paid_on || "",
+      method: payment.method || "",
+      reference: payment.reference || "",
+      notes: payment.notes || "",
+    })
+    setEditing(payment)
+  }
+
+  function closeEdit() {
+    if (paymentLock.current) return
+    setEditing(null)
+    setPaymentErrors({})
+  }
+
+  function openVoid(payment) {
+    if (savingLock.current || paymentLock.current || payment?.status !== "recorded") return
+    setConfirming(null)
+    setRecording(false)
+    setEditing(null)
+    setPaymentErrors({})
+    setVoidReason("")
+    setVoiding(payment)
+  }
+
+  function closeVoid() {
+    if (paymentLock.current) return
+    setVoiding(null)
+    setVoidReason("")
+    setPaymentErrors({})
+  }
+
   function updatePaymentForm(key, value) {
     setPaymentForm((current) => ({ ...current, [key]: value }))
   }
@@ -107,7 +147,7 @@ export default function InvoiceDetailPage() {
     event.preventDefault()
     const invoice = result.row
     if (paymentLock.current || !invoice) return
-    const outstanding = outstandingCents(invoice.total_amount, payments.rows)
+    const outstanding = outstandingPaise(invoice.total_amount, recordedPaise(payments.rows))
     const errors = validatePaymentForm(paymentForm, outstanding)
     setPaymentErrors(errors)
     if (Object.keys(errors).length > 0) return
@@ -132,8 +172,85 @@ export default function InvoiceDetailPage() {
       setNotice("Payment recorded.")
       setNoticeTone("success")
       setPaymentReload((value) => value + 1)
+      const next = await fetchInvoice(invoiceId)
+      setResult({ ...next, invoiceId })
     } catch {
       setPaymentErrors({ form: "The payment could not be recorded." })
+    } finally {
+      paymentLock.current = false
+      setSaving(false)
+    }
+  }
+
+  async function submitEdit(event) {
+    event.preventDefault()
+    const invoice = result.row
+    if (paymentLock.current || !invoice || !editing || editing.status !== "recorded") return
+    const others = payments.rows.filter((row) => row.id !== editing.id)
+    const room = outstandingPaise(invoice.total_amount, recordedPaise(others))
+    const errors = validatePaymentForm(paymentForm, room)
+    setPaymentErrors(errors)
+    if (Object.keys(errors).length > 0) return
+    paymentLock.current = true
+    setSaving(true)
+    setPaymentErrors({})
+    try {
+      const saved = await updateInvoicePayment({
+        paymentId: editing.id,
+        amount: Number(paymentForm.amount),
+        paidOn: paymentForm.paidOn,
+        method: paymentForm.method,
+        reference: paymentForm.reference,
+        notes: paymentForm.notes,
+      })
+      if (!saved.ok) {
+        setPaymentErrors({ form: saved.message || "The payment could not be updated." })
+        return
+      }
+      setEditing(null)
+      setNotice("Payment updated.")
+      setNoticeTone("success")
+      setPaymentReload((value) => value + 1)
+      const next = await fetchInvoice(invoiceId)
+      setResult({ ...next, invoiceId })
+    } catch {
+      setPaymentErrors({ form: "The payment could not be updated." })
+    } finally {
+      paymentLock.current = false
+      setSaving(false)
+    }
+  }
+
+  async function submitVoid(event) {
+    event.preventDefault()
+    if (paymentLock.current || !voiding || voiding.status !== "recorded") return
+    const reason = voidReason.trim()
+    if (!reason) {
+      setPaymentErrors({ reason: "Enter a reason for voiding this payment." })
+      return
+    }
+    paymentLock.current = true
+    setSaving(true)
+    setPaymentErrors({})
+    try {
+      const saved = await voidInvoicePayment({
+        paymentId: voiding.id,
+        notes: voiding.notes,
+        reason,
+      })
+      if (!saved.ok) {
+        setPaymentErrors({ form: saved.message || "The payment could not be voided." })
+        return
+      }
+      setVoiding(null)
+      setVoidReason("")
+      setNotice("Payment voided.")
+      setNoticeTone("success")
+      setPaymentReload((value) => value + 1)
+      const next = await fetchInvoice(invoiceId)
+      setResult({ ...next, invoiceId })
+    } catch {
+      setPaymentErrors({ form: "The payment could not be voided." })
     } finally {
       paymentLock.current = false
       setSaving(false)
@@ -209,10 +326,12 @@ export default function InvoiceDetailPage() {
   const invoice = result.row
   const notes = invoice.notes?.trim()
   const paymentsReady = payments.status === "ready" && payments.invoiceId === invoiceId
-  const paidCents = paymentsReady ? recordedCents(payments.rows) : null
-  const totalCents = moneyCents(invoice.total_amount)
-  const balanceCents = paidCents == null || totalCents == null ? null : totalCents - paidCents
+  const paidPaise = paymentsReady ? recordedPaise(payments.rows) : null
+  const balanceCents = outstandingPaise(invoice.total_amount, paidPaise)
+  const displayStatus = paidPaise == null ? invoice.status : invoiceDisplayStatus(invoice, paidPaise)
+  const canMarkPaid = invoice.status === "sent" && balanceCents === 0
   const canRecord = (invoice.status === "sent" || invoice.status === "paid") && balanceCents != null && balanceCents > 0
+  const statusActions = (STATUS_ACTIONS[invoice.status] || []).filter((action) => action.to !== "paid" || canMarkPaid)
   return (
     <div className="stack">
       <Link className="text-link" to="/invoices">Back to invoices</Link>
@@ -226,13 +345,13 @@ export default function InvoiceDetailPage() {
           <Link className="btn btn-secondary" to={`/invoices/${invoice.id}/print`}>Print invoice</Link>
           {canRecord ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={openRecord}>Record payment</button> : null}
           {invoice.status === "draft" ? <Link className="btn btn-secondary" to={`/invoices/${invoice.id}/edit`}>Edit</Link> : null}
-          {(STATUS_ACTIONS[invoice.status] || []).map((action) => (
+          {statusActions.map((action) => (
             <button key={action.to} type="button" className="btn btn-secondary" disabled={saving} onClick={() => { setActionError(""); setConfirming(action) }}>
               {action.label}
             </button>
           ))}
-          <StatusBadge status={STATUS_LABELS[invoice.status] || invoice.status} />
-          {invoiceIsOverdue(invoice) ? <StatusBadge status="Overdue" /> : null}
+          <StatusBadge status={invoiceDisplayLabel(displayStatus)} />
+          {paidPaise != null && invoiceIsOverdue(invoice, paidPaise) ? <StatusBadge status="Overdue" /> : null}
         </div>
       </header>
       <section className="card card-pad">
@@ -277,12 +396,14 @@ export default function InvoiceDetailPage() {
         {paymentsReady ? (
           <dl className="meta-grid">
             <Info label="Invoice total" value={formatInr(invoice.total_amount)} />
-            <Info label="Total recorded payments" value={formatCents(paidCents)} />
+            <Info label="Total recorded payments" value={formatCents(paidPaise)} />
             <Info label="Outstanding balance" value={formatCents(balanceCents)} />
           </dl>
         ) : null}
         {paymentsReady && payments.rows.length === 0 ? <EmptyState title="No payments recorded" text="No payments are stored for this invoice." /> : null}
-        {paymentsReady && payments.rows.length > 0 ? <PaymentHistory rows={payments.rows} /> : null}
+        {paymentsReady && payments.rows.length > 0 ? (
+          <PaymentHistory rows={payments.rows} disabled={saving} onEdit={openEdit} onVoid={openVoid} />
+        ) : null}
       </section>
       {notes ? (
         <section className="card card-pad stack">
@@ -291,32 +412,43 @@ export default function InvoiceDetailPage() {
         </section>
       ) : null}
       {recording ? (
-        <Modal title="Record payment" subtitle="This records a payment and does not change the invoice status." onClose={closeRecord}>
+        <Modal title="Record payment" subtitle="This records a payment. When recorded payments equal the invoice total, the invoice is marked paid." onClose={closeRecord}>
           <form className="stack" onSubmit={submitPayment}>
             {paymentErrors.form ? <div className="form-banner">{paymentErrors.form}</div> : null}
             <div className="form-grid">
-              <PaymentField id="payment-amount" label="Amount" required error={paymentErrors.amount}>
-                <input id="payment-amount" inputMode="decimal" value={paymentForm.amount} disabled={saving} onChange={(event) => updatePaymentForm("amount", event.target.value)} />
-              </PaymentField>
-              <PaymentField id="payment-date" label="Paid date" required error={paymentErrors.paidOn}>
-                <input id="payment-date" type="date" value={paymentForm.paidOn} disabled={saving} onChange={(event) => updatePaymentForm("paidOn", event.target.value)} />
-              </PaymentField>
-              <PaymentField id="payment-method" label="Payment method" error={paymentErrors.method} className="span-2">
-                <select id="payment-method" value={paymentForm.method} disabled={saving} onChange={(event) => updatePaymentForm("method", event.target.value)}>
-                  <option value="">No method</option>
-                  {INVOICE_PAYMENT_METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </PaymentField>
-              <PaymentField id="payment-reference" label="Reference" error={paymentErrors.reference} className="span-2">
-                <input id="payment-reference" value={paymentForm.reference} maxLength={80} disabled={saving} onChange={(event) => updatePaymentForm("reference", event.target.value)} />
-              </PaymentField>
-              <PaymentField id="payment-notes" label="Notes" error={paymentErrors.notes} className="span-2">
-                <textarea id="payment-notes" value={paymentForm.notes} maxLength={1000} disabled={saving} onChange={(event) => updatePaymentForm("notes", event.target.value)} />
-              </PaymentField>
+              <PaymentFields form={paymentForm} errors={paymentErrors} disabled={saving} onChange={updatePaymentForm} />
             </div>
             <div className="form-actions">
               <PrimaryButton type="submit" disabled={saving}>{saving ? "Saving…" : "Record payment"}</PrimaryButton>
               <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeRecord}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+      {editing ? (
+        <Modal title="Edit payment" subtitle="This updates the recorded payment. The invoice balance is recalculated from the recorded payments." onClose={closeEdit}>
+          <form className="stack" onSubmit={submitEdit}>
+            {paymentErrors.form ? <div className="form-banner">{paymentErrors.form}</div> : null}
+            <div className="form-grid">
+              <PaymentFields form={paymentForm} errors={paymentErrors} disabled={saving} onChange={updatePaymentForm} />
+            </div>
+            <div className="form-actions">
+              <PrimaryButton type="submit" disabled={saving}>{saving ? "Saving…" : "Save payment"}</PrimaryButton>
+              <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeEdit}>Cancel</button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+      {voiding ? (
+        <Modal title="Void payment" subtitle="This payment will remain in the history. It will be excluded from recorded revenue, and the invoice balance will be recalculated." onClose={closeVoid}>
+          <form className="stack" onSubmit={submitVoid}>
+            {paymentErrors.form ? <div className="form-banner">{paymentErrors.form}</div> : null}
+            <PaymentField id="void-reason" label="Reason" required error={paymentErrors.reason}>
+              <textarea id="void-reason" value={voidReason} maxLength={1000} disabled={saving} onChange={(event) => setVoidReason(event.target.value)} />
+            </PaymentField>
+            <div className="form-actions">
+              <PrimaryButton type="submit" disabled={saving}>{saving ? "Saving…" : "Void payment"}</PrimaryButton>
+              <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeVoid}>Cancel</button>
             </div>
           </form>
         </Modal>
@@ -334,11 +466,11 @@ export default function InvoiceDetailPage() {
   )
 }
 
-function PaymentHistory({ rows }) {
+function PaymentHistory({ rows, disabled, onEdit, onVoid }) {
   return (
     <>
       <div className="only-cards">
-        {rows.map((row) => <PaymentCard key={row.id} row={row} />)}
+        {rows.map((row) => <PaymentCard key={row.id} row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} />)}
       </div>
       <div className="only-table card">
         <table className="data">
@@ -350,6 +482,7 @@ function PaymentHistory({ rows }) {
               <th>Reference</th>
               <th>Notes</th>
               <th>Status</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -359,8 +492,9 @@ function PaymentHistory({ rows }) {
                 <td>{row.paid_on ? formatDate(row.paid_on) : "—"}</td>
                 <td>{methodLabel(row.method)}</td>
                 <td>{row.reference?.trim() || "—"}</td>
-                <td>{row.notes?.trim() || "—"}</td>
+                <td style={{ whiteSpace: "pre-line" }}>{row.notes?.trim() || "—"}</td>
                 <td><StatusBadge status={paymentStatusLabel(row.status)} /></td>
+                <td>{row.status === "recorded" ? <PaymentActions row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} /> : null}</td>
               </tr>
             ))}
           </tbody>
@@ -370,7 +504,7 @@ function PaymentHistory({ rows }) {
   )
 }
 
-function PaymentCard({ row }) {
+function PaymentCard({ row, disabled, onEdit, onVoid }) {
   const notes = row.notes?.trim()
   const reference = row.reference?.trim()
   return (
@@ -382,8 +516,43 @@ function PaymentCard({ row }) {
       <p>{row.paid_on ? formatDate(row.paid_on) : "No date stored"}</p>
       <p>{methodLabel(row.method)}</p>
       {reference ? <p>Reference {reference}</p> : null}
-      {notes ? <p>{notes}</p> : null}
+      {notes ? <p style={{ whiteSpace: "pre-line" }}>{notes}</p> : null}
+      {row.status === "recorded" ? <PaymentActions row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} /> : null}
     </article>
+  )
+}
+
+function PaymentActions({ row, disabled, onEdit, onVoid }) {
+  return (
+    <div className="card-actions">
+      <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => onEdit(row)}>Edit</button>
+      <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => onVoid(row)}>Void</button>
+    </div>
+  )
+}
+
+function PaymentFields({ form, errors, disabled, onChange }) {
+  return (
+    <>
+      <PaymentField id="payment-amount" label="Amount" required error={errors.amount}>
+        <input id="payment-amount" inputMode="decimal" value={form.amount} disabled={disabled} onChange={(event) => onChange("amount", event.target.value)} />
+      </PaymentField>
+      <PaymentField id="payment-date" label="Paid date" required error={errors.paidOn}>
+        <input id="payment-date" type="date" value={form.paidOn} disabled={disabled} onChange={(event) => onChange("paidOn", event.target.value)} />
+      </PaymentField>
+      <PaymentField id="payment-method" label="Payment method" error={errors.method} className="span-2">
+        <select id="payment-method" value={form.method} disabled={disabled} onChange={(event) => onChange("method", event.target.value)}>
+          <option value="">No method</option>
+          {INVOICE_PAYMENT_METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </PaymentField>
+      <PaymentField id="payment-reference" label="Reference" error={errors.reference} className="span-2">
+        <input id="payment-reference" value={form.reference} maxLength={80} disabled={disabled} onChange={(event) => onChange("reference", event.target.value)} />
+      </PaymentField>
+      <PaymentField id="payment-notes" label="Notes" error={errors.notes} className="span-2">
+        <textarea id="payment-notes" value={form.notes} maxLength={1000} disabled={disabled} onChange={(event) => onChange("notes", event.target.value)} />
+      </PaymentField>
+    </>
   )
 }
 
@@ -399,37 +568,23 @@ function PaymentField({ id, label, required, error, className = "", children }) 
   )
 }
 
+function paymentAmountInput(value) {
+  const cents = moneyPaise(value)
+  if (cents == null) return ""
+  return (cents / 100).toFixed(2).replace(/\.00$/, "").replace(/(\.\d)0$/, "$1")
+}
+
 function validatePaymentForm(form, outstanding) {
   const errors = {}
   const amountText = form.amount.trim()
   if (!amountText) errors.amount = "Amount is required."
   else if (!/^\d+(\.\d{1,2})?$/.test(amountText) || Number(amountText) <= 0) errors.amount = "Enter an amount greater than zero, with at most 2 decimal places."
   else if (outstanding == null) errors.amount = "The outstanding balance is not available."
-  else if (moneyCents(amountText) > outstanding) errors.amount = "The amount cannot exceed the outstanding balance."
+  else if (moneyPaise(amountText) > outstanding) errors.amount = "The amount cannot exceed the outstanding balance."
   if (!form.paidOn) errors.paidOn = "Paid date is required."
   if (form.reference.trim().length > 80) errors.reference = "Reference must be 80 characters or fewer."
   if (form.notes.trim().length > 1000) errors.notes = "Notes must be 1000 characters or fewer."
   return errors
-}
-
-function recordedCents(rows) {
-  return rows.reduce((sum, row) => {
-    if (row.status !== "recorded") return sum
-    const cents = moneyCents(row.amount)
-    return cents == null ? sum : sum + cents
-  }, 0)
-}
-
-function outstandingCents(total, rows) {
-  const totalCents = moneyCents(total)
-  if (totalCents == null) return null
-  return totalCents - recordedCents(rows)
-}
-
-function moneyCents(value) {
-  const number = Number(value)
-  if (!Number.isFinite(number)) return null
-  return Math.round(number * 100)
 }
 
 function formatCents(cents) {

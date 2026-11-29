@@ -133,7 +133,7 @@ export default function DashboardPage() {
           icon={<IconPayments />}
           label="Total revenue"
           value={revenue.status === "loading" ? "…" : revenue.status !== "ready" || revenue.amount == null ? "No data available" : formatInr(revenue.amount)}
-          hint={revenue.status === "ready" && revenue.amount != null ? "Sum of recorded invoice payments" : "No data available"}
+          hint={revenue.status === "ready" && revenue.amount != null ? "Recorded invoice payments. Void invoices and void payment rows are excluded." : "No data available"}
         />
         <StatCard
           icon={<IconPayments />}
@@ -210,8 +210,9 @@ export default function DashboardPage() {
           {overview.status === "error" ? (
             <EmptyState title="Unable to load revenue overview" text={overview.message || "Unable to load revenue overview."} />
           ) : null}
+          {overview.status === "ready" && overview.warning && overview.months.length > 0 ? <p className="stat-hint">{overview.warning}</p> : null}
           {overview.status === "ready" && overview.months.length === 0 ? (
-            <EmptyState title="No recorded invoice payments yet" text="Recorded invoice payments will appear here by month." />
+            <EmptyState title="No recorded invoice payments yet" text={overview.warning || "Recorded invoice payments will appear here by month."} />
           ) : null}
           {overview.status === "ready" && overview.months.length > 0 ? (
             <div className="stack">

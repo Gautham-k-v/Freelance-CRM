@@ -16,8 +16,57 @@ export function localDateKey(date = new Date()) {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-export function invoiceIsOverdue(invoice, today = localDateKey()) {
-  return invoice?.status === "sent" && Boolean(invoice.due_date) && invoice.due_date < today
+export function moneyPaise(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return null
+  return Math.round(number * 100)
+}
+
+export function recordedPaise(rows) {
+  let sum = 0
+  for (const row of rows || []) {
+    if (row?.status !== "recorded") continue
+    const cents = moneyPaise(row.amount)
+    if (cents == null) return null
+    sum += cents
+  }
+  return sum
+}
+
+export function outstandingPaise(total, paidPaise) {
+  const totalPaise = moneyPaise(total)
+  if (totalPaise == null || paidPaise == null) return null
+  return totalPaise - paidPaise
+}
+
+const DISPLAY_LABELS = {
+  draft: "Draft",
+  sent: "Sent",
+  partially_paid: "Partially Paid",
+  paid: "Paid",
+  void: "Void",
+}
+
+export function invoiceDisplayStatus(invoice, paidPaise) {
+  const status = invoice?.status
+  if (status === "draft" || status === "void" || status === "paid") return status
+  if (status !== "sent") return status || ""
+  const outstanding = outstandingPaise(invoice.total_amount, paidPaise)
+  if (outstanding == null) return "sent"
+  if (outstanding <= 0) return "paid"
+  if (paidPaise > 0) return "partially_paid"
+  return "sent"
+}
+
+export function invoiceDisplayLabel(status) {
+  return DISPLAY_LABELS[status] || status || "Invoice"
+}
+
+export function invoiceIsOverdue(invoice, paidPaise, today = localDateKey()) {
+  if (!invoice || invoice.status === "draft" || invoice.status === "void" || invoice.status === "paid") return false
+  const outstanding = outstandingPaise(invoice.total_amount, paidPaise)
+  if (outstanding == null || outstanding <= 0) return false
+  return Boolean(invoice.due_date) && invoice.due_date < today
 }
 
 export async function fetchInvoices() {
@@ -28,7 +77,18 @@ export async function fetchInvoices() {
     .order("created_at", { ascending: false })
     .limit(200)
   if (error) return { rows: [], status: "error", message: invoiceLoadMessage(error) }
-  return { rows: data ?? [], status: "ready", message: "" }
+  const rows = data ?? []
+  const paid = new Map()
+  const ids = rows.map((row) => row.id)
+  for (let index = 0; index < ids.length; index += 100) {
+    const loaded = await loadRecordedPaise(ids.slice(index, index + 100), paid)
+    if (loaded) return { rows: [], status: "error", message: loaded.message }
+  }
+  return {
+    rows: rows.map((row) => ({ ...row, recordedPaise: paid.get(row.id) || 0 })),
+    status: "ready",
+    message: "",
+  }
 }
 
 const INVOICE_DETAIL_COLUMNS = `
@@ -104,14 +164,15 @@ export async function fetchRecordedInvoiceRevenue() {
   for (;;) {
     const page = await supabase
       .from("invoice_payments")
-      .select("amount")
+      .select("amount, invoice:invoices!inner(status)")
       .eq("status", "recorded")
+      .neq("invoice.status", "void")
       .order("id", { ascending: true })
       .range(from, from + RECORDED_PAYMENT_PAGE - 1)
     if (page.error) return { status: "error", amount: null, message: invoicePaymentMessage(page.error, "load") }
     const rows = page.data ?? []
     for (const row of rows) {
-      const cents = paymentPaise(row.amount)
+      const cents = moneyPaise(row.amount)
       if (cents == null) return { status: "error", amount: null, message: "A recorded payment amount could not be read." }
       paise += cents
     }
@@ -123,20 +184,26 @@ export async function fetchRecordedInvoiceRevenue() {
 export async function fetchRecordedInvoiceRevenueByMonth() {
   if (!supabase) return { status: "error", months: [], message: "Unable to load revenue overview." }
   const totals = new Map()
+  let skippedDates = 0
   let from = 0
   for (;;) {
     const page = await supabase
       .from("invoice_payments")
-      .select("amount, paid_on")
+      .select("amount, paid_on, invoice:invoices!inner(status)")
       .eq("status", "recorded")
+      .neq("invoice.status", "void")
       .order("id", { ascending: true })
       .range(from, from + RECORDED_PAYMENT_PAGE - 1)
     if (page.error) return { status: "error", months: [], message: "Unable to load revenue overview." }
     const rows = page.data ?? []
     for (const row of rows) {
-      const cents = paymentPaise(row.amount)
+      const cents = moneyPaise(row.amount)
+      if (cents == null) return { status: "error", months: [], message: "Unable to load revenue overview." }
       const month = paymentMonth(row.paid_on)
-      if (cents == null || !month) return { status: "error", months: [], message: "Unable to load revenue overview." }
+      if (!month) {
+        skippedDates += 1
+        continue
+      }
       totals.set(month, (totals.get(month) || 0) + cents)
     }
     if (rows.length < RECORDED_PAYMENT_PAGE) break
@@ -145,7 +212,12 @@ export async function fetchRecordedInvoiceRevenueByMonth() {
   const months = [...totals.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, paise]) => ({ key, label: monthLabel(key), amount: paise / 100 }))
-  return { status: "ready", months, message: "" }
+  const warning = skippedDates === 0
+    ? ""
+    : skippedDates === 1
+      ? "A payment with an unreadable date was left out of the monthly totals."
+      : "Payments with unreadable dates were left out of the monthly totals."
+  return { status: "ready", months, message: "", warning }
 }
 
 function paymentMonth(value) {
@@ -159,12 +231,6 @@ function paymentMonth(value) {
 function monthLabel(key) {
   const [year, month] = key.split("-")
   return new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(new Date(Number(year), Number(month) - 1, 1))
-}
-
-function paymentPaise(value) {
-  const number = Number(value)
-  if (!Number.isFinite(number)) return null
-  return Math.round(number * 100)
 }
 
 export async function fetchSentInvoiceOutstanding() {
@@ -181,7 +247,7 @@ export async function fetchSentInvoiceOutstanding() {
     if (page.error) return { status: "error", amount: null, message: invoiceLoadMessage(page.error) }
     const rows = page.data ?? []
     for (const row of rows) {
-      const cents = paymentPaise(row.total_amount)
+      const cents = moneyPaise(row.total_amount)
       if (cents == null) return { status: "error", amount: null, message: "A sent invoice total could not be read." }
       totals.set(row.id, cents)
     }
@@ -205,6 +271,52 @@ export async function fetchSentInvoiceOutstanding() {
   return { status: "ready", amount: outstanding / 100, message: "" }
 }
 
+export async function fetchClientInvoiceSummary(userId) {
+  if (!supabase) return { status: "error", message: "Supabase is not connected." }
+  if (!userId) return { status: "error", message: "The invoice totals for this client could not be loaded." }
+  const invoices = []
+  let from = 0
+  for (;;) {
+    const page = await supabase
+      .from("invoices")
+      .select("id, status, total_amount, due_date")
+      .eq("client_user_id", userId)
+      .in("status", ["sent", "paid"])
+      .order("id", { ascending: true })
+      .range(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) return { status: "error", message: invoiceLoadMessage(page.error) }
+    const rows = page.data ?? []
+    invoices.push(...rows)
+    if (rows.length < RECORDED_PAYMENT_PAGE) break
+    from += RECORDED_PAYMENT_PAGE
+  }
+  if (invoices.length === 0) return { status: "empty", message: "" }
+
+  const paid = new Map()
+  const ids = invoices.map((row) => row.id)
+  for (let index = 0; index < ids.length; index += 100) {
+    const loaded = await loadRecordedPaise(ids.slice(index, index + 100), paid)
+    if (loaded) return { status: "error", message: loaded.message }
+  }
+
+  const today = localDateKey()
+  let totalPaise = 0
+  let recorded = 0
+  let outstanding = 0
+  let overdue = 0
+  for (const invoice of invoices) {
+    const total = moneyPaise(invoice.total_amount)
+    const paidPaise = paid.get(invoice.id) || 0
+    if (total == null) return { status: "error", message: "An invoice total could not be read." }
+    totalPaise += total
+    recorded += paidPaise
+    const remainder = invoice.status === "paid" ? 0 : Math.max(0, total - paidPaise)
+    outstanding += remainder
+    if (invoiceIsOverdue(invoice, paidPaise, today)) overdue += remainder
+  }
+  return { status: "ready", message: "", totalPaise, recordedPaise: recorded, outstandingPaise: outstanding, overduePaise: overdue }
+}
+
 async function loadRecordedPaise(invoiceIds, paid) {
   let from = 0
   for (;;) {
@@ -218,7 +330,7 @@ async function loadRecordedPaise(invoiceIds, paid) {
     if (page.error) return { status: "error", amount: null, message: invoicePaymentMessage(page.error, "load") }
     const rows = page.data ?? []
     for (const row of rows) {
-      const cents = paymentPaise(row.amount)
+      const cents = moneyPaise(row.amount)
       if (cents == null) return { status: "error", amount: null, message: "A recorded payment amount could not be read." }
       paid.set(row.invoice_id, (paid.get(row.invoice_id) || 0) + cents)
     }
@@ -290,6 +402,57 @@ export async function createInvoicePayment(payment) {
   return { ok: true }
 }
 
+export async function updateInvoicePayment(payment) {
+  if (!supabase) return { ok: false, message: "Supabase is not connected." }
+  if (!INVOICE_ID_PATTERN.test(String(payment?.paymentId || ""))) return { ok: false, message: "This payment could not be updated." }
+  const amount = Math.round(Number(payment.amount) * 100) / 100
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, message: "Enter an amount greater than zero." }
+  if (!payment.paidOn) return { ok: false, message: "Paid date is required." }
+  const method = payment.method || null
+  if (method && !INVOICE_PAYMENT_METHODS.some(([value]) => value === method)) return { ok: false, message: "Choose a payment method from the list." }
+  const reference = String(payment.reference || "").trim() || null
+  const notes = String(payment.notes || "").trim() || null
+  if (reference && reference.length > 80) return { ok: false, message: "Reference must be 80 characters or fewer." }
+  if (notes && notes.length > 1000) return { ok: false, message: "Notes must be 1000 characters or fewer." }
+  const updated = await supabase
+    .from("invoice_payments")
+    .update({ amount, paid_on: payment.paidOn, method, reference, notes })
+    .eq("id", payment.paymentId)
+    .eq("status", "recorded")
+    .select("id")
+    .maybeSingle()
+  if (updated.error) return { ok: false, message: invoicePaymentMessage(updated.error, "update") }
+  if (!updated.data?.id) return { ok: false, message: "This payment could not be updated. Only a recorded payment can be edited." }
+  return { ok: true }
+}
+
+export function paymentNotesWithVoidReason(notes, reason) {
+  const cleanReason = String(reason || "").trim()
+  if (!cleanReason) return { notes: null, error: "Enter a reason for voiding this payment." }
+  const line = `Void reason: ${cleanReason}`
+  const existing = String(notes || "").trim()
+  const next = existing ? `${existing}\n${line}` : line
+  if (next.length > 1000) return { notes: null, error: "The void reason does not fit in the payment notes. Shorten the reason and try again." }
+  return { notes: next, error: "" }
+}
+
+export async function voidInvoicePayment(payment) {
+  if (!supabase) return { ok: false, message: "Supabase is not connected." }
+  if (!INVOICE_ID_PATTERN.test(String(payment?.paymentId || ""))) return { ok: false, message: "This payment could not be voided." }
+  const notes = paymentNotesWithVoidReason(payment.notes, payment.reason)
+  if (notes.error) return { ok: false, message: notes.error }
+  const updated = await supabase
+    .from("invoice_payments")
+    .update({ status: "void", notes: notes.notes })
+    .eq("id", payment.paymentId)
+    .eq("status", "recorded")
+    .select("id, status")
+    .maybeSingle()
+  if (updated.error) return { ok: false, message: invoicePaymentMessage(updated.error, "void") }
+  if (!updated.data?.id || updated.data.status !== "void") return { ok: false, message: "This payment could not be voided. Only a recorded payment can be voided." }
+  return { ok: true }
+}
+
 function invoicePaymentMessage(error, action = "record") {
   const text = `${error?.code || ""} ${error?.message || ""}`
   if (/cannot exceed the invoice total/i.test(text)) return "Recorded payments cannot exceed the invoice total."
@@ -299,9 +462,15 @@ function invoicePaymentMessage(error, action = "record") {
   if (/payment client must match/i.test(text)) return "The payment client must match the invoice client."
   if (/PGRST205|42P01|could not find the table/i.test(text)) return "Invoice payments are not available."
   if (error?.code === "42501") {
-    return action === "load" ? "This account cannot read invoice payments." : "This account cannot record payments for this invoice."
+    if (action === "load") return "This account cannot read invoice payments."
+    if (action === "update") return "This account cannot edit payments for this invoice."
+    if (action === "void") return "This account cannot void payments for this invoice."
+    return "This account cannot record payments for this invoice."
   }
-  return action === "load" ? "The payments for this invoice could not be loaded." : "The payment could not be recorded."
+  if (action === "load") return "The payments for this invoice could not be loaded."
+  if (action === "update") return "The payment could not be updated."
+  if (action === "void") return "The payment could not be voided."
+  return "The payment could not be recorded."
 }
 
 function invoiceDetailMessage(error) {
@@ -360,6 +529,12 @@ export async function updateInvoiceStatus(invoiceId, fromStatus, toStatus) {
 
 function invoiceStatusMessage(error) {
   const text = `${error?.code || ""} ${error?.message || ""}`
+  if (/marked paid only when recorded payments equal/i.test(text)) {
+    return "An invoice can be marked paid only when recorded payments equal the invoice total."
+  }
+  if (/return to sent only when recorded payments are below/i.test(text)) {
+    return "A paid invoice can return to sent only when recorded payments are below the invoice total."
+  }
   if (/status change is not allowed/i.test(text)) return "That invoice status change is not allowed."
   if (/project must belong/i.test(text)) return "That project does not belong to the selected client."
   if (error?.code === "42501") return "This account cannot update invoices."
