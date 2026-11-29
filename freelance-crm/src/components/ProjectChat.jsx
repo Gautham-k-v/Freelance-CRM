@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useAuth } from "../context/AuthContext.jsx"
-import { loadPeople } from "../lib/portalData.js"
+import { loadPeople, refreshUnreadCounts } from "../lib/portalData.js"
 import { supabase } from "../lib/supabase.js"
 import { formatDateTime, initials } from "../utils/format.js"
 import PrimaryButton from "./PrimaryButton.jsx"
@@ -112,8 +112,11 @@ export default function ProjectChat({ projectRef }) {
         { onConflict: "message_id,user_id", ignoreDuplicates: true },
       )
       .then(({ error }) => {
-        if (!error) return
-        pending.forEach((item) => marked.current.delete(item.id))
+        if (error) {
+          pending.forEach((item) => marked.current.delete(item.id))
+          return
+        }
+        refreshUnreadCounts()
       })
     return undefined
   }, [messages, userId])

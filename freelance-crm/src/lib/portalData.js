@@ -54,21 +54,77 @@ export async function loadPeople(ids) {
   return data ?? []
 }
 
-export async function unreadByProject(userId) {
-  if (!supabase || !userId) return { counts: {}, unavailable: false }
+export const UNREAD_MESSAGE_LIMIT = 300
+
+const unreadListeners = new Set()
+
+export function subscribeUnreadRefresh(listener) {
+  unreadListeners.add(listener)
+  return () => unreadListeners.delete(listener)
+}
+
+export function refreshUnreadCounts() {
+  for (const listener of unreadListeners) listener()
+}
+
+export async function loadUnreadMessages(userId) {
+  if (!supabase || !userId) return { status: "ready", messages: [], counts: {}, truncated: false }
   const { data, error } = await supabase
     .from("project_messages")
-    .select("id, project_ref, author_id, project_message_reads(user_id)")
+    .select("id, project_ref, author_id, body, created_at, project_message_reads(user_id)")
     .neq("author_id", userId)
-    .limit(300)
-  if (error) return { counts: {}, unavailable: true }
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(UNREAD_MESSAGE_LIMIT)
+  if (error) return { status: "error", messages: [], counts: {}, truncated: false }
+  const messages = []
   const counts = {}
   for (const row of data ?? []) {
+    if (!row?.id || row.author_id === userId) continue
     const seen = (row.project_message_reads ?? []).some((item) => item.user_id === userId)
     if (seen) continue
-    counts[row.project_ref] = (counts[row.project_ref] || 0) + 1
+    const projectRef = String(row.project_ref)
+    messages.push({
+      id: row.id,
+      projectRef,
+      authorId: row.author_id,
+      body: row.body || "",
+      createdAt: row.created_at,
+    })
+    counts[projectRef] = (counts[projectRef] || 0) + 1
   }
-  return { counts, unavailable: false }
+  return {
+    status: "ready",
+    messages,
+    counts,
+    truncated: (data ?? []).length >= UNREAD_MESSAGE_LIMIT,
+  }
+}
+
+export function unreadTotal(counts) {
+  return Object.values(counts).reduce((sum, count) => sum + count, 0)
+}
+
+export async function unreadByProject(userId) {
+  const result = await loadUnreadMessages(userId)
+  return {
+    counts: result.counts,
+    unavailable: result.status !== "ready",
+    truncated: result.truncated,
+  }
+}
+
+export async function markMessagesRead(userId, messageIds) {
+  if (!supabase || !userId) return { ok: false, message: "Those messages could not be marked read." }
+  const ids = [...new Set(messageIds.filter(Boolean).map(String))]
+  if (ids.length === 0) return { ok: true }
+  const { error } = await supabase.from("project_message_reads").upsert(
+    ids.map((messageId) => ({ message_id: messageId, user_id: userId })),
+    { onConflict: "message_id,user_id", ignoreDuplicates: true },
+  )
+  if (error) return { ok: false, message: "Those messages could not be marked read." }
+  refreshUnreadCounts()
+  return { ok: true }
 }
 
 export async function rememberProjectMember(userId, role, recordId) {

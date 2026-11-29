@@ -1677,6 +1677,12 @@ button.record-card.is-selected {
   font-size: 13px;
 }
 
+.limit-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
 .dash-grid {
   display: grid;
   gap: 16px;
@@ -1763,6 +1769,10 @@ button.record-card.is-selected {
 .desk {
   display: grid;
   gap: 16px;
+}
+
+.desk > .limit-note {
+  grid-column: 1 / -1;
 }
 
 .desk-list {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { unreadByProject } from "../lib/portalData.js"
+import { subscribeUnreadRefresh, unreadByProject } from "../lib/portalData.js"
 import { projectName } from "../lib/projectFields.js"
 import { useAuth } from "../context/AuthContext.jsx"
 import ProjectChat from "./ProjectChat.jsx"
@@ -8,6 +8,7 @@ export default function ConversationDesk({ projects }) {
   const { session } = useAuth()
   const [chosenId, setChosenId] = useState("")
   const [counts, setCounts] = useState({})
+  const [truncated, setTruncated] = useState(false)
   const selectedId = projects.some((project) => String(project.id) === chosenId)
     ? chosenId
     : projects[0]
@@ -16,11 +17,18 @@ export default function ConversationDesk({ projects }) {
 
   useEffect(() => {
     let active = true
-    unreadByProject(session?.user?.id).then((result) => {
-      if (active) setCounts(result.counts)
-    })
+    function load() {
+      unreadByProject(session?.user?.id).then((result) => {
+        if (!active) return
+        setCounts(result.counts)
+        setTruncated(Boolean(result.truncated))
+      })
+    }
+    load()
+    const unsubscribe = subscribeUnreadRefresh(load)
     return () => {
       active = false
+      unsubscribe()
     }
   }, [session?.user?.id, selectedId])
 
@@ -32,6 +40,9 @@ export default function ConversationDesk({ projects }) {
 
   return (
     <div className="desk">
+      {truncated ? (
+        <p className="limit-note">Unread counts include only the latest 300 messages from other people.</p>
+      ) : null}
       <div className="desk-list">
         {projects.map((project) => {
           const id = String(project.id)
