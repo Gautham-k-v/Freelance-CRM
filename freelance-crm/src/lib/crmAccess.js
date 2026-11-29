@@ -45,6 +45,16 @@ export async function loadCount(table, options = {}) {
   return { count: result.status === "ready" ? result.count ?? 0 : null, status: result.status }
 }
 
+export async function loadExactCount(table) {
+  if (!supabase) return { count: null, status: "unavailable", code: "" }
+  const result = await supabase.from(table).select("id", { count: "exact", head: true })
+  if (result.error?.code === "PGRST205" || result.error?.code === "42P01") {
+    return { count: null, status: "missing", code: result.error.code }
+  }
+  if (result.error) return { count: null, status: "unavailable", code: result.error.code || "" }
+  return { count: result.count ?? 0, status: "ready", code: "" }
+}
+
 const MONEY_KEYS = ["amount", "total", "value", "revenue", "paid_amount"]
 
 export function moneyValue(row) {
