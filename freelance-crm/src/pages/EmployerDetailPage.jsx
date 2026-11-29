@@ -95,11 +95,12 @@ export default function EmployerDetailPage() {
         ) : null}
       </section>
       <section className="card card-pad stack">
-        <h2>Financial information</h2>
-        {!payments ? <p>Loading payments…</p> : null}
-        {payments && !payments.connected ? <EmptyState title="No linked payments" text="Payment rows are not linked to this employer yet, so no amounts are shown." /> : null}
-        {payments?.connected && payments.total == null ? <EmptyState title="No amounts stored" text="Linked payment rows do not include an amount yet." /> : null}
-        {payments?.connected && payments.total != null ? <p>{formatMoney(payments.total)} recorded</p> : null}
+        <h2>Milestone payments</h2>
+        <p className="stat-hint">These amounts come from milestone payment records. They are not invoice revenue.</p>
+        {!payments ? <p>Loading milestone payments…</p> : null}
+        {payments && !payments.connected ? <EmptyState title="Milestone payments could not be loaded" text="Milestone payment rows could not be read for this employer." /> : null}
+        {payments?.connected && payments.total == null ? <EmptyState title="No milestone payments" text="No milestone payment amount is stored for this employer." /> : null}
+        {payments?.connected && payments.total != null ? <p>{formatMoney(payments.total)} in milestone payments</p> : null}
       </section>
     </div>
   )
