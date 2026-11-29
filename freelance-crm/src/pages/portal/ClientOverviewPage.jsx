@@ -26,15 +26,18 @@ export default function ClientOverviewPage() {
         title="Overview"
         subtitle={`Welcome back, ${firstName(profile?.full_name || profile?.email || "there")}. These are the projects shared with this client account.`}
       />
+      {projects.status === "loading" ? <p>Loading projects…</p> : null}
       {projects.status === "missing" ? (
         <div className="card card-pad">
           <EmptyState title="No projects yet" text="No projects are available for this account." />
         </div>
-      ) : projects.status !== "ready" ? (
+      ) : null}
+      {projects.status === "unavailable" ? (
         <div className="card card-pad">
           <EmptyState title="Projects could not be loaded" text="This client account cannot read projects yet. An admin needs to grant a project from Settings." />
         </div>
-      ) : (
+      ) : null}
+      {projects.status === "ready" ? (
         <>
           <section className="stat-grid admin-stats" aria-label="Summary">
             <StatCard icon={<IconProjects />} label="Total projects" value={String(rows.length)} hint="Projects this account can open" />
@@ -65,7 +68,7 @@ export default function ClientOverviewPage() {
             </section>
           )}
         </>
-      )}
+      ) : null}
     </div>
   )
 }

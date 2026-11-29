@@ -31,11 +31,13 @@ export default function ClientProjectsPage() {
   return (
     <div className="stack">
       <PageHeader title="My Projects" subtitle="Every project shared with this client login. Search and status use the rows Supabase returned." />
-      {projects.status !== "ready" ? (
+      {projects.status === "loading" ? <p>Loading projects…</p> : null}
+      {projects.status === "unavailable" || projects.status === "missing" ? (
         <div className="card card-pad">
           <EmptyState title="No project list" text="This account cannot read projects yet, or the projects table is not available." />
         </div>
-      ) : (
+      ) : null}
+      {projects.status === "ready" ? (
         <>
           <div className="filter-row">
             <SearchInput id="portal-project-search" label="Search projects" value={query} onChange={setQuery} placeholder="Search projects" />
@@ -70,7 +72,7 @@ export default function ClientProjectsPage() {
             </div>
           )}
         </>
-      )}
+      ) : null}
     </div>
   )
 }
