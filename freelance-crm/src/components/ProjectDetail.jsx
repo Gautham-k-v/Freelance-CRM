@@ -17,6 +17,7 @@ import {
 import { formatDate, formatMoney } from "../utils/format.js"
 import PersonName from "./PersonName.jsx"
 import ClientProjectTeam from "./projects/ClientProjectTeam.jsx"
+import ProjectFilesSection from "./projects/ProjectFilesSection.jsx"
 import ProjectTasks from "./projects/ProjectTasks.jsx"
 import ProjectTeam from "./projects/ProjectTeam.jsx"
 import ProjectChat from "./ProjectChat.jsx"
@@ -103,6 +104,7 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel, o
       {canManage ? <ProjectTeam projectId={project.id} /> : null}
       {showInternal ? null : <ClientProjectTeam projectId={project.id} />}
       {canManage ? <ProjectTasks project={project} /> : null}
+      {canManage ? <ProjectFilesSection key={project.id} projectId={project.id} /> : null}
       <ProjectTimeline
         project={project}
         projectRef={project.id}
