@@ -73,6 +73,105 @@ export async function fetchInvoice(invoiceId) {
   return { status: "ready", message: "", row: invoice.data, items: items.data ?? [], itemsStatus: "ready", itemsMessage: "" }
 }
 
+export const INVOICE_PAYMENT_METHODS = [
+  ["bank_transfer", "Bank Transfer"],
+  ["upi", "UPI"],
+  ["cash", "Cash"],
+  ["card", "Card"],
+  ["cheque", "Cheque"],
+  ["other", "Other"],
+]
+
+export async function fetchInvoicePayments(invoiceId) {
+  if (!supabase) return { status: "error", rows: [], message: "Supabase is not connected." }
+  if (!INVOICE_ID_PATTERN.test(String(invoiceId || ""))) return { status: "error", rows: [], message: "The payments for this invoice could not be loaded." }
+  const { data, error } = await supabase
+    .from("invoice_payments")
+    .select("id, amount, paid_on, method, reference, notes, status, created_at")
+    .eq("invoice_id", invoiceId)
+    .order("paid_on", { ascending: false })
+    .order("created_at", { ascending: false })
+  if (error) return { status: "error", rows: [], message: invoicePaymentMessage(error, "load") }
+  return { status: "ready", rows: data ?? [], message: "" }
+}
+
+export async function fetchClientInvoices() {
+  if (!supabase) return { status: "error", invoices: [], message: "Supabase is not connected." }
+  const { data: userData, error: userError } = await supabase.auth.getUser()
+  const userId = userData?.user?.id
+  if (userError || !userId) return { status: "error", invoices: [], message: "Sign in to view invoices." }
+
+  const invoices = await supabase
+    .from("invoices")
+    .select("id, invoice_number, status, issue_date, due_date, total_amount")
+    .eq("client_user_id", userId)
+    .order("issue_date", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(200)
+  if (invoices.error) return { status: "error", invoices: [], message: invoiceLoadMessage(invoices.error) }
+
+  const rows = invoices.data ?? []
+  if (rows.length === 0) return { status: "ready", invoices: [], message: "" }
+
+  const payments = await supabase
+    .from("invoice_payments")
+    .select("id, invoice_id, amount, paid_on, method, reference, notes, status, created_at")
+    .in("invoice_id", rows.map((row) => row.id))
+    .order("paid_on", { ascending: false })
+    .order("created_at", { ascending: false })
+  if (payments.error) return { status: "error", invoices: [], message: invoicePaymentMessage(payments.error, "load") }
+
+  const byInvoice = new Map()
+  for (const payment of payments.data ?? []) {
+    const list = byInvoice.get(payment.invoice_id) || []
+    list.push(payment)
+    byInvoice.set(payment.invoice_id, list)
+  }
+  return {
+    status: "ready",
+    invoices: rows.map((row) => ({ ...row, payments: byInvoice.get(row.id) || [] })),
+    message: "",
+  }
+}
+
+export async function createInvoicePayment(payment) {
+  if (!supabase) return { ok: false, message: "Supabase is not connected." }
+  if (!INVOICE_ID_PATTERN.test(String(payment?.invoiceId || ""))) return { ok: false, message: "This payment could not be recorded." }
+  const amount = Math.round(Number(payment.amount) * 100) / 100
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, message: "Enter an amount greater than zero." }
+  const method = payment.method || null
+  if (method && !INVOICE_PAYMENT_METHODS.some(([value]) => value === method)) return { ok: false, message: "Choose a payment method from the list." }
+  const created = await supabase
+    .from("invoice_payments")
+    .insert({
+      invoice_id: payment.invoiceId,
+      client_user_id: payment.clientUserId,
+      amount,
+      paid_on: payment.paidOn,
+      method,
+      reference: payment.reference?.trim() || null,
+      notes: payment.notes?.trim() || null,
+    })
+    .select("id")
+    .maybeSingle()
+  if (created.error || !created.data?.id) return { ok: false, message: invoicePaymentMessage(created.error) }
+  return { ok: true }
+}
+
+function invoicePaymentMessage(error, action = "record") {
+  const text = `${error?.code || ""} ${error?.message || ""}`
+  if (/cannot exceed the invoice total/i.test(text)) return "Recorded payments cannot exceed the invoice total."
+  if (/only be saved for a sent or paid invoice|only be added to a sent or paid invoice/i.test(text)) {
+    return "A recorded payment can only be saved for a sent or paid invoice."
+  }
+  if (/payment client must match/i.test(text)) return "The payment client must match the invoice client."
+  if (/PGRST205|42P01|could not find the table/i.test(text)) return "Invoice payments are not available."
+  if (error?.code === "42501") {
+    return action === "load" ? "This account cannot read invoice payments." : "This account cannot record payments for this invoice."
+  }
+  return action === "load" ? "The payments for this invoice could not be loaded." : "The payment could not be recorded."
+}
+
 function invoiceDetailMessage(error) {
   const text = `${error.code || ""} ${error.message || ""}`
   if (/PGRST205|42P01|could not find the table/i.test(text)) return "The invoices table is not available."
