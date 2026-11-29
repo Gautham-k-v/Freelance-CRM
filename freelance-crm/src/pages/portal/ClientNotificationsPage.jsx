@@ -57,7 +57,7 @@ export default function ClientNotificationsPage() {
         <ul className="plain-list">
           {items.rows.map((item) => (
             <li key={item.project.id}>
-              <Link to={`/portal/messages`}>{projectName(item.project)}</Link>
+              <Link to={`/portal/projects/${item.project.id}`}>{projectName(item.project)}</Link>
               <span>{item.count} unread</span>
             </li>
           ))}

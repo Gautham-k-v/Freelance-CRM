@@ -60,14 +60,6 @@ const MODULES = {
     empty: "No conversations yet.",
     missing: "No conversations yet.",
   },
-  notifications: {
-    title: "Notifications",
-    description: "Alerts for the admin workspace.",
-    action: "Mark all read",
-    table: "notifications",
-    empty: "No notifications.",
-    missing: "No notifications.",
-  },
   invoices: {
     title: "Invoices",
     description: "Bills sent to clients.",

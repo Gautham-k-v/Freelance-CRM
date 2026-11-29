@@ -20,6 +20,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
 import RoleHomePage from "./pages/RoleHomePage.jsx"
 import SettingsPage from "./pages/SettingsPage.jsx"
 import AdminMessagesPage from "./pages/AdminMessagesPage.jsx"
+import AdminNotificationsPage from "./pages/AdminNotificationsPage.jsx"
 import InvoiceDetailPage from "./pages/InvoiceDetailPage.jsx"
 import InvoiceEditPage from "./pages/InvoiceEditPage.jsx"
 import InvoicePrintPage from "./pages/InvoicePrintPage.jsx"
@@ -79,7 +80,7 @@ export default function App() {
               <Route path="employers/:employerId" element={<EmployerDetailPage />} />
               <Route path="tasks" element={<TasksAdminPage />} />
               <Route path="messages" element={<AdminMessagesPage />} />
-              <Route path="notifications" element={<AdminModulePage moduleKey="notifications" />} />
+              <Route path="notifications" element={<AdminNotificationsPage />} />
               <Route path="invoices" element={<InvoicesAdminPage />} />
               <Route path="invoices/:invoiceId/edit" element={<InvoiceEditPage />} />
               <Route path="invoices/:invoiceId" element={<InvoiceDetailPage />} />
