@@ -15,7 +15,7 @@ import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loadCount, loadRows, recordFacts, recordTitle } from "../lib/crmAccess.js"
 import { fetchDeveloperStats } from "../lib/developersApi.js"
-import { fetchRecordedInvoiceRevenue } from "../lib/invoicesApi.js"
+import { fetchRecordedInvoiceRevenue, fetchSentInvoiceOutstanding } from "../lib/invoicesApi.js"
 import { firstName, formatInr } from "../utils/format.js"
 
 function statValue(result) {
@@ -46,8 +46,8 @@ export default function DashboardPage() {
   const { profile } = useAuth()
   const [stats, setStats] = useState(null)
   const [projects, setProjects] = useState({ rows: [], status: "loading" })
-  const [payments, setPayments] = useState({ rows: [], status: "loading" })
   const [revenue, setRevenue] = useState({ status: "loading", amount: null })
+  const [pending, setPending] = useState({ status: "loading", amount: null })
   const [clients, setClients] = useState({ rows: [], status: "loading" })
   const [employees, setEmployees] = useState(null)
   usePageTitle("Dashboard")
@@ -61,15 +61,13 @@ export default function DashboardPage() {
       loadCount("employers"),
       loadCount("expenses"),
       loadRows("projects", { limit: 5 }),
-      loadRows("payments", { limit: 20 }),
       loadRows("clients", { limit: 5 }),
       loadCount("tasks"),
-    ]).then(([clients, projectCount, employeeStats, employers, expenses, projectRows, paymentRows, clientRows, tasks]) => {
+    ]).then(([clients, projectCount, employeeStats, employers, expenses, projectRows, clientRows, tasks]) => {
       if (!active) return
       setEmployees(employeeStats)
       setStats({ clients, projectCount, employers, expenses, tasks })
       setProjects(projectRows)
-      setPayments(paymentRows)
       setClients(clientRows)
     })
     return () => {
@@ -87,7 +85,16 @@ export default function DashboardPage() {
     }
   }, [])
 
-  const pendingPayments = payments.rows.filter((row) => /pending|unpaid|due/i.test(String(row.status || row.state || ""))).length
+  useEffect(() => {
+    let active = true
+    fetchSentInvoiceOutstanding().then((next) => {
+      if (active) setPending(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const deadlines = projects.rows.filter((row) => row.due_date || row.deadline || row.due_on)
 
   return (
@@ -114,8 +121,8 @@ export default function DashboardPage() {
         <StatCard
           icon={<IconPayments />}
           label="Pending payments"
-          value={payments.status === "loading" ? "…" : payments.status === "ready" ? String(pendingPayments) : "0"}
-          hint={payments.status === "ready" ? "Payments whose status looks pending" : "No data available"}
+          value={pending.status === "loading" ? "…" : pending.status !== "ready" || pending.amount == null ? "No data available" : formatInr(pending.amount)}
+          hint={pending.status === "ready" && pending.amount != null ? "Outstanding balance on sent invoices" : "No data available"}
         />
         <StatCard icon={<IconExpenses />} label="Total expenses" value={statValue(stats?.expenses)} hint={statHint(stats?.expenses, "Rows in expenses")} />
       </section>

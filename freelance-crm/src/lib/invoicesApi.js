@@ -126,6 +126,66 @@ function paymentPaise(value) {
   return Math.round(number * 100)
 }
 
+export async function fetchSentInvoiceOutstanding() {
+  if (!supabase) return { status: "error", amount: null, message: "Supabase is not connected." }
+  const totals = new Map()
+  let from = 0
+  for (;;) {
+    const page = await supabase
+      .from("invoices")
+      .select("id, total_amount")
+      .eq("status", "sent")
+      .order("id", { ascending: true })
+      .range(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) return { status: "error", amount: null, message: invoiceLoadMessage(page.error) }
+    const rows = page.data ?? []
+    for (const row of rows) {
+      const cents = paymentPaise(row.total_amount)
+      if (cents == null) return { status: "error", amount: null, message: "A sent invoice total could not be read." }
+      totals.set(row.id, cents)
+    }
+    if (rows.length < RECORDED_PAYMENT_PAGE) break
+    from += RECORDED_PAYMENT_PAGE
+  }
+  if (totals.size === 0) return { status: "ready", amount: 0, message: "" }
+
+  const paid = new Map()
+  const ids = [...totals.keys()]
+  for (let index = 0; index < ids.length; index += 100) {
+    const loaded = await loadRecordedPaise(ids.slice(index, index + 100), paid)
+    if (loaded) return loaded
+  }
+
+  let outstanding = 0
+  for (const [id, total] of totals) {
+    const remainder = total - (paid.get(id) || 0)
+    if (remainder > 0) outstanding += remainder
+  }
+  return { status: "ready", amount: outstanding / 100, message: "" }
+}
+
+async function loadRecordedPaise(invoiceIds, paid) {
+  let from = 0
+  for (;;) {
+    const page = await supabase
+      .from("invoice_payments")
+      .select("invoice_id, amount")
+      .eq("status", "recorded")
+      .in("invoice_id", invoiceIds)
+      .order("id", { ascending: true })
+      .range(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) return { status: "error", amount: null, message: invoicePaymentMessage(page.error, "load") }
+    const rows = page.data ?? []
+    for (const row of rows) {
+      const cents = paymentPaise(row.amount)
+      if (cents == null) return { status: "error", amount: null, message: "A recorded payment amount could not be read." }
+      paid.set(row.invoice_id, (paid.get(row.invoice_id) || 0) + cents)
+    }
+    if (rows.length < RECORDED_PAYMENT_PAGE) return null
+    from += RECORDED_PAYMENT_PAGE
+  }
+}
+
 export async function fetchClientInvoices() {
   if (!supabase) return { status: "error", invoices: [], message: "Supabase is not connected." }
   const { data: userData, error: userError } = await supabase.auth.getUser()
