@@ -182,9 +182,20 @@ def main():
         statuses.append(st)
     record(results, "registration_rate_or_duplicate", 429 in statuses or statuses.count(409) >= 4, {"statuses": statuses})
 
-    # Direct native OTP remains closed.
+    # Confirmed users receive GoTrue magic-link handling. Unconfirmed public
+    # registrations stay closed and must keep the password chosen at signup.
     st, body = call("POST", f"{API}/auth/v1/otp", {"apikey": ANON, "Content-Type": "application/json"}, {"email": change_email})
-    record(results, "native_otp_disabled", st == 422, {"status": st, "code": (body or {}).get("error_code")})
+    pending_otp_email = f"phase9.otpending.{stamp}@localhost.test"
+    call("POST", f"{API}/functions/v1/register-account", anon(), {"action": "register", "role": "developer", "fullName": "OTP Pending", "email": pending_otp_email, "password": PASSWORD, "confirmPassword": PASSWORD})
+    pending_hash_before = psql(f"select (encrypted_password is not null and encrypted_password <> '')::text from auth.users where email='{pending_otp_email}';")
+    pending_st, pending_body = call("POST", f"{API}/auth/v1/otp", {"apikey": ANON, "Content-Type": "application/json"}, {"email": pending_otp_email})
+    pending_hash_after = psql(f"select (encrypted_password is not null and encrypted_password <> '')::text from auth.users where email='{pending_otp_email}';")
+    record(
+        results,
+        "native_otp_confirmed_and_pending",
+        st == 200 and pending_st == 422 and pending_hash_before == "true" and pending_hash_after == "true",
+        {"confirmed_status": st, "pending_status": pending_st, "pending_code": (pending_body or {}).get("error_code"), "pending_hash_kept": pending_hash_after == "true"},
+    )
 
     passed = sum(1 for item in results.values() if item["ok"])
     payload = {"passed": passed, "total": len(results), "results": results}

@@ -138,6 +138,7 @@ describe("authentication source contracts", () => {
     expect(read("src/pages/VerifyEmailPage.jsx")).not.toMatch(/SERVICE_ROLE|service_role/)
     expect(sql).toContain("account_origin")
     expect(sql).toContain("account.account_origin = 'public'")
+    expect(read("supabase/local/auth_phase9_unconfirmed_password_guard.sql")).toContain("preserve_unconfirmed_password")
     expect(read("supabase/config.toml")).toContain("enable_signup = false")
     expect(read("src/pages/LoginPage.jsx")).toContain("isPublicSignupRole")
     expect(read("src/pages/AcceptInvitePage.jsx")).toContain('account_origin !== "public"')

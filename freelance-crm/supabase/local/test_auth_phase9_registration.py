@@ -36,6 +36,12 @@ class AuthPhase9RegistrationContractTests(unittest.TestCase):
         self.assertIn("MAILPIT_URL", source)
         self.assertNotIn("api.resend.com", source)
 
+    def test_unconfirmed_registration_password_is_preserved(self):
+        sql = self.read("supabase/local/auth_phase9_unconfirmed_password_guard.sql")
+        self.assertIn("preserve_unconfirmed_password", sql)
+        self.assertIn("old.email_confirmed_at is null", sql)
+        self.assertIn("new.encrypted_password := old.encrypted_password", sql)
+
 
 if __name__ == "__main__":
     unittest.main()
