@@ -52,12 +52,23 @@ additional_redirect_urls = [
   "http://127.0.0.1:5173/accept-invite",
 ]
 jwt_expiry = 3600
-enable_signup = false
+# Google account creation requires signup to be available. Native email signup
+# stays closed through the Phase 10 Auth insert guard.
+enable_signup = true
 enable_anonymous_sign_ins = false
 
 [auth.email]
 enable_signup = true
 enable_confirmations = false
+
+# Google OAuth and One-Tap. Keep nonce verification enabled.
+# Client ID and secret stay in gitignored local environment files.
+[auth.external.google]
+enabled = true
+client_id = "env(VITE_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = "http://127.0.0.1:54321/auth/v1/callback"
+skip_nonce_check = false
 
 [auth.email.template.recovery]
 subject = "Reset your password"

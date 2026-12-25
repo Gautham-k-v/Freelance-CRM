@@ -112,6 +112,7 @@ async function handleRegister(admin, request, body) {
     email,
     email_confirm: false,
     user_metadata: { full_name: fullName },
+    app_metadata: { crm_provisioned: "public_registration" },
   })
   const userId = created.data?.user?.id || ""
   if (created.error || !userId) {
@@ -326,6 +327,143 @@ async function handleStatus(admin, body) {
   return json({ cooldownSeconds: cooldownRemaining(loaded.state.last_sent_at), emailMasked: maskEmail(email) })
 }
 
+function googleIdentity(user) {
+  const identities = Array.isArray(user?.identities) ? user.identities : []
+  return identities.find((identity) => identity?.provider === "google") || null
+}
+
+function googleEmailVerified(identity, user) {
+  const data = identity?.identity_data || {}
+  if (data.email_verified === true || data.verified_email === true) return true
+  if (data.email_verified === "true" || data.verified_email === "true") return true
+  return Boolean(user?.email_confirmed_at)
+}
+
+async function handleStartGoogleRegistration(admin, request, body) {
+  const role = clean(body.role)
+  if (!PUBLIC_ROLES.has(role)) {
+    return json({ error: "Public Google registration is available only for developer and employer accounts." }, 400)
+  }
+  const key = await actorKey(request, `google-start|${role}`)
+  const limited = await consumeLimit(admin, "google_register", key, REGISTER_LIMIT, REGISTER_WINDOW)
+  if (!limited.ok) return json({ error: limited.error }, limited.status)
+
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString()
+  const created = await admin.from("google_registration_intents").insert({
+    role,
+    expires_at: expiresAt,
+  }).select("id, role, expires_at").maybeSingle()
+  if (created.error || !created.data?.id) {
+    return json({ error: "Google registration could not be started." }, 500)
+  }
+  return json({ ok: true, intentId: created.data.id, role: created.data.role, expiresAt: created.data.expires_at })
+}
+
+async function handleCompleteGoogleRegistration(admin, request, body) {
+  const intentId = clean(body.intentId)
+  const requestedRole = clean(body.role)
+  const token = bearerToken(request)
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? ""
+  if (!token || token === anonKey) return json({ error: "Sign in with Google before finishing registration." }, 401)
+  if (!intentId) return json({ error: "Google registration is missing its trusted start request." }, 400)
+
+  const userClient = createClient(Deno.env.get("SUPABASE_URL") ?? "", anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const current = await userClient.auth.getUser(token)
+  const user = current.data?.user
+  const userId = user?.id || ""
+  if (current.error || !userId) return json({ error: "Sign in with Google before finishing registration." }, 401)
+
+  const identity = googleIdentity(user)
+  if (!identity || !googleEmailVerified(identity, user)) {
+    return json({ error: "Google registration needs a verified Google email." }, 403)
+  }
+
+  const intentRead = await admin.from("google_registration_intents").select("id, role, expires_at, consumed_at, consumed_by").eq("id", intentId).maybeSingle()
+  const intent = intentRead.data
+  if (intentRead.error || !intent) return json({ error: "Google registration is missing its trusted start request." }, 400)
+  if (intent.consumed_at && intent.consumed_by && intent.consumed_by !== userId) {
+    return json({ error: "That Google registration request was already used." }, 409)
+  }
+  if (!intent.consumed_at && Date.parse(intent.expires_at) < Date.now()) {
+    return json({ error: "That Google registration request has expired. Start again." }, 400)
+  }
+  if (!PUBLIC_ROLES.has(intent.role) || (requestedRole && requestedRole !== intent.role)) {
+    return json({ error: "Public Google registration is available only for developer and employer accounts." }, 400)
+  }
+
+  const email = normalizeEmail(user.email)
+  const { data: profile } = await admin.from("profiles").select("id, role, status, account_origin, email, full_name").eq("id", userId).maybeSingle()
+  if (!profile) return json({ error: "The account profile could not be loaded." }, 500)
+
+  if (profile.role === "admin" || profile.role === "client" || profile.account_origin === "invite") {
+    return json({ error: "This account cannot be claimed through public Google registration." }, 403)
+  }
+  if (profile.role && profile.role !== intent.role) {
+    return json({ error: "This Google identity already belongs to a different account role." }, 409)
+  }
+  if (profile.account_origin === "public" && profile.role === intent.role && (profile.status === "pending_approval" || profile.status === "pending_verification" || profile.status === "active")) {
+    await admin.from("google_registration_intents").update({
+      consumed_at: intent.consumed_at || new Date().toISOString(),
+      consumed_by: userId,
+    }).eq("id", intent.id)
+    return json({ ok: true, role: profile.role, status: profile.status, alreadyComplete: profile.status !== "pending_verification" })
+  }
+  if (profile.role && profile.account_origin !== "public") {
+    return json({ error: "This account cannot be claimed through public Google registration." }, 403)
+  }
+
+  const fullName = clean(body.fullName) || clean(user.user_metadata?.full_name) || clean(user.user_metadata?.name) || email.split("@")[0]
+  const profileWrite = await admin.from("profiles").update({
+    full_name: fullName,
+    email,
+    role: intent.role,
+    status: "pending_approval",
+    account_origin: "public",
+  }).eq("id", userId).select("id")
+  if (profileWrite.error || !profileWrite.data?.length) {
+    return json({ error: "The account profile could not be saved." }, 500)
+  }
+
+  if (intent.role === "developer") {
+    const existing = await admin.from("employees").select("id").eq("user_id", userId).maybeSingle()
+    if (!existing.data) {
+      const satellite = await admin.from("employees").insert({
+        user_id: userId,
+        employee_code: `EMP-${userId.slice(0, 8).toUpperCase()}`,
+        designation: clean(body.designation) || null,
+      }).select("id")
+      if (satellite.error || !satellite.data?.length) {
+        return json({ error: "The account record could not be saved." }, 500)
+      }
+    }
+  } else {
+    const existing = await admin.from("employers").select("id").eq("user_id", userId).maybeSingle()
+    if (!existing.data) {
+      const satellite = await admin.from("employers").insert({
+        user_id: userId,
+        company_name: clean(body.companyName) || null,
+      }).select("id")
+      if (satellite.error || !satellite.data?.length) {
+        return json({ error: "The account record could not be saved." }, 500)
+      }
+    }
+  }
+
+  const ready = await admin.rpc("record_google_registration_ready", { target: userId })
+  if (ready.error) {
+    return json({ error: "Google credential readiness could not be recorded." }, 500)
+  }
+  await admin.from("google_registration_intents").update({
+    consumed_at: new Date().toISOString(),
+    consumed_by: userId,
+  }).eq("id", intent.id)
+
+  return json({ ok: true, role: intent.role, status: "pending_approval" })
+}
+
 Deno.serve((request) => withBrowserCors(request, async () => {
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
@@ -342,6 +480,8 @@ Deno.serve((request) => withBrowserCors(request, async () => {
     if (action === "verify") return handleVerify(admin, anon, body)
     if (action === "set_password") return handleSetPassword(admin, request, body)
     if (action === "status") return handleStatus(admin, body)
+    if (action === "start_google_registration") return handleStartGoogleRegistration(admin, request, body)
+    if (action === "complete_google_registration") return handleCompleteGoogleRegistration(admin, request, body)
     return json({ error: "That registration action is not supported." }, 400)
   } catch {
     return json({ error: "The registration request could not be completed." }, 500)

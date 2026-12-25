@@ -110,7 +110,7 @@ def main():
 
     # Invitation acceptance regression with a dedicated invited developer.
     invite_email = f"phase9.inviteaccept.{stamp}@localhost.test"
-    st, created = call("POST", f"{API}/auth/v1/admin/users", service(), {"email": invite_email, "email_confirm": False, "user_metadata": {"full_name": "Invite Accept"}})
+    st, created = call("POST", f"{API}/auth/v1/admin/users", service(), {"email": invite_email, "email_confirm": False, "user_metadata": {"full_name": "Invite Accept"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     invite_id = (created or {}).get("id")
     if invite_id:
         subprocess.check_call(PSQL + ["-c", f"update public.profiles set role='developer', status='pending_approval', full_name='Invite Accept' where id='{invite_id}';"])
@@ -129,7 +129,7 @@ def main():
 
     # Password recovery for a dedicated confirmed user.
     recover_email = f"phase9.recover.{stamp}@localhost.test"
-    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": recover_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Recover"}})
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": recover_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Recover"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     recover_id = psql(f"select id from public.profiles where email='{recover_email}';")
     if recover_id:
         subprocess.check_call(PSQL + ["-c", f"insert into public.invite_password_ready (user_id) values ('{recover_id}') on conflict (user_id) do nothing;"])
@@ -142,7 +142,7 @@ def main():
 
     # Signed-in password change on a dedicated active account.
     change_email = f"phase9.pwchange.{stamp}@localhost.test"
-    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": change_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Change"}})
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": change_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Change"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     change_id = psql(f"select id from public.profiles where email='{change_email}';")
     if change_id:
         subprocess.check_call(PSQL + ["-c", f"insert into public.invite_password_ready (user_id) values ('{change_id}') on conflict (user_id) do nothing;"])

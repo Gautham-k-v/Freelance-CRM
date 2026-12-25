@@ -230,7 +230,7 @@ def main():
         "POST",
         f"{API}/auth/v1/admin/users",
         service_headers(),
-        {"email": invite_email, "password": PASSWORD, "email_confirm": False, "user_metadata": {"full_name": "Invited"}},
+        {"email": invite_email, "password": PASSWORD, "email_confirm": False, "user_metadata": {"full_name": "Invited"}, "app_metadata": {"crm_provisioned": "admin_fixture"}},
     )
     invite_id = (created or {}).get("id")
     if invite_id:
@@ -346,7 +346,7 @@ def main():
 
     # native signup still disabled
     st, body = call("POST", f"{API}/auth/v1/signup", {"apikey": ANON, "Content-Type": "application/json"}, {"email": f"phase9.native.{stamp}@localhost.test", "password": PASSWORD})
-    record(results, "native_signup_disabled", st == 422, {"status": st, "code": (body or {}).get("error_code")})
+    record(results, "native_signup_disabled", st in (400, 422, 500), {"status": st, "code": (body or {}).get("error_code") or (body or {}).get("msg")})
 
     # direct RPC without auth
     st, body = rest(None, "/rest/v1/rpc/complete_public_email_verification", method="POST", body={})
