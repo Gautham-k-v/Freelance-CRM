@@ -18,7 +18,8 @@ import DeveloperTasksPage from "./pages/DeveloperTasksPage.jsx"
 import DevelopersAdminPage from "./pages/DevelopersAdminPage.jsx"
 import AcceptInvitePage from "./pages/AcceptInvitePage.jsx"
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx"
-import LoginPage from "./pages/LoginPage.jsx"
+import LoginChooserPage from "./pages/LoginChooserPage.jsx"
+import RoleLoginPage from "./pages/RoleLoginPage.jsx"
 import ProfilePage from "./pages/ProfilePage.jsx"
 import ReportsPage from "./pages/ReportsPage.jsx"
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
@@ -52,7 +53,15 @@ export default function App() {
           path="/login"
           element={
             <GuestOnly>
-              <LoginPage />
+              <LoginChooserPage />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/login/:role"
+          element={
+            <GuestOnly>
+              <RoleLoginPage />
             </GuestOnly>
           }
         />

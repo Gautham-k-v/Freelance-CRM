@@ -1568,6 +1568,36 @@ button.user-chip {
   width: 100%;
 }
 
+.login-role-list,
+.login-role-switch {
+  display: grid;
+  gap: 10px;
+}
+
+.login-role-link {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: inherit;
+}
+
+.login-role-link span,
+.login-role-switch {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.login-role-switch {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.login-role-switch a {
+  color: var(--indigo-text);
+  font-weight: 600;
+}
+
 .btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;

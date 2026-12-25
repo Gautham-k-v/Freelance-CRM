@@ -4,10 +4,11 @@ import AuthScreen from "../components/AuthScreen.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import { LOGIN_ROLES, loginPathForRole, roleLabel } from "../lib/roles.js"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export default function LoginPage() {
+export default function LoginPage({ expectedRole }) {
   const { signIn } = useAuth()
   const location = useLocation()
   const [email, setEmail] = useState("")
@@ -17,7 +18,8 @@ export default function LoginPage() {
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState("")
   const [submitting, setSubmitting] = useState(false)
-  usePageTitle("Sign in")
+  const roleName = roleLabel(expectedRole)
+  usePageTitle(`${roleName} sign in`)
 
   function validate() {
     const next = {}
@@ -35,15 +37,15 @@ export default function LoginPage() {
     setFormError("")
     if (Object.keys(next).length) return
     setSubmitting(true)
-    const message = await signIn({ email, password, remember })
+    const message = await signIn({ email, password, remember, expectedRole })
     setSubmitting(false)
     if (message) setFormError(message)
   }
 
   return (
     <AuthScreen
-      title="Welcome back"
-      subtitle="Sign in with the email and password for your workspace account."
+      title={`${roleName} sign in`}
+      subtitle={`Sign in with the email and password for your ${roleName.toLowerCase()} account.`}
       footer={
         <p>
           Need a reset link? <Link to="/forgot-password">Forgot password</Link>
@@ -110,6 +112,14 @@ export default function LoginPage() {
           {submitting ? "Signing in…" : "Sign in"}
         </PrimaryButton>
       </form>
+      <nav className="login-role-switch" aria-label="Other sign-in pages">
+        <Link to="/login">All sign-in pages</Link>
+        {LOGIN_ROLES.filter((role) => role !== expectedRole).map((role) => (
+          <Link key={role} to={loginPathForRole(role)}>
+            {roleLabel(role)}
+          </Link>
+        ))}
+      </nav>
     </AuthScreen>
   )
 }

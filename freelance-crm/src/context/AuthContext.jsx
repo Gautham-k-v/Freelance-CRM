@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { isLoginRole, roleLabel } from "../lib/roles.js"
 import { getSupabaseConfigError, supabase } from "../lib/supabase.js"
 
 const AuthContext = createContext(null)
@@ -21,6 +22,7 @@ export function AuthProvider({ children }) {
     supabase ? "" : getSupabaseConfigError() || "Supabase client was not created.",
   )
   const [ready, setReady] = useState(() => !supabase)
+  const [signingIn, setSigningIn] = useState(false)
 
   useEffect(() => {
     if (!supabase) return undefined
@@ -94,17 +96,39 @@ export function AuthProvider({ children }) {
   }, [])
 
   const value = useMemo(() => {
-    async function signIn({ email, password, remember }) {
+    async function signIn({ email, password, remember, expectedRole }) {
       if (!supabase) return getSupabaseConfigError() || "Supabase client was not created."
-      localStorage.setItem("crm-auth-remember", remember ? "1" : "0")
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      })
-      if (!error) return ""
-      if (/invalid login credentials/i.test(error.message)) return "Email or password is incorrect."
-      if (/email not confirmed/i.test(error.message)) return "Confirm your email before signing in."
-      return "Sign-in failed. Check the email and password, then try again."
+      if (!isLoginRole(expectedRole)) return "Choose a sign-in page for your account role."
+      setSigningIn(true)
+      try {
+        localStorage.setItem("crm-auth-remember", remember ? "1" : "0")
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        })
+        if (error) {
+          if (/invalid login credentials/i.test(error.message)) return "Email or password is incorrect."
+          if (/email not confirmed/i.test(error.message)) return "Confirm your email before signing in."
+          return "Sign-in failed. Check the email and password, then try again."
+        }
+        const userId = data.user?.id
+        if (!userId) {
+          await supabase.auth.signOut()
+          return "Sign-in failed. Check the email and password, then try again."
+        }
+        const { data: nextProfile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role, status")
+          .eq("id", userId)
+          .maybeSingle()
+        if (profileError || nextProfile?.role !== expectedRole) {
+          await supabase.auth.signOut()
+          return `This account cannot use the ${roleLabel(expectedRole)} sign-in page. Choose the sign-in page for this account.`
+        }
+        return ""
+      } finally {
+        setSigningIn(false)
+      }
     }
 
     async function signOut() {
@@ -189,6 +213,7 @@ export function AuthProvider({ children }) {
       session,
       profile,
       profileIssue,
+      signingIn,
       signIn,
       signOut,
       requestPasswordReset,
@@ -197,7 +222,7 @@ export function AuthProvider({ children }) {
       refreshProfile,
       updateAccountName,
     }
-  }, [profile, profileIssue, ready, session])
+  }, [profile, profileIssue, ready, session, signingIn])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { homeForRole } from "../lib/roles.js"
+import { homeForRole, loginPathForRole } from "../lib/roles.js"
 import { accountHoldForProfile } from "../lib/accountStatus.js"
 
 const root = resolve(import.meta.dirname, "../..")
@@ -16,6 +16,10 @@ describe("authentication source contracts", () => {
     expect(homeForRole("developer")).toBe("/work")
     expect(homeForRole("client")).toBe("/portal")
     expect(homeForRole("employer")).toBe("/company")
+    expect(loginPathForRole("admin")).toBe("/login/admin")
+    expect(loginPathForRole("developer")).toBe("/login/developer")
+    expect(loginPathForRole("client")).toBe("/login/client")
+    expect(loginPathForRole("employer")).toBe("/login/employer")
   })
 
   it("keeps account-status hold copy", () => {
@@ -32,6 +36,9 @@ describe("authentication source contracts", () => {
       "src/components/ChangePasswordForm.jsx",
       "src/pages/AccountSecurityPage.jsx",
       "src/pages/SettingsPage.jsx",
+      "src/pages/LoginPage.jsx",
+      "src/pages/LoginChooserPage.jsx",
+      "src/pages/RoleLoginPage.jsx",
     ]
     for (const file of files) {
       expect(read(file)).not.toMatch(/SERVICE_ROLE|service_role/)
@@ -87,6 +94,17 @@ describe("authentication source contracts", () => {
     expect(read("supabase/functions/create-developer/index.ts")).toContain('body.action === "resend"')
     expect(read("supabase/functions/create-employer/index.ts")).toContain('body.action === "resend"')
     expect(read("supabase/functions/_shared/inviteSecurity.ts")).toContain("resendPendingInvite")
+  })
+
+  it("requires a matching role on each dedicated sign-in page", () => {
+    const app = read("src/App.jsx")
+    const auth = read("src/context/AuthContext.jsx")
+    expect(app).toContain('path="/login/:role"')
+    expect(app).toContain("LoginChooserPage")
+    expect(auth).toContain("expectedRole")
+    expect(auth).toContain("nextProfile?.role !== expectedRole")
+    expect(auth).toContain("await supabase.auth.signOut()")
+    expect(read("src/components/RequireAuth.jsx")).toContain("signingIn && session")
   })
 
   it("treats unauthenticated invitation calls as unauthorized in function source", () => {

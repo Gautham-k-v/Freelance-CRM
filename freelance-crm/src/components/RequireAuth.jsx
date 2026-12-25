@@ -60,12 +60,19 @@ export function RequireRole({ allow, children }) {
 }
 
 export function GuestOnly({ children }) {
-  const { ready, session, profile, profileIssue } = useAuth()
+  const { ready, session, profile, profileIssue, signingIn } = useAuth()
   if (!ready) return <AuthGate />
-  if (session && !profileIssue && profile?.role && profile.status === "active") return <Navigate to={homeForRole(profile.role)} replace />
-  if (session && !profileIssue && profile?.role && profile.status !== "active") return <Navigate to="/" replace />
-  if (session && (profileIssue || !profile?.role)) return <Navigate to="/" replace />
-  return children
+  const active = Boolean(session && !profileIssue && profile?.role && profile.status === "active")
+  const hold = Boolean(session && !profileIssue && profile?.role && profile.status !== "active")
+  const blocked = Boolean(session && (profileIssue || !profile?.role))
+  if (!signingIn && active) return <Navigate to={homeForRole(profile.role)} replace />
+  if (!signingIn && (hold || blocked)) return <Navigate to="/" replace />
+  return (
+    <>
+      {signingIn && session ? <AuthGate /> : null}
+      <div hidden={Boolean(signingIn && session)}>{children}</div>
+    </>
+  )
 }
 
 export function RoleRedirect() {

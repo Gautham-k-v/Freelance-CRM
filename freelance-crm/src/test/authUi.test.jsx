@@ -1,12 +1,14 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import LoginPage from "../pages/LoginPage.jsx"
+import LoginChooserPage from "../pages/LoginChooserPage.jsx"
+import RoleLoginPage from "../pages/RoleLoginPage.jsx"
 import ForgotPasswordPage from "../pages/ForgotPasswordPage.jsx"
 import AcceptInvitePage from "../pages/AcceptInvitePage.jsx"
 import ChangePasswordForm from "../components/ChangePasswordForm.jsx"
-import { RequireAuth, RequireRole } from "../components/RequireAuth.jsx"
+import { GuestOnly, RequireAuth, RequireRole } from "../components/RequireAuth.jsx"
 import { AuthProvider, useAuth } from "../context/AuthContext.jsx"
 
 vi.mock("../lib/supabase.js", () => ({
@@ -29,7 +31,7 @@ function renderLogin(overrides = {}) {
   })
   return render(
     <MemoryRouter>
-      <LoginPage />
+      <LoginPage expectedRole="admin" />
     </MemoryRouter>,
   )
 }
@@ -55,6 +57,7 @@ describe("mocked authentication UI", () => {
       email: "person@example.com",
       password: "password1",
       remember: true,
+      expectedRole: "admin",
     })
   })
 
@@ -70,6 +73,7 @@ describe("mocked authentication UI", () => {
       email: "person@example.com",
       password: "password1",
       remember: false,
+      expectedRole: "admin",
     })
   })
 
@@ -80,6 +84,42 @@ describe("mocked authentication UI", () => {
     await user.type(screen.getByLabelText(/^password/i), "password1")
     await user.click(screen.getByRole("button", { name: "Sign in" }))
     expect(await screen.findByText("Email or password is incorrect.")).toBeInTheDocument()
+  })
+
+  it("shows a dedicated sign-in page for each role", () => {
+    useAuth.mockReturnValue({ signIn: vi.fn(async () => "") })
+    render(
+      <MemoryRouter>
+        <LoginChooserPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("link", { name: /admin sign in/i })).toHaveAttribute("href", "/login/admin")
+    expect(screen.getByRole("link", { name: /developer sign in/i })).toHaveAttribute("href", "/login/developer")
+    expect(screen.getByRole("link", { name: /client sign in/i })).toHaveAttribute("href", "/login/client")
+    expect(screen.getByRole("link", { name: /employer sign in/i })).toHaveAttribute("href", "/login/employer")
+  })
+
+  it("rejects a role mismatch on a dedicated sign-in page", async () => {
+    const user = userEvent.setup()
+    const signIn = vi.fn(async () => "This account cannot use the Admin sign-in page. Choose the sign-in page for this account.")
+    useAuth.mockReturnValue({ signIn })
+    render(
+      <MemoryRouter initialEntries={["/login/admin"]}>
+        <Routes>
+          <Route path="/login/:role" element={<RoleLoginPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await user.type(screen.getByLabelText(/email/i), "person@example.com")
+    await user.type(screen.getByLabelText(/^password/i), "password1")
+    await user.click(screen.getByRole("button", { name: "Sign in" }))
+    expect(signIn).toHaveBeenCalledWith({
+      email: "person@example.com",
+      password: "password1",
+      remember: true,
+      expectedRole: "admin",
+    })
+    expect(await screen.findByText(/cannot use the Admin sign-in page/i)).toBeInTheDocument()
   })
 
   it("requires the current password, length, and matching confirmation", async () => {
@@ -284,6 +324,44 @@ describe("mocked route guards", () => {
       </MemoryRouter>,
     )
     expect(screen.queryByText("Admin only")).not.toBeInTheDocument()
+  })
+
+  it("keeps the sign-in form mounted while a password check has no session yet", () => {
+    useAuth.mockReturnValue({
+      ready: true,
+      signingIn: true,
+      session: null,
+      profile: null,
+      profileIssue: "",
+    })
+    render(
+      <MemoryRouter>
+        <GuestOnly>
+          <p>Admin sign in</p>
+        </GuestOnly>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("Admin sign in")).toBeInTheDocument()
+    expect(screen.queryByText("Checking your session")).not.toBeInTheDocument()
+  })
+
+  it("hides the sign-in form while a signed-in role check is still running", () => {
+    useAuth.mockReturnValue({
+      ready: true,
+      signingIn: true,
+      session: { user: { id: "1" } },
+      profile: { role: "admin", status: "active" },
+      profileIssue: "",
+    })
+    render(
+      <MemoryRouter>
+        <GuestOnly>
+          <p>Admin sign in</p>
+        </GuestOnly>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("Checking your session")).toBeInTheDocument()
+    expect(screen.getByText("Admin sign in")).not.toBeVisible()
   })
 
   it("redirects an employer away from a developer route", () => {
