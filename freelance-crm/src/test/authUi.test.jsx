@@ -86,6 +86,48 @@ describe("mocked authentication UI", () => {
     expect(await screen.findByText("Email or password is incorrect.")).toBeInTheDocument()
   })
 
+  it("sends forgot-password from a dedicated page with that role", () => {
+    renderLogin()
+    const links = screen.getAllByRole("link", { name: /forgot password/i })
+    expect(links.length).toBeGreaterThan(0)
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "/forgot-password?role=admin")
+    }
+  })
+
+  it("returns recovery to the matching role sign-in page", () => {
+    sessionStorage.clear()
+    useAuth.mockReturnValue({ requestPasswordReset: vi.fn(async () => "") })
+    render(
+      <MemoryRouter initialEntries={["/forgot-password?role=developer"]}>
+        <ForgotPasswordPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("link", { name: /back to sign in/i })).toHaveAttribute("href", "/login/developer")
+    expect(sessionStorage.getItem("crm-recovery-role")).toBe("developer")
+  })
+
+  it("ignores an unsafe recovery role and returns to the chooser", () => {
+    sessionStorage.clear()
+    useAuth.mockReturnValue({ requestPasswordReset: vi.fn(async () => "") })
+    render(
+      <MemoryRouter initialEntries={["/forgot-password?role=https://evil.example"]}>
+        <ForgotPasswordPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("link", { name: /back to sign in/i })).toHaveAttribute("href", "/login")
+    expect(sessionStorage.getItem("crm-recovery-role")).toBeNull()
+  })
+
+  it("shows the password-updated message on the chooser", () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: "/login", state: { reset: true } }]}>
+        <LoginChooserPage />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText("Password updated. Sign in with the new password.")).toBeInTheDocument()
+  })
+
   it("shows a dedicated sign-in page for each role", () => {
     useAuth.mockReturnValue({ signIn: vi.fn(async () => "") })
     render(
@@ -167,6 +209,7 @@ describe("mocked authentication UI", () => {
   })
 
   it("rejects an empty recovery email before requesting a reset", async () => {
+    sessionStorage.clear()
     const user = userEvent.setup()
     const requestPasswordReset = vi.fn(async () => "")
     useAuth.mockReturnValue({ requestPasswordReset })

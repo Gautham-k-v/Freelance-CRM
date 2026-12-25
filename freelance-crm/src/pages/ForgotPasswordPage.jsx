@@ -1,19 +1,27 @@
-import { useState } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
 import AuthScreen from "../components/AuthScreen.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import { isLoginRole, loginPathForRole, rememberRecoveryRole, storedRecoveryRole } from "../lib/roles.js"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default function ForgotPasswordPage() {
   const { requestPasswordReset } = useAuth()
+  const [params] = useSearchParams()
+  const requestedRole = params.get("role") || ""
+  const role = isLoginRole(requestedRole) ? requestedRole : storedRecoveryRole()
   const [email, setEmail] = useState("")
   const [error, setError] = useState("")
   const [sent, setSent] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   usePageTitle("Reset password")
+
+  useEffect(() => {
+    rememberRecoveryRole(role)
+  }, [role])
 
   async function onSubmit(event) {
     event.preventDefault()
@@ -27,6 +35,7 @@ export default function ForgotPasswordPage() {
     }
     setError("")
     setSubmitting(true)
+    rememberRecoveryRole(role)
     const message = await requestPasswordReset(email)
     setSubmitting(false)
     if (message) {
@@ -42,7 +51,7 @@ export default function ForgotPasswordPage() {
       subtitle="Enter the email on the account. If it matches, Supabase will send a reset link."
       footer={
         <p>
-          <Link to="/login">Back to sign in</Link>
+          <Link to={loginPathForRole(role)}>Back to sign in</Link>
         </p>
       }
     >

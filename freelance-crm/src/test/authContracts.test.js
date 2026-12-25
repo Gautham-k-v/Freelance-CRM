@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
-import { homeForRole, loginPathForRole } from "../lib/roles.js"
+import { forgotPasswordPath, homeForRole, loginPathForRole } from "../lib/roles.js"
 import { accountHoldForProfile } from "../lib/accountStatus.js"
 
 const root = resolve(import.meta.dirname, "../..")
@@ -20,6 +20,9 @@ describe("authentication source contracts", () => {
     expect(loginPathForRole("developer")).toBe("/login/developer")
     expect(loginPathForRole("client")).toBe("/login/client")
     expect(loginPathForRole("employer")).toBe("/login/employer")
+    expect(loginPathForRole("https://evil.example")).toBe("/login")
+    expect(forgotPasswordPath("admin")).toBe("/forgot-password?role=admin")
+    expect(forgotPasswordPath("https://evil.example")).toBe("/forgot-password")
   })
 
   it("keeps account-status hold copy", () => {
@@ -64,6 +67,9 @@ describe("authentication source contracts", () => {
 
   it("keeps password recovery and invitation activation on the existing Auth client", () => {
     expect(read("src/pages/ForgotPasswordPage.jsx")).toContain("requestPasswordReset")
+    expect(read("src/pages/ForgotPasswordPage.jsx")).toContain("loginPathForRole")
+    expect(read("src/pages/LoginPage.jsx")).toContain("forgotPasswordPath")
+    expect(read("src/pages/ResetPasswordPage.jsx")).toContain("loginPathForRole")
     expect(read("src/pages/ResetPasswordPage.jsx")).toContain("verifyOtp")
     expect(read("src/pages/ResetPasswordPage.jsx")).toContain("This reset link has expired. Request a new one.")
     expect(read("src/pages/AcceptInvitePage.jsx")).toContain("activateInvitedAccount")
