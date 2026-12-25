@@ -1,12 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
+import { withBrowserCors } from "../_shared/cors.ts"
+import { assertActiveAdmin, authLoginExists, bindInvitationOwner, claimInvitationEmail, consumeInviteLimit, createInvitedUser, existingAccountForEmail, invitationSendResult, inviteFailure, inviteSetupUrl, ownedInviteCleanup, releaseInvitationEmail, resendPendingInvite, safeErrorCode, sendInviteEmail } from "../_shared/inviteSecurity.ts"
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-}
+Deno.serve((request) => withBrowserCors(request, () => handleEmployerInvite(request)))
 
-Deno.serve(async (request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders })
+async function handleEmployerInvite(request) {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
@@ -23,13 +21,8 @@ Deno.serve(async (request) => {
 
     // Use the signed-in session, the same way the Admin Dashboard reads profiles.
     // A service-role lookup can come back empty and must not be treated as "not an admin".
-    const { data: adminProfile, error: profileError } = await caller
-      .from("profiles")
-      .select("role")
-      .eq("id", userData.user.id)
-      .maybeSingle()
-    if (profileError || !adminProfile) return json({ error: "Your admin profile could not be verified." }, 403)
-    if (adminProfile.role !== "admin") return json({ error: "Only an admin can manage employer logins." }, 403)
+    const adminCheck = await assertActiveAdmin(caller, userData.user.id, "Only an active admin can manage employer logins.")
+    if (!adminCheck.ok) return json({ error: adminCheck.error }, adminCheck.status)
     if (!serviceKey) return json({ error: "Employer invites are not configured on the server yet." }, 500)
 
     const admin = createClient(supabaseUrl, serviceKey, {
@@ -38,62 +31,101 @@ Deno.serve(async (request) => {
 
     const body = await request.json()
     if (body.action === "update-email") return updateEmail(caller, admin, body)
-    return createEmployerAccount(caller, admin, body)
+    if (body.action === "resend") return resendEmployerInvite(caller, admin, body, userData.user.id)
+    return createEmployerAccount(caller, admin, body, userData.user.id)
   } catch {
     return json({ error: "The employer request could not be completed." }, 500)
   }
-})
+}
 
-async function createEmployerAccount(caller, admin, body) {
+async function createEmployerAccount(caller, admin, body, actorId) {
   const email = clean(body.email).toLowerCase()
   const fullName = clean(body.fullName)
   if (!fullName || !email) return json({ error: "Name and email are required." }, 400)
 
-  const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
-    data: { full_name: fullName },
-    redirectTo: safeRedirect(body.redirectTo),
-  })
-  if (inviteError || !invited.user) {
-    logDatabaseError("employer invite", inviteError)
-    const message = /already|registered|exists/i.test(inviteError?.message || "")
-      ? "A login with this email already exists."
-      : cleanupMessage("The login invite could not be sent. Check that Supabase email is configured.", inviteError)
-    return json({ error: message }, 400)
-  }
+  const setupUrl = inviteSetupUrl()
+  if (!setupUrl) return json({ error: "Invitations are not configured on the server yet." }, 500)
+  const existing = await existingAccountForEmail(caller, email)
+  if (!existing.ok) return json({ error: existing.error }, 400)
+  if (existing.exists) return json({ error: existing.error }, 409)
 
-  const userId = invited.user.id
-  const profileWrite = await caller
-    .from("profiles")
-    .update({
-      full_name: fullName,
-      email,
-      phone: clean(body.phone) || null,
-      role: "employer",
-      status: "active",
-    })
-    .eq("id", userId)
-    .select("id, role")
-  if (profileWrite.error || !profileWrite.data?.length) {
-    logDatabaseError("employer profile update", profileWrite.error)
-    await admin.auth.admin.deleteUser(userId)
-    return json({ error: cleanupMessage("The profile could not be saved, so the new login was removed.", profileWrite.error) }, 400)
-  }
+  const claim = await claimInvitationEmail(admin, email, actorId)
+  if (!claim.ok) return json({ error: claim.error }, 503)
+  if (!claim.claimed) return json({ error: claim.error }, 409)
 
-  const employerWrite = await caller.from("employers").insert({
-    user_id: userId,
-    company_name: clean(body.companyName) || null,
-    website: clean(body.website) || null,
-    address: clean(body.address) || null,
-    company_description: clean(body.companyDescription) || null,
-    notes: clean(body.notes) || null,
-  }).select("id")
-  if (employerWrite.error || !employerWrite.data?.length) {
-    logDatabaseError("employer row insert", employerWrite.error)
-    await admin.auth.admin.deleteUser(userId)
-    return json({ error: cleanupMessage("The employer record could not be saved, so the new login was removed.", employerWrite.error) }, 400)
-  }
+  try {
+    const existingAfterClaim = await existingAccountForEmail(caller, email)
+    if (!existingAfterClaim.ok) return json({ error: existingAfterClaim.error }, 400)
+    if (existingAfterClaim.exists) return json({ error: existingAfterClaim.error }, 409)
+    const login = await authLoginExists(admin, email)
+    if (!login.ok) return json({ error: login.error }, 400)
+    if (login.exists) return json({ error: "A login with this email already exists." }, 409)
 
-  return json({ ok: true })
+    const limit = await consumeInviteLimit(admin, actorId)
+    if (!limit.ok) return json({ error: limit.error }, limit.status)
+
+    const invited = await createInvitedUser(admin, email, fullName, setupUrl)
+    invited.claimToken = claim.token
+    invited.email = email
+    if (invited.created && invited.userId) {
+      invited.created = await bindInvitationOwner(admin, email, claim.token, invited.userId)
+    }
+    if (invited.ok && !invited.created) {
+      invited.ok = false
+      invited.existing = true
+    }
+    if (!invited.ok) {
+      logDatabaseError("employer invite", invited.error)
+      if (invited.created) {
+        const removed = await ownedInviteCleanup(admin, invited, "The login invite could not be created, so the new login was removed.")
+        return json({ error: removed.error }, removed.status)
+      }
+      if (invited.existing) return json({ error: "A login with this email already exists." }, 409)
+      return json({ error: inviteFailure(invited.error) }, 400)
+    }
+
+    const userId = invited.userId
+    const profileWrite = await caller
+      .from("profiles")
+      .update({
+        full_name: fullName,
+        email,
+        phone: clean(body.phone) || null,
+        role: "employer",
+        status: "pending_approval",
+      })
+      .eq("id", userId)
+      .select("id, role")
+    if (profileWrite.error || !profileWrite.data?.length) {
+      logDatabaseError("employer profile update", profileWrite.error)
+      const removed = await ownedInviteCleanup(admin, invited, "The profile could not be saved, so the new login was removed.")
+      return json({ error: removed.error }, removed.status)
+    }
+
+    const employerWrite = await caller.from("employers").insert({
+      user_id: userId,
+      company_name: clean(body.companyName) || null,
+      website: clean(body.website) || null,
+      address: clean(body.address) || null,
+      company_description: clean(body.companyDescription) || null,
+      notes: clean(body.notes) || null,
+    }).select("id")
+    if (employerWrite.error || !employerWrite.data?.length) {
+      logDatabaseError("employer row insert", employerWrite.error)
+      const removed = await ownedInviteCleanup(admin, invited, "The employer record could not be saved, so the new login was removed.")
+      return json({ error: removed.error }, removed.status)
+    }
+
+    const sent = await sendInviteEmail(email, invited.actionLink, `invite:${userId}`)
+    const delivery = invitationSendResult(sent.delivery)
+    if (delivery.removeUser) {
+      const removed = await ownedInviteCleanup(admin, invited, delivery.body.error)
+      return json({ error: removed.error, delivery: "rejected" }, removed.status)
+    }
+    return json(delivery.body, delivery.status)
+  } finally {
+    await releaseInvitationEmail(admin, email, claim.token)
+  }
 }
 
 async function updateEmail(caller, admin, body) {
@@ -113,36 +145,34 @@ async function updateEmail(caller, admin, body) {
   const { error: profileError } = await caller.from("profiles").update({ email }).eq("id", userId)
   if (profileError) {
     logDatabaseError("employer profile email", profileError)
-    return json({ error: cleanupMessage("The login email changed, but the profile email did not. Try saving again.", profileError) }, 400)
+    return json({ error: "The login email changed, but the profile email did not. Try saving again." }, 400)
   }
   return json({ ok: true })
 }
 
-function logDatabaseError(step, error) {
-  if (!error) {
-    console.error(step, "no matching row was saved")
-    return
-  }
-  console.error(step, error.code || "", error.message || "", error.details || "", error.hint || "")
+async function resendEmployerInvite(caller, admin, body, actorId) {
+  const userId = clean(body.userId)
+  if (!userId) return json({ error: "An employer is required." }, 400)
+  const { data: employer } = await caller.from("employers").select("id").eq("user_id", userId).maybeSingle()
+  if (!employer) return json({ error: "That profile is not an employer." }, 404)
+  const limit = await consumeInviteLimit(admin, actorId)
+  if (!limit.ok) return json({ error: limit.error }, limit.status)
+  const resent = await resendPendingInvite(admin, caller, userId, "employer", "That profile is not an employer.")
+  if (resent.error && resent.status !== 200) return json({ error: resent.error }, resent.status)
+  return json({ ok: resent.ok !== false, delivery: resent.delivery || "sent", error: resent.error || undefined }, resent.status)
 }
 
-function cleanupMessage(fallback, error) {
-  const detail = String(error?.message || "").replace(/https?:\/\/\S+/gi, "").trim()
-  return detail ? `${fallback} ${detail}` : fallback
+function logDatabaseError(step, error) {
+  console.error(step, safeErrorCode(error))
 }
 
 function clean(value) {
   return String(value || "").trim()
 }
 
-function safeRedirect(value) {
-  if (typeof value !== "string" || !/^https?:\/\//.test(value)) return undefined
-  return value
-}
-
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json" },
   })
 }

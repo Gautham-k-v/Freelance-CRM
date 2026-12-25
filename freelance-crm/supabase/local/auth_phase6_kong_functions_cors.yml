@@ -1,0 +1,22 @@
+# Local Kong CORS allowlist for the functions-v1 route.
+# Working-local Kong is DB-less, so this block is applied to the running
+# container kong.yml and Kong is reloaded. It is not a hosted deploy.
+#
+# Replace the functions-v1 plugin entry:
+#   - name: cors
+# with:
+      - name: cors
+        config:
+          origins:
+            - http://127.0.0.1:5173
+            - http://localhost:5173
+          methods:
+            - POST
+            - OPTIONS
+          headers:
+            - Authorization
+            - apikey
+            - Content-Type
+            - x-client-info
+          credentials: false
+          preflight_continue: false

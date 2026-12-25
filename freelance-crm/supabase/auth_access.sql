@@ -6,6 +6,40 @@
 
 begin;
 
+-- A later script installs the active-admin check, the strict task-note policy,
+-- or column-scoped project reads. Stop before this first-time script replaces them.
+do $legacy_guard$
+declare
+  admin_fn regprocedure;
+  task_updates_rel regclass;
+begin
+  admin_fn := to_regprocedure('public.is_admin()');
+  if admin_fn is not null then
+    if position('status = ''active''' in pg_get_functiondef(admin_fn)) > 0 then
+      raise exception 'is_admin() already requires an active admin. supabase/auth_access.sql was not applied.';
+    end if;
+  end if;
+
+  task_updates_rel := to_regclass('public.task_updates');
+  if task_updates_rel is not null then
+    if exists (
+      select 1
+      from pg_policy
+      where polrelid = task_updates_rel
+        and polname = 'task_updates_select'
+        and pg_get_expr(polqual, polrelid) ilike '%profile_status()%'
+        and pg_get_expr(polqual, polrelid) not ilike '%can_read_record%'
+    ) then
+      raise exception 'task_updates_select is already limited to the author. supabase/auth_access.sql was not applied.';
+    end if;
+  end if;
+
+  if to_regprocedure('public.admin_read_projects(integer)') is not null then
+    raise exception 'Project column access is already installed. supabase/auth_access.sql was not applied.';
+  end if;
+end
+$legacy_guard$;
+
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   full_name text,
@@ -123,6 +157,9 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function public.handle_new_user();
 
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+grant execute on function public.handle_new_user() to postgres, service_role, supabase_auth_admin;
+
 insert into public.profiles (id, email, full_name)
 select id, email, coalesce(raw_user_meta_data ->> 'full_name', split_part(email, '@', 1))
 from auth.users
@@ -208,7 +245,13 @@ begin
     begin
       execute format('alter table public.%I enable row level security', tbl);
       execute format('revoke all on table public.%I from anon', tbl);
-      execute format('grant select, insert, update, delete on table public.%I to authenticated', tbl);
+      -- projects SELECT is column-scoped by migrations/project_column_access.sql.
+      -- A table-level SELECT here would expose budget and lead_id again.
+      if tbl = 'projects' then
+        execute format('grant insert, update, delete on table public.%I to authenticated', tbl);
+      else
+        execute format('grant select, insert, update, delete on table public.%I to authenticated', tbl);
+      end if;
 
       if not exists (
         select 1 from pg_policies
