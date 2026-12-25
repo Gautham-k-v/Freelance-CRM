@@ -225,6 +225,17 @@ The installation file replaces `projects_guard_client_eligibility()`, `reassign_
 
 On the current disposable baseline, run this incremental file only. Do not rerun `supabase/local/project_client_write_security.sql` first. The incremental preflight refuses a mixed lock state. After this correction is installed, do not rerun an older copy of `supabase/local/project_client_eligibility.sql`, `supabase/local/reassign_project_client.sql`, or `supabase/local/clear_project_client.sql`. Those older files restore unlocked definitions. Working local installation is not approved. Hosted installation is not approved. Do not add this file to the 12-migration list.
 
+## Local Phase 9 public registration
+
+These files are local working-database steps. They are not one of the 37 editor scripts and not one of the 12 migrations. Apply them only on working-local and the approved comparator database. Do not run them on hosted Supabase from this phase.
+
+1. `supabase/local/auth_phase9_registration.sql`
+2. `supabase/local/auth_phase4_invite_password_ready.sql` if that invitation password-ready state is not already installed
+3. `supabase/local/auth_phase9_remove_unconfirmed_password_guard.sql`
+4. `supabase/local/auth_phase9_verified_email_first.sql`
+
+Do not apply `supabase/local/auth_phase9_unconfirmed_password_guard.sql`. That trigger restored unconfirmed password hashes that GoTrue may intentionally remove. Public registration now confirms the email before the registrant chooses a password. `auth_phase9_architecture.md` records the lifecycle.
+
 ## Local atomic project save
 
 This file is not one of the 37 editor scripts above, and it is not one of the 12 migrations. After `supabase/local/project_client_eligibility_concurrency.sql` has been applied on the disposable database, `supabase/local/save_project_atomic.sql` may be run by hand as `postgres` only after a separate approval. The existing 37-script and 12-migration order stays unchanged.

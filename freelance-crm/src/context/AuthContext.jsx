@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
     async function loadProfile(userId) {
       let result = await supabase
         .from("profiles")
-        .select("id, full_name, email, role, avatar_url, status")
+        .select("id, full_name, email, role, avatar_url, status, account_origin")
         .eq("id", userId)
         .maybeSingle()
       if (result.error && /status|column|schema cache/i.test(result.error.message || "")) {
@@ -184,7 +184,7 @@ export function AuthProvider({ children }) {
       if (!userId) return null
       let result = await supabase
         .from("profiles")
-        .select("id, full_name, email, role, avatar_url, status")
+        .select("id, full_name, email, role, avatar_url, status, account_origin")
         .eq("id", userId)
         .maybeSingle()
       if (result.error && /status|column|schema cache/i.test(result.error.message || "")) {

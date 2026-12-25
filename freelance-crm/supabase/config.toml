@@ -75,3 +75,6 @@ enabled = false
 
 [functions.send-notification-email]
 verify_jwt = false
+
+[functions.register-account]
+verify_jwt = false

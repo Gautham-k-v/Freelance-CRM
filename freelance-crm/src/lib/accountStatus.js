@@ -88,7 +88,7 @@ export function accountStatusError(error) {
 const HOLDS = {
   pending_verification: {
     title: "Email verification needed",
-    subtitle: "Confirm the email on this account before an administrator can approve it.",
+    subtitle: "Confirm the email on this account, then choose a password before an administrator can approve it.",
   },
   pending_approval: {
     title: "Waiting for approval",
@@ -114,6 +114,16 @@ export function accountHold(status) {
 const INVITED_ROLES = ["client", "developer", "employer"]
 
 export function accountHoldForProfile(profile) {
+  if (profile?.status === "pending_verification" && profile?.account_origin === "public" && INVITED_ROLES.includes(profile.role)) {
+    return {
+      title: "Password setup needed",
+      subtitle: "The email is verified. Choose a password before this account can wait for administrator approval.",
+      setupPath: `/signup/${profile.role}/password`,
+    }
+  }
+  if (profile?.status === "pending_approval" && profile?.account_origin === "public") {
+    return accountHold("pending_approval")
+  }
   if (profile?.status === "pending_approval" && INVITED_ROLES.includes(profile.role)) {
     return {
       title: "Finish account setup",

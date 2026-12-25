@@ -1542,6 +1542,12 @@ button.user-chip {
   padding: 0 10px;
 }
 
+.otp-input {
+  letter-spacing: 0.28em;
+  font-size: 22px;
+  text-align: center;
+}
+
 .auth-row,
 .check-row,
 .grant-row,
