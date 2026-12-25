@@ -42,6 +42,13 @@ class AuthPhase9RegistrationContractTests(unittest.TestCase):
         self.assertIn("old.email_confirmed_at is null", sql)
         self.assertIn("new.encrypted_password := old.encrypted_password", sql)
 
+    def test_authenticated_profile_delete_stays_revoked(self):
+        integrity = self.read("supabase/local/profile_grant_referential_integrity_runtime_test.sql")
+        self.assertIn("not has_table_privilege('authenticated', 'public.profiles', 'DELETE')", integrity)
+        self.assertIn("has_table_privilege('authenticated', 'public.profiles', 'SELECT')", integrity)
+        self.assertIn("has_table_privilege('authenticated', 'public.profiles', 'UPDATE')", integrity)
+        self.assertNotIn("authenticated retains table-level DELETE on public.profiles.", integrity)
+
 
 if __name__ == "__main__":
     unittest.main()

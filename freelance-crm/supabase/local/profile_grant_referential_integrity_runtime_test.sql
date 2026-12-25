@@ -487,10 +487,12 @@ begin
   );
 
   perform pg_temp.record_result(
-    9, '9 authenticated has table-level DELETE on profiles',
-    has_table_privilege('authenticated', 'public.profiles', 'DELETE'),
-    'authenticated retains table-level DELETE on public.profiles.',
-    'authenticated no longer has table-level DELETE on public.profiles.'
+    9, '9 authenticated keeps SELECT and UPDATE, without table-level DELETE',
+    has_table_privilege('authenticated', 'public.profiles', 'SELECT')
+      and has_table_privilege('authenticated', 'public.profiles', 'UPDATE')
+      and not has_table_privilege('authenticated', 'public.profiles', 'DELETE'),
+    'authenticated retains SELECT and UPDATE on public.profiles and does not have DELETE.',
+    'authenticated profile privileges are not the hardened SELECT and UPDATE set.'
   );
 
   perform pg_temp.record_result(
