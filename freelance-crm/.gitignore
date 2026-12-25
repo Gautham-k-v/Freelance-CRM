@@ -16,6 +16,8 @@ dist-ssr
 .env
 .env.*
 !.env.example
+!.env.local.example
+!supabase/functions/.env.local.example
 
 # Editor directories and files
 .vscode/*
@@ -30,3 +32,4 @@ dist-ssr
 
 # Supabase CLI temporary files
 supabase/.temp/
+supabase/.branches/

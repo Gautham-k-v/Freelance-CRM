@@ -1,0 +1,77 @@
+#:schema https://supabase.com/schemas/config/v1.json
+
+# Local project name for this machine. This is not a hosted project reference.
+project_id = "freelance-crm-local"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+health_timeout = "2m"
+# CLI 3.4.0 local default. This was not read from the linked project.
+major_version = 17
+
+[db.migrations]
+enabled = true
+schema_paths = []
+
+# This repository has no seed.sql. Leave seeding off.
+[db.seed]
+enabled = false
+sql_paths = []
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+# Local mailbox only. Auth mail stays on this machine.
+[local_smtp]
+enabled = true
+port = 54324
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:5173"
+additional_redirect_urls = [
+  "http://127.0.0.1:5173/**",
+  "http://127.0.0.1:5173/reset-password",
+  "http://127.0.0.1:5173/accept-invite",
+]
+jwt_expiry = 3600
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+
+[auth.email.template.recovery]
+subject = "Reset your password"
+content_path = "./supabase/templates/recovery.html"
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+inspector_port = 8083
+deno_version = 2
+
+# The CRM does not use the analytics container.
+[analytics]
+enabled = false
+
+[functions.send-notification-email]
+verify_jwt = false
