@@ -27,6 +27,7 @@ describe("authentication source contracts", () => {
 
   it("keeps account-status hold copy", () => {
     expect(accountHoldForProfile({ status: "pending_approval", role: "client" }).title).toBe("Finish account setup")
+    expect(accountHoldForProfile({ status: "pending_approval", role: "developer", account_origin: "public" }).title).toBe("Waiting for approval")
     expect(accountHoldForProfile({ status: "inactive" }).title).toBe("Account inactive")
     expect(accountHoldForProfile({ status: "rejected" }).title).toBe("Account not approved")
     expect(accountHoldForProfile({ status: "pending_verification" }).title).toMatch(/verif/i)
@@ -116,5 +117,29 @@ describe("authentication source contracts", () => {
   it("treats unauthenticated invitation calls as unauthorized in function source", () => {
     expect(read("supabase/functions/create-client/index.ts")).toContain("Sign in as an admin before managing clients.")
     expect(read("supabase/functions/create-client/index.ts")).toContain("401")
+  })
+
+  it("keeps public registration on a server allowlist and GoTrue OTP", () => {
+    const app = read("src/App.jsx")
+    const fn = read("supabase/functions/register-account/index.ts")
+    const sql = read("supabase/local/auth_phase9_registration.sql")
+    expect(app).toContain('path="/signup/developer"')
+    expect(app).toContain('path="/signup/employer"')
+    expect(app).not.toContain('path="/signup/admin"')
+    expect(app).not.toContain('path="/signup/client"')
+    expect(fn).toContain('PUBLIC_ROLES = new Set(["developer", "employer"])')
+    expect(fn).toContain("email_confirm: false")
+    expect(fn).toContain('type: "signup"')
+    expect(fn).toContain('type: "signup"')
+    expect(fn).toContain("pending_verification")
+    expect(fn).not.toMatch(/Math\.random/)
+    expect(read("src/lib/registerApi.js")).not.toMatch(/SERVICE_ROLE|service_role/)
+    expect(read("src/pages/SignupPage.jsx")).not.toMatch(/SERVICE_ROLE|service_role/)
+    expect(read("src/pages/VerifyEmailPage.jsx")).not.toMatch(/SERVICE_ROLE|service_role/)
+    expect(sql).toContain("account_origin")
+    expect(sql).toContain("account.account_origin = 'public'")
+    expect(read("supabase/config.toml")).toContain("enable_signup = false")
+    expect(read("src/pages/LoginPage.jsx")).toContain("isPublicSignupRole")
+    expect(read("src/pages/AcceptInvitePage.jsx")).toContain('account_origin !== "public"')
   })
 })

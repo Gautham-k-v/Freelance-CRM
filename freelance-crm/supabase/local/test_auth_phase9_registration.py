@@ -1,0 +1,41 @@
+import pathlib
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+
+class AuthPhase9RegistrationContractTests(unittest.TestCase):
+    def read(self, relative):
+        return (ROOT / relative).read_text()
+
+    def test_native_signup_stays_disabled(self):
+        config = self.read("supabase/config.toml")
+        self.assertIn("enable_signup = false", config)
+        self.assertIn("[functions.register-account]", config)
+        self.assertIn("verify_jwt = false", config)
+
+    def test_registration_function_allowlists_public_roles(self):
+        source = self.read("supabase/functions/register-account/index.ts")
+        self.assertIn('PUBLIC_ROLES = new Set(["developer", "employer"])', source)
+        self.assertIn("pending_verification", source)
+        self.assertIn('account_origin: "public"', source)
+        self.assertIn("claim_registration_otp_send", source)
+        self.assertNotIn("Math.random", source)
+        self.assertNotIn("email_otp", source.split("issueOtp")[0])
+
+    def test_public_accounts_cannot_use_invitation_activation(self):
+        sql = self.read("supabase/local/auth_phase9_registration.sql")
+        self.assertIn("account.account_origin = 'public'", sql)
+        self.assertIn("complete_public_email_verification", sql)
+        self.assertIn("interval '30 seconds'", sql)
+        self.assertIn("crm.public_verification", sql)
+
+    def test_otp_mail_is_mailpit_only(self):
+        source = self.read("supabase/functions/_shared/registrationMail.ts")
+        self.assertIn("INVITE_DELIVERY", source)
+        self.assertIn("MAILPIT_URL", source)
+        self.assertNotIn("api.resend.com", source)
+
+
+if __name__ == "__main__":
+    unittest.main()
