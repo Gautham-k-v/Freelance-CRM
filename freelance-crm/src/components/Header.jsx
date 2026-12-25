@@ -68,7 +68,6 @@ export default function Header({ onOpenNav }) {
     }
   }, [menuOpen])
 
-
   useEffect(() => {
     if (!showBell) return undefined
     let active = true
@@ -164,7 +163,11 @@ export default function Header({ onOpenNav }) {
           {menuOpen ? (
             <div className="notif-pop account-menu">
               <p className="notif-title">{roleLabel(account?.role)}</p>
-              {account?.role === "employer" ? null : (
+              {account?.role === "employer" ? (
+                <Link to="/company/security" onClick={() => setMenuOpen(false)}>
+                  <strong>Account security</strong>
+                </Link>
+              ) : (
                 <Link to="/settings" onClick={() => setMenuOpen(false)}>
                   <strong>Account settings</strong>
                 </Link>

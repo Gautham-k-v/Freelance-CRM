@@ -16,6 +16,7 @@ import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loadCount, loadRows, recordFacts, recordTitle } from "../lib/crmAccess.js"
 import { fetchDeveloperStats } from "../lib/developersApi.js"
 import { fetchRecordedInvoiceRevenue, fetchRecordedInvoiceRevenueByMonth, fetchSentInvoiceOutstanding } from "../lib/invoicesApi.js"
+import { fetchSalarySummary } from "../lib/salaryReports.js"
 import { firstName, formatInr } from "../utils/format.js"
 
 function statValue(result) {
@@ -48,6 +49,18 @@ function statHint(result, readyHint) {
   return readyHint
 }
 
+function salaryValue(summary, key) {
+  if (summary.status === "loading") return "…"
+  if (summary.status !== "ready" || summary[key] == null) return "No data available"
+  return formatInr(summary[key])
+}
+
+function salaryHint(summary, readyHint) {
+  if (summary.status === "loading") return "Checking salary records…"
+  if (summary.status !== "ready") return "Salary totals could not be loaded."
+  return readyHint
+}
+
 export default function DashboardPage() {
   const { profile } = useAuth()
   const [stats, setStats] = useState(null)
@@ -57,6 +70,7 @@ export default function DashboardPage() {
   const [overview, setOverview] = useState({ status: "loading", months: [] })
   const [clients, setClients] = useState({ rows: [], status: "loading" })
   const [employees, setEmployees] = useState(null)
+  const [salary, setSalary] = useState({ status: "loading", paidSalary: null, pendingSalary: null, scheduledSalary: null, recordCount: null, message: "" })
   usePageTitle("Dashboard")
 
   useEffect(() => {
@@ -112,6 +126,16 @@ export default function DashboardPage() {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    fetchSalarySummary().then((next) => {
+      if (active) setSalary(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   const deadlines = projects.rows.filter((row) => row.due_date || row.deadline || row.due_on)
 
   return (
@@ -142,7 +166,11 @@ export default function DashboardPage() {
           hint={pending.status === "ready" && pending.amount != null ? "Outstanding balance on sent invoices" : "No data available"}
         />
         <StatCard icon={<IconExpenses />} label="Expense records" value={expenseValue(stats?.expenses)} hint={statHint(stats?.expenses, "Rows in expenses")} />
+        <StatCard icon={<IconPayments />} label="Paid salary" value={salaryValue(salary, "paidSalary")} hint={salaryHint(salary, "Net amount of paid salary records")} />
+        <StatCard icon={<IconPayments />} label="Pending salary" value={salaryValue(salary, "pendingSalary")} hint={salaryHint(salary, "Net amount of pending salary records")} />
+        <StatCard icon={<IconPayments />} label="Scheduled salary" value={salaryValue(salary, "scheduledSalary")} hint={salaryHint(salary, "Net amount of scheduled salary records")} />
       </section>
+      {salary.status === "error" ? <p className="form-banner">{salary.message || "The salary summary could not be loaded."}</p> : null}
 
       <section className="dash-grid">
         <article className="card card-pad">

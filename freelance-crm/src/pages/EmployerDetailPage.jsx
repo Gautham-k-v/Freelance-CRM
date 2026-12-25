@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import { accountStatusLabel } from "../lib/accountStatus.js"
 import { fetchEmployer, fetchEmployerPayments, fetchEmployerProjects } from "../lib/employersApi.js"
 import { projectName } from "../lib/projectFields.js"
 import { formatDate, formatMoney, initials } from "../utils/format.js"
@@ -47,7 +48,7 @@ export default function EmployerDetailPage() {
   }
 
   const profile = employer.profile || {}
-  const status = profile.status === "inactive" ? "Inactive" : "Active"
+  const status = accountStatusLabel(profile.status)
 
   return (
     <div className="stack">

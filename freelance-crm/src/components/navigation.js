@@ -6,6 +6,7 @@ import {
   IconEmployers,
   IconExpenses,
   IconInvoices,
+  IconLeads,
   IconMessages,
   IconPayments,
   IconProfile,
@@ -21,6 +22,7 @@ export const ADMIN_NAV = [
     items: [
       { to: "/dashboard", label: "Dashboard", end: true, icon: IconDashboard },
       { to: "/clients", label: "Clients", icon: IconClients },
+      { to: "/leads", label: "Leads", icon: IconLeads },
       { to: "/projects", label: "Projects", icon: IconProjects },
       { to: "/developers", label: "Developers / Employees", icon: IconDevelopers },
       { to: "/employers", label: "Employers", icon: IconEmployers },
@@ -82,6 +84,7 @@ export function navForRole(role) {
     return [
       { to: "/work", label: "My work", end: true, icon: IconDashboard },
       { to: "/work/tasks", label: "My tasks", icon: IconTasks },
+      { to: "/work/salary", label: "Salary", icon: IconPayments },
       { to: "/work/notifications", label: "Notifications", icon: IconBell },
     ]
   }
@@ -89,7 +92,10 @@ export function navForRole(role) {
     return CLIENT_NAV.flatMap((group) => group.items)
   }
   if (role === "employer") {
-    return [{ to: "/company", label: "Company", end: true, icon: IconDashboard }]
+    return [
+      { to: "/company", label: "Company", end: true, icon: IconDashboard },
+      { to: "/company/security", label: "Account security", icon: IconSettings },
+    ]
   }
   return NAV_ITEMS
 }

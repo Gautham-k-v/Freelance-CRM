@@ -1,15 +1,16 @@
 import { Link } from "react-router-dom"
+import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
 import StatusBadge from "../StatusBadge.jsx"
 import { formatDate } from "../../utils/format.js"
 
-export default function EmployerRoster({ employers, projectCounts, onEdit, onStatus }) {
+export default function EmployerRoster({ employers, projectCounts, onEdit, onStatus, onResend }) {
   return (
     <>
       <div className="only-cards">
         {employers.map((employer) => (
           <article key={employer.id} className="card record-card">
             <EmployerFacts employer={employer} projectCounts={projectCounts} />
-            <EmployerActions employer={employer} onEdit={onEdit} onStatus={onStatus} />
+            <EmployerActions employer={employer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
           </article>
         ))}
       </div>
@@ -46,7 +47,7 @@ export default function EmployerRoster({ employers, projectCounts, onEdit, onSta
                 </td>
                 <td>{employer.created_at ? formatDate(employer.created_at) : "—"}</td>
                 <td>
-                  <EmployerActions employer={employer} onEdit={onEdit} onStatus={onStatus} />
+                  <EmployerActions employer={employer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
                 </td>
               </tr>
             ))}
@@ -77,22 +78,29 @@ function EmployerFacts({ employer, projectCounts }) {
   )
 }
 
-function EmployerActions({ employer, onEdit, onStatus }) {
-  const active = employer.profile?.status !== "inactive"
+function EmployerActions({ employer, onEdit, onStatus, onResend }) {
+  const actions = accountStatusActions(employer.profile?.status)
   return (
     <div className="card-actions">
       <button type="button" className="btn btn-secondary" onClick={() => onEdit(employer)}>
         Edit
       </button>
-      <button type="button" className="btn btn-ghost" onClick={() => onStatus(employer, active ? "inactive" : "active")}>
-        {active ? "Deactivate" : "Reactivate"}
-      </button>
+      {employer.profile?.status === "pending_approval" && onResend ? (
+        <button type="button" className="btn btn-ghost" onClick={() => onResend(employer)}>
+          Resend invite
+        </button>
+      ) : null}
+      {actions.map((action) => (
+        <button key={action.status} type="button" className="btn btn-ghost" onClick={() => onStatus(employer, action)}>
+          {action.label}
+        </button>
+      ))}
     </div>
   )
 }
 
 function statusLabel(employer) {
-  return employer.profile?.status === "inactive" ? "Inactive" : "Active"
+  return accountStatusLabel(employer.profile?.status)
 }
 
 function countLabel(projectCounts, userId) {

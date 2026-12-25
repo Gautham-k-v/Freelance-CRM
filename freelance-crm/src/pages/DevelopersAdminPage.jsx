@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { useAuth } from "../context/AuthContext.jsx"
 import DeveloperForm from "../components/developers/DeveloperForm.jsx"
 import DeveloperRoster from "../components/developers/DeveloperRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
@@ -10,13 +11,15 @@ import SearchInput from "../components/SearchInput.jsx"
 import StatCard from "../components/StatCard.jsx"
 import { IconDevelopers } from "../components/icons.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { createDeveloperAccount, fetchAssignmentCounts, fetchDevelopers, saveDeveloperDetails, setDeveloperStatus } from "../lib/developersApi.js"
+import { ACCOUNT_STATUS_FILTERS, accountStatusNotice } from "../lib/accountStatus.js"
+import { createDeveloperAccount, fetchAssignmentCounts, fetchDevelopers, resendDeveloperInvite, saveDeveloperDetails, setDeveloperStatus } from "../lib/developersApi.js"
 import { fetchTaskCounts } from "../lib/tasksApi.js"
 import { emptyDeveloperForm, formFromDeveloper, validateDeveloperForm } from "../lib/developerValidation.js"
 
 const PAGE_SIZE = 8
 
 export default function DevelopersAdminPage() {
+  const { profile } = useAuth()
   const [params] = useSearchParams()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [assignmentCounts, setAssignmentCounts] = useState(null)
@@ -70,8 +73,7 @@ export default function DevelopersAdminPage() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     const rows = result.rows.filter((developer) => {
-      const developerStatus = developer.profile?.status === "inactive" ? "inactive" : "active"
-      if (status !== "all" && developerStatus !== status) return false
+      if (status !== "all" && developer.profile?.status !== status) return false
       if (designation !== "all" && developer.designation !== designation) return false
       if (!needle) return true
       return [developer.profile?.full_name, developer.profile?.email, developer.designation, developer.employee_code]
@@ -143,13 +145,13 @@ export default function DevelopersAdminPage() {
   async function applyStatus() {
     if (!confirming) return
     setSaving(true)
-    const message = await setDeveloperStatus(confirming.developer.user_id, confirming.status)
+    const message = await setDeveloperStatus(confirming.developer.user_id, confirming.action.status, confirming.developer.profile?.status)
     setSaving(false)
     if (message) {
       setNotice(message)
       return
     }
-    setNotice(confirming.status === "inactive" ? "Employee deactivated. Their records were kept." : "Employee reactivated.")
+    setNotice(accountStatusNotice(confirming.developer.profile?.status, confirming.action.status, "Employee"))
     setConfirming(null)
     reload()
   }
@@ -164,7 +166,7 @@ export default function DevelopersAdminPage() {
       {notice ? <p className="form-banner">{notice}</p> : null}
       <section className="stat-grid" aria-label="Employee summary">
         <StatCard icon={<IconDevelopers />} label="Total employees" value={summaryValue(result, result.rows.length)} hint={summaryHint(result, "Rows in employees")} />
-        <StatCard icon={<IconDevelopers />} label="Active" value={summaryValue(result, result.rows.filter((row) => row.profile?.status !== "inactive").length)} hint={summaryHint(result, "Status is active")} />
+        <StatCard icon={<IconDevelopers />} label="Active" value={summaryValue(result, result.rows.filter((row) => row.profile?.status === "active").length)} hint={summaryHint(result, "Status is active")} />
         <StatCard icon={<IconDevelopers />} label="Inactive" value={summaryValue(result, result.rows.filter((row) => row.profile?.status === "inactive").length)} hint={summaryHint(result, "Status is inactive")} />
         <StatCard icon={<IconDevelopers />} label="Assigned to projects" value={result.status !== "ready" ? summaryValue(result, 0) : assignedCount == null ? "No data available" : String(assignedCount)} hint={result.status !== "ready" ? summaryHint(result, "Employees with a project assignment") : assignedCount == null ? "Assignments are not linked yet" : "Employees with a project assignment"} />
       </section>
@@ -173,9 +175,9 @@ export default function DevelopersAdminPage() {
         <div className="filter">
           <label className="sr-only" htmlFor="developer-status-filter">Status</label>
           <select id="developer-status-filter" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            {ACCOUNT_STATUS_FILTERS.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
           </select>
         </div>
         <div className="filter">
@@ -212,7 +214,18 @@ export default function DevelopersAdminPage() {
         </div>
       ) : null}
       {result.status === "ready" && pageRows.length > 0 ? (
-        <DeveloperRoster developers={pageRows} assignmentCounts={assignmentCounts} taskCounts={taskCounts} onEdit={openEdit} onStatus={(developer, next) => setConfirming({ developer, status: next })} />
+        <DeveloperRoster developers={pageRows} assignmentCounts={assignmentCounts} taskCounts={taskCounts} onEdit={openEdit} onResend={async (developer) => {
+          setSaving(true)
+          const resent = await resendDeveloperInvite(developer.user_id)
+          setSaving(false)
+          setNotice(resent.ok ? "Invite resent." : resent.message)
+        }} onStatus={(developer, action) => {
+          if (developer.user_id === profile?.id) {
+            setNotice("You cannot change your own role or status.")
+            return
+          }
+          setConfirming({ developer, action })
+        }} />
       ) : null}
       {result.status === "ready" && visible.length > PAGE_SIZE ? (
         <div className="form-actions">
@@ -235,9 +248,9 @@ export default function DevelopersAdminPage() {
         </Modal>
       ) : null}
       {confirming ? (
-        <Modal title={confirming.status === "inactive" ? "Deactivate employee" : "Reactivate employee"} subtitle="Projects, tasks, and payment history stay in the database." onClose={() => { if (!saving) setConfirming(null) }}>
+        <Modal title={confirming.action.title} subtitle={confirming.action.subtitle} onClose={() => { if (!saving) setConfirming(null) }}>
           <div className="form-actions">
-            <PrimaryButton onClick={applyStatus} disabled={saving}>{saving ? "Saving…" : confirming.status === "inactive" ? "Deactivate" : "Reactivate"}</PrimaryButton>
+            <PrimaryButton onClick={applyStatus} disabled={saving}>{saving ? "Saving…" : confirming.action.label}</PrimaryButton>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setConfirming(null)}>Cancel</button>
           </div>
         </Modal>

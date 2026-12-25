@@ -1,3 +1,4 @@
+import { accountStatusError, applyAccountStatus, storedAccountStatus } from "./accountStatus.js"
 import { moneyValue } from "./crmAccess.js"
 import { supabase } from "./supabase.js"
 
@@ -33,7 +34,6 @@ export async function createEmployerAccount(form) {
     address: form.address.trim(),
     companyDescription: form.companyDescription.trim(),
     notes: form.notes.trim(),
-    redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
   })
 }
 
@@ -41,17 +41,20 @@ export async function updateEmployerEmail(userId, email) {
   return callEmployerFunction({ action: "update-email", userId, email: email.trim() })
 }
 
+export async function resendEmployerInvite(userId) {
+  return callEmployerFunction({ action: "resend", userId })
+}
+
 export async function saveEmployerDetails(employer, form) {
   if (!supabase) return "Supabase is not connected."
-  const profileUpdate = await supabase
-    .from("profiles")
-    .update({
-      full_name: form.fullName.trim(),
-      phone: form.phone.trim() || null,
-      status: form.status === "inactive" ? "inactive" : "active",
-    })
-    .eq("id", employer.user_id)
-  if (profileUpdate.error) return "The profile could not be saved."
+  const profileFields = {
+    full_name: form.fullName.trim(),
+    phone: form.phone.trim() || null,
+  }
+  const nextStatus = storedAccountStatus(employer.profile?.status, form.status)
+  if (nextStatus) profileFields.status = nextStatus
+  const profileUpdate = await supabase.from("profiles").update(profileFields).eq("id", employer.user_id)
+  if (profileUpdate.error) return accountStatusError(profileUpdate.error) || "The profile could not be saved."
 
   const employerUpdate = await supabase
     .from("employers")
@@ -72,11 +75,8 @@ export async function saveEmployerDetails(employer, form) {
   return ""
 }
 
-export async function setEmployerStatus(userId, status) {
-  if (!supabase) return "Supabase is not connected."
-  const { error } = await supabase.from("profiles").update({ status }).eq("id", userId)
-  if (error) return "The status could not be changed."
-  return ""
+export async function setEmployerStatus(userId, nextStatus, currentStatus) {
+  return applyAccountStatus(userId, currentStatus, nextStatus)
 }
 
 export async function fetchEmployerProjectCounts() {
@@ -93,7 +93,7 @@ export async function fetchEmployerProjectCounts() {
 
 export async function fetchEmployerProjects(userId) {
   if (!supabase) return { connected: false, rows: [] }
-  const { data, error } = await supabase.from("projects").select("id, status, name, title").eq("employer_user_id", userId)
+  const { data, error } = await supabase.from("projects").select("id, status, name").eq("employer_user_id", userId)
   if (error) return { connected: false, rows: [] }
   return { connected: true, rows: data ?? [] }
 }

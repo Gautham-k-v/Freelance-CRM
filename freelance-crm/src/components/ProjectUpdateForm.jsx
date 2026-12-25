@@ -135,5 +135,6 @@ function completionTime(status, milestone) {
 
 function writeProblem(error, fallback) {
   if (error?.code === "PGRST205" || error?.code === "42P01") return "Milestones and updates are not set up yet."
+  if (/too many project updates/i.test(error?.message || "")) return "Too many project updates were posted. Try again later."
   return fallback
 }

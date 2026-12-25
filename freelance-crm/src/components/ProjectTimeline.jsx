@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
-import { loadPeople, loadProjectStory } from "../lib/portalData.js"
+import { useAuth } from "../context/AuthContext.jsx"
+import { loadPeople, loadProjectStory, taskNoteScope } from "../lib/portalData.js"
 import { humanStatus, projectCreated, projectDeadline, projectStart } from "../lib/projectFields.js"
 import { formatDate, formatDateTime } from "../utils/format.js"
 
@@ -9,13 +10,17 @@ function when(value, withTime) {
 }
 
 export default function ProjectTimeline({ project, projectRef, refreshKey = 0, onEditMilestone }) {
+  const { ready, session, profile } = useAuth()
+  const userId = session?.user?.id || ""
+  const role = profile?.role || ""
+  const accountStatus = profile?.status || ""
   const [story, setStory] = useState(null)
   const [people, setPeople] = useState([])
 
   useEffect(() => {
-    if (!projectRef) return undefined
+    if (!projectRef || !ready) return undefined
     let active = true
-    loadProjectStory(projectRef).then(async (result) => {
+    loadProjectStory(projectRef, taskNoteScope(role, accountStatus, userId)).then(async (result) => {
       const authors = await loadPeople((result.updates.rows || []).map((row) => row.author_id))
       if (!active) return
       setStory(result)
@@ -24,7 +29,7 @@ export default function ProjectTimeline({ project, projectRef, refreshKey = 0, o
     return () => {
       active = false
     }
-  }, [projectRef, refreshKey])
+  }, [projectRef, refreshKey, ready, role, accountStatus, userId])
 
   const events = []
   const created = projectCreated(project)

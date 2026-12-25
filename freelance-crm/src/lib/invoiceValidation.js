@@ -49,18 +49,27 @@ export function validateInvoiceForm(form, clients, projects) {
 }
 
 export function invoicePreview(form) {
+  let subtotalPaise = 0
+  let validLines = 0
   const lines = form.items.map((item) => {
-    const quantity = parseQuantity(item.quantity)
-    const unitPrice = parseUnitPrice(item.unitPrice)
-    const lineTotal = quantity == null || unitPrice == null ? null : roundMoney(quantity * unitPrice)
-    return { key: item.key, lineTotal }
+    const quantity = moneyPaiseFromInput(item.quantity, (paise) => paise > 0)
+    const unitPrice = moneyPaiseFromInput(item.unitPrice, (paise) => paise >= 0)
+    if (quantity == null || unitPrice == null) return { key: item.key, lineTotal: null }
+    const lineTotal = linePaise(quantity, unitPrice)
+    subtotalPaise += lineTotal
+    validLines += 1
+    return { key: item.key, lineTotal: rupeesFromPaise(lineTotal) }
   })
-  const validTotals = lines.map((line) => line.lineTotal).filter((value) => value != null)
-  const subtotal = validTotals.length ? roundMoney(validTotals.reduce((sum, value) => sum + value, 0)) : null
-  const taxRate = parseTaxRate(form.taxRate)
-  const taxAmount = subtotal == null || taxRate == null ? null : roundMoney(subtotal * taxRate / 100)
-  const total = taxAmount == null ? null : roundMoney(subtotal + taxAmount)
-  return { lines, subtotal, taxAmount, total }
+  if (!validLines) return { lines, subtotal: null, taxAmount: null, total: null }
+  const taxRate = moneyPaiseFromInput(form.taxRate, (paise) => paise >= 0 && paise <= 10000)
+  if (taxRate == null) return { lines, subtotal: rupeesFromPaise(subtotalPaise), taxAmount: null, total: null }
+  const taxPaise = taxAmountPaise(subtotalPaise, taxRate)
+  return {
+    lines,
+    subtotal: rupeesFromPaise(subtotalPaise),
+    taxAmount: rupeesFromPaise(taxPaise),
+    total: rupeesFromPaise(subtotalPaise + taxPaise),
+  }
 }
 
 export function invoiceFormFromInvoice(invoice, items) {
@@ -99,9 +108,9 @@ export function invoiceUpdatePayload(form, originalItemIds) {
     if (item.id) {
       if (!known.has(item.id) || keptIds.includes(item.id)) return null
       keptIds.push(item.id)
-      updates.push({ id: item.id, description, quantity, unit_price: unitPrice })
+      updates.push({ id: item.id, description, quantity: item.quantity.trim(), unit_price: item.unitPrice.trim() })
     } else {
-      inserts.push({ description, quantity, unit_price: unitPrice })
+      inserts.push({ id: null, description, quantity: item.quantity.trim(), unit_price: item.unitPrice.trim() })
     }
   }
   if (inserts.length + updates.length < 1) return null
@@ -113,11 +122,8 @@ export function invoiceUpdatePayload(form, originalItemIds) {
       due_date: form.dueDate,
       tax_rate: parseTaxRate(form.taxRate),
       notes: form.notes.trim() || null,
-      status: "draft",
     },
-    inserts,
-    updates,
-    deletes: [...known].filter((id) => !keptIds.includes(id)),
+    items: [...updates, ...inserts],
   }
 }
 
@@ -191,6 +197,62 @@ function parseDecimal(value, accept) {
   return number
 }
 
-function roundMoney(value) {
-  return Math.round(value * 100) / 100
+export function paiseFromMoney(value) {
+  if (value == null || value === "") return null
+  if (typeof value === "number") return paiseFromNumber(value)
+  const text = String(value).trim()
+  if (!/^-?\d+(\.\d+)?$/.test(text)) return null
+  return paiseFromDecimalText(text)
+}
+
+function moneyPaiseFromInput(value, accept) {
+  const text = String(value ?? "").trim()
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return null
+  const paise = paiseFromDecimalText(text)
+  if (paise == null || !accept(paise)) return null
+  return paise
+}
+
+function paiseFromDecimalText(text) {
+  const negative = text.startsWith("-")
+  const [whole, fraction = ""] = (negative ? text.slice(1) : text).split(".")
+  const digits = `${fraction}000`
+  const cents = Number(whole) * 100 + Number(digits.slice(0, 2))
+  if (!Number.isSafeInteger(cents)) return null
+  const rounded = Number(digits[2]) >= 5 ? cents + 1 : cents
+  return negative ? -rounded : rounded
+}
+
+function paiseFromNumber(value) {
+  if (!Number.isFinite(value)) return null
+  const negative = value < 0
+  const absolute = Math.abs(value)
+  const whole = Math.trunc(absolute)
+  const millionths = Math.round((absolute - whole) * 1000000)
+  const cents = whole * 100 + Math.trunc(millionths / 10000)
+  const remainder = millionths % 10000
+  const rounded = remainder >= 5000 ? cents + 1 : cents
+  if (!Number.isSafeInteger(rounded)) return null
+  return negative ? -rounded : rounded
+}
+
+function linePaise(quantityPaise, pricePaise) {
+  return divideHalfAway(quantityPaise * pricePaise, 100)
+}
+
+function taxAmountPaise(subtotalPaise, ratePaise) {
+  return divideHalfAway(subtotalPaise * ratePaise, 10000)
+}
+
+function divideHalfAway(numerator, denominator) {
+  const negative = numerator < 0
+  const absolute = Math.abs(numerator)
+  const base = Math.trunc(absolute / denominator)
+  const remainder = absolute % denominator
+  const rounded = remainder * 2 >= denominator ? base + 1 : base
+  return negative ? -rounded : rounded
+}
+
+function rupeesFromPaise(paise) {
+  return Number((paise / 100).toFixed(2))
 }

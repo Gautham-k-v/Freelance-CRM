@@ -1,3 +1,5 @@
+import { accountStatusError, applyAccountStatus, storedAccountStatus } from "./accountStatus.js"
+import { PROJECT_PORTAL_COLUMNS } from "./projectColumns.js"
 import { isActiveStatus, isCompleteStatus, projectStatus } from "./projectFields.js"
 import { supabase } from "./supabase.js"
 
@@ -32,7 +34,6 @@ export async function createClientAccount(form) {
     website: form.website.trim(),
     address: form.address.trim(),
     notes: form.notes.trim(),
-    redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
   })
 }
 
@@ -40,17 +41,20 @@ export async function updateClientEmail(userId, email) {
   return callClientFunction({ action: "update-email", userId, email: email.trim() })
 }
 
+export async function resendClientInvite(userId) {
+  return callClientFunction({ action: "resend", userId })
+}
+
 export async function saveClientDetails(client, form) {
   if (!supabase) return "Supabase is not connected."
-  const profileUpdate = await supabase
-    .from("profiles")
-    .update({
-      full_name: form.fullName.trim(),
-      phone: form.phone.trim() || null,
-      status: form.status === "inactive" ? "inactive" : "active",
-    })
-    .eq("id", client.user_id)
-  if (profileUpdate.error) return "The profile could not be saved."
+  const profileFields = {
+    full_name: form.fullName.trim(),
+    phone: form.phone.trim() || null,
+  }
+  const nextStatus = storedAccountStatus(client.profile?.status, form.status)
+  if (nextStatus) profileFields.status = nextStatus
+  const profileUpdate = await supabase.from("profiles").update(profileFields).eq("id", client.user_id)
+  if (profileUpdate.error) return accountStatusError(profileUpdate.error) || "The profile could not be saved."
 
   const clientUpdate = await supabase
     .from("clients")
@@ -70,11 +74,8 @@ export async function saveClientDetails(client, form) {
   return ""
 }
 
-export async function setClientStatus(userId, status) {
-  if (!supabase) return "Supabase is not connected."
-  const { error } = await supabase.from("profiles").update({ status }).eq("id", userId)
-  if (error) return "The status could not be changed."
-  return ""
+export async function setClientStatus(userId, nextStatus, currentStatus) {
+  return applyAccountStatus(userId, currentStatus, nextStatus)
 }
 
 export async function fetchProjectCounts() {
@@ -92,7 +93,7 @@ export async function fetchProjectCounts() {
 export async function fetchProjectSummary(userId) {
   const empty = { status: "error", rows: [], total: 0, active: 0, completed: 0 }
   if (!supabase) return empty
-  const { data, error } = await supabase.from("projects").select("*").eq("client_user_id", userId)
+  const { data, error } = await supabase.from("projects").select(PROJECT_PORTAL_COLUMNS).eq("client_user_id", userId)
   if (error) return empty
   const rows = data ?? []
   return {

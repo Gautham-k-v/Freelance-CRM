@@ -6,7 +6,8 @@ import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { loadRows, recordFacts, recordTitle } from "../lib/crmAccess.js"
+import { recordFacts, recordTitle } from "../lib/crmAccess.js"
+import { fetchAdminProjects } from "../lib/projectsApi.js"
 
 export default function ProjectsAdminPage() {
   const [params] = useSearchParams()
@@ -18,12 +19,12 @@ export default function ProjectsAdminPage() {
 
   function reload() {
     setResult((current) => ({ ...current, status: "loading" }))
-    loadRows("projects").then(setResult)
+    fetchAdminProjects().then(setResult)
   }
 
   useEffect(() => {
     let active = true
-    loadRows("projects").then((next) => {
+    fetchAdminProjects().then((next) => {
       if (active) setResult(next)
     })
     return () => {

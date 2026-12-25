@@ -5,6 +5,7 @@ import EmptyState from "../components/EmptyState.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { fetchClients } from "../lib/clientsApi.js"
 import { fetchInvoice, fetchInvoiceProjects, updateInvoiceDraft } from "../lib/invoicesApi.js"
+import { fetchWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
 import { defaultDueDate, emptyInvoiceLine, invoiceFormFromInvoice, invoicePreview, validateInvoiceForm } from "../lib/invoiceValidation.js"
 
 const PROJECT_NOTE = "This project is no longer linked to the selected client. Choose another project, or save the invoice without one."
@@ -62,6 +63,7 @@ export default function InvoiceEditPage() {
 function DraftInvoiceEditor({ invoice, items }) {
   const navigate = useNavigate()
   const [form, setForm] = useState(() => invoiceFormFromInvoice(invoice, items))
+  const [taxLabel, setTaxLabel] = useState("Tax")
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [locked, setLocked] = useState("")
@@ -76,6 +78,16 @@ function DraftInvoiceEditor({ invoice, items }) {
   const projectRequest = useRef(0)
   const savingLock = useRef(false)
   const detailsPath = `/invoices/${invoice.id}`
+
+  useEffect(() => {
+    let active = true
+    fetchWorkspaceTaxSettings().then((result) => {
+      if (active && result.ok) setTaxLabel(result.settings.taxLabel || "Tax")
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   function applyProjects(next, clientUserId, projectId, warnIfMissing) {
     if (next.status !== "ready") {
@@ -185,10 +197,6 @@ function DraftInvoiceEditor({ invoice, items }) {
         setLocked(saved.message)
         return
       }
-      if (saved.partial) {
-        navigate(detailsPath, { state: { notice: saved.message, tone: "error" } })
-        return
-      }
       if (!saved.ok) {
         savingLock.current = false
         setSaving(false)
@@ -223,6 +231,7 @@ function DraftInvoiceEditor({ invoice, items }) {
         clients={clients}
         projects={projects}
         preview={invoicePreview(form)}
+        taxLabel={taxLabel}
         invoiceNumber={invoice.invoice_number}
         submitLabel="Save changes"
         projectNote={projectNote}

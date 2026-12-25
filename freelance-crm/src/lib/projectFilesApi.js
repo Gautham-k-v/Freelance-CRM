@@ -1,4 +1,4 @@
-import { validateProjectFile } from "./fileValidation.js"
+import { projectFileNameProblem, validateProjectFile } from "./fileValidation.js"
 import { supabase } from "./supabase.js"
 
 const BUCKET = "project-files"
@@ -32,7 +32,9 @@ function toFile(projectId, uploaderId, entry) {
   return {
     path,
     name: displayName(entry.name),
-    size: Number.isFinite(Number(metadata.size)) ? Number(metadata.size) : null,
+    size: Number.isFinite(Number(metadata.size ?? metadata.contentLength))
+      ? Number(metadata.size ?? metadata.contentLength)
+      : null,
     mimeType: metadata.mimetype || "",
     uploadedAt: entry.created_at || entry.updated_at || "",
     uploaderId,
@@ -72,11 +74,18 @@ export async function uploadProjectFile(projectId, userId, file) {
   if (!supabase) return { error: "Supabase is not connected." }
   if (!projectId || !userId) return { error: "The file was not uploaded because this account is not ready." }
   const safeName = String(file.name || "file").replace(/[^\w.\- ]+/g, "") || "file"
+  const safeNameProblem = projectFileNameProblem(safeName)
+  if (safeNameProblem) return { error: safeNameProblem }
   const path = `${projectId}/${userId}/${Date.now()}-${safeName}`
   const options = { upsert: false }
   if (file.type) options.contentType = file.type
   const { error } = await supabase.storage.from(BUCKET).upload(path, file, options)
-  if (error) return { error: "The file was not uploaded. This account can upload only for a project it can access." }
+  if (error) {
+    if (/too many files were uploaded/i.test(error.message || "")) {
+      return { error: "Too many files were uploaded. Try again later." }
+    }
+    return { error: "The file was not uploaded. This account can upload only for a project it can access." }
+  }
   return { error: "" }
 }
 

@@ -1,3 +1,4 @@
+import { accountStatusLabel } from "../../lib/accountStatus.js"
 import PrimaryButton from "../PrimaryButton.jsx"
 
 export default function ClientForm({ form, errors, saving, includeStatus, submitLabel, onChange, onSubmit, onCancel }) {
@@ -27,10 +28,14 @@ export default function ClientForm({ form, errors, saving, includeStatus, submit
         </Field>
         {includeStatus ? (
           <Field id="client-status" label="Status">
-            <select id="client-status" value={form.status} onChange={(event) => onChange("status", event.target.value)}>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+            {form.status === "active" || form.status === "inactive" ? (
+              <select id="client-status" value={form.status} onChange={(event) => onChange("status", event.target.value)}>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            ) : (
+              <input id="client-status" value={accountStatusLabel(form.status)} readOnly />
+            )}
           </Field>
         ) : null}
       </div>

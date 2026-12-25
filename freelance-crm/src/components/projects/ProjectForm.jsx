@@ -6,6 +6,9 @@ export default function ProjectForm({ form, errors, saving, choices, submitLabel
   const statuses = PROJECT_STATUSES.some((item) => item[0] === form.status)
     ? PROJECT_STATUSES
     : [[form.status, humanStatus(form.status) || form.status], ...PROJECT_STATUSES]
+  const selectedLead = choices.leads.find((lead) => String(lead.id) === String(form.leadId))
+  const linkedClientId = selectedLead?.client_user_id || ""
+  const clientDiffers = Boolean(linkedClientId) && form.clientUserId !== linkedClientId
 
   return (
     <form className="stack" onSubmit={onSubmit} noValidate>
@@ -54,6 +57,11 @@ export default function ProjectForm({ form, errors, saving, choices, submitLabel
             ))}
           </select>
         </Field>
+        {clientDiffers ? (
+          <p className="form-banner span-2">
+            The selected client differs from the client linked to this lead. The project will be associated with the manually selected client.
+          </p>
+        ) : null}
         <Field id="project-employer" label="Employer" error={errors.employerUserId}>
           <select id="project-employer" value={form.employerUserId} onChange={(event) => onChange("employerUserId", event.target.value)}>
             <option value="">Not linked</option>
@@ -70,6 +78,9 @@ export default function ProjectForm({ form, errors, saving, choices, submitLabel
       </div>
       <p className="stat-hint">Progress is calculated from completed tasks. It is not edited on this form.</p>
       {choices.message ? <p className="form-banner">{choices.message}</p> : null}
+      {choices.ready && choices.leadListTruncated ? (
+        <p className="stat-hint">The lead list shows the first 1000 names. A project whose lead is outside that list still keeps its current lead.</p>
+      ) : null}
       {!choices.ready ? <p className="stat-hint">Loading leads, clients, and employers…</p> : null}
       {choices.ready && choices.leads.length === 0 ? <p className="form-banner">No leads are stored yet. A project needs an existing lead.</p> : null}
       {errors.form ? <p className="form-banner">{errors.form}</p> : null}

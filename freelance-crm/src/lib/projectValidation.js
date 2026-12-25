@@ -74,6 +74,68 @@ export function projectPayload(form) {
   }
 }
 
+export function normalizeAssociationId(value) {
+  if (value == null) return null
+  const text = String(value).trim()
+  return text === "" ? null : text
+}
+
+export function editorAssociationSnapshot(project) {
+  if (!project || project.id == null || project.id === "") return null
+  return {
+    projectId: project.id,
+    clientUserId: normalizeAssociationId(project.client_user_id),
+    employerUserId: normalizeAssociationId(project.employer_user_id),
+  }
+}
+
+export function clientSaveIntent(originalClient, finalClient) {
+  const original = normalizeAssociationId(originalClient)
+  const next = normalizeAssociationId(finalClient)
+  if (original === next) {
+    return { intent: "unchanged", expected: original, target: null }
+  }
+  if (original == null) {
+    return { intent: "assign", expected: null, target: next }
+  }
+  if (next == null) {
+    return { intent: "clear", expected: original, target: null }
+  }
+  return { intent: "replace", expected: original, target: next }
+}
+
+export function employerSaveIntent(originalEmployer, finalEmployer) {
+  const original = normalizeAssociationId(originalEmployer)
+  const next = normalizeAssociationId(finalEmployer)
+  if (original === next) {
+    return { intent: "unchanged", expected: original, target: null }
+  }
+  return { intent: "set", expected: original, target: next }
+}
+
+export function atomicSaveArguments(projectId, form, snapshot) {
+  const payload = projectPayload(form)
+  const client = clientSaveIntent(snapshot?.clientUserId, form?.clientUserId)
+  const employer = employerSaveIntent(snapshot?.employerUserId, form?.employerUserId)
+  return {
+    target_project_id: String(projectId),
+    expected_client_id: client.expected,
+    client_intent: client.intent,
+    target_client_id: client.target,
+    expected_employer_id: employer.expected,
+    employer_intent: employer.intent,
+    target_employer_id: employer.target,
+    project_name: payload.name,
+    project_lead_id: payload.lead_id,
+    project_budget: payload.budget,
+    project_description: payload.description,
+    project_status: payload.status,
+    project_start_date: payload.start_date,
+    project_deadline: payload.deadline,
+    project_scope: payload.scope,
+  }
+}
+
 export function leadLabel(lead) {
   return [lead?.name, lead?.company_name].filter(Boolean).join(" · ") || `Lead ${lead?.id}`
 }

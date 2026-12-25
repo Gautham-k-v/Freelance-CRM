@@ -17,6 +17,8 @@ export default function InvoiceForm({
   invoiceNumber = "",
   submitLabel = "Save draft",
   projectNote = "",
+  taxLabel = "Tax",
+  taxNotice = "",
 }) {
   const clientsReady = clients.status === "ready"
   const projectsLoading = Boolean(form.clientUserId) && projects.status === "loading"
@@ -58,8 +60,9 @@ export default function InvoiceForm({
         <Field id="invoice-due-date" label="Due date" required error={errors.dueDate}>
           <input id="invoice-due-date" type="date" value={form.dueDate} disabled={saving} onChange={(event) => onChange("dueDate", event.target.value)} />
         </Field>
-        <Field id="invoice-tax" label="Tax rate (%)" required error={errors.taxRate}>
+        <Field id="invoice-tax" label={`${taxLabel} rate (%)`} required error={errors.taxRate}>
           <input id="invoice-tax" inputMode="decimal" value={form.taxRate} disabled={saving} onChange={(event) => onChange("taxRate", event.target.value)} />
+          {taxNotice ? <p className="stat-hint">{taxNotice}</p> : null}
         </Field>
       </div>
 
@@ -100,10 +103,10 @@ export default function InvoiceForm({
       <section className="card card-pad" aria-label="Invoice preview">
         <dl className="meta-grid">
           <div><dt>Subtotal</dt><dd>{preview.subtotal == null ? "—" : formatInr(preview.subtotal)}</dd></div>
-          <div><dt>Tax</dt><dd>{preview.taxAmount == null ? "—" : formatInr(preview.taxAmount)}</dd></div>
+          <div><dt>{taxLabel}</dt><dd>{preview.taxAmount == null ? "—" : formatInr(preview.taxAmount)}</dd></div>
           <div><dt>Total</dt><dd>{preview.total == null ? "—" : formatInr(preview.total)}</dd></div>
         </dl>
-        <p className="stat-hint">These amounts are a preview. Supabase calculates the stored totals.</p>
+        <p className="stat-hint">These amounts use the same two-decimal rounding the database stores.</p>
       </section>
 
       <Field id="invoice-notes" label="Notes">

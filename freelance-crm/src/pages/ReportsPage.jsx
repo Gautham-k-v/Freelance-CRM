@@ -6,6 +6,7 @@ import { IconClients, IconPayments, IconProjects } from "../components/icons.jsx
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loadExactCount } from "../lib/crmAccess.js"
 import { fetchRecordedInvoiceRevenueByMonth } from "../lib/invoicesApi.js"
+import { fetchSalarySummary } from "../lib/salaryReports.js"
 import { humanStatus } from "../lib/projectFields.js"
 import { supabase } from "../lib/supabase.js"
 import { formatInr } from "../utils/format.js"
@@ -29,6 +30,7 @@ function countHint(result, readyHint) {
 export default function ReportsPage() {
   const [counts, setCounts] = useState(null)
   const [revenue, setRevenue] = useState({ status: "loading", months: [] })
+  const [salary, setSalary] = useState({ status: "loading", paidSalary: null, pendingSalary: null, scheduledSalary: null, paidMonths: [], warning: "", message: "" })
   const [delivery, setDelivery] = useState({ status: "loading", rows: [] })
   usePageTitle("Reports & Analytics")
 
@@ -66,6 +68,16 @@ export default function ReportsPage() {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    fetchSalarySummary().then((next) => {
+      if (active) setSalary(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
   return (
     <div className="stack">
       <PageHeader
@@ -77,6 +89,12 @@ export default function ReportsPage() {
         <StatCard icon={<IconClients />} label="Clients" value={countValue(counts?.[1])} hint={countHint(counts?.[1], "Rows in clients")} />
         <StatCard icon={<IconPayments />} label="Milestone Payment Records" value={countValue(counts?.[2])} hint={countHint(counts?.[2], "Legacy milestone payment rows. Not included in invoice revenue.")} />
       </section>
+      <section className="stat-grid cols-3" aria-label="Salary totals">
+        <StatCard icon={<IconPayments />} label="Paid salary" value={salaryValue(salary, "paidSalary")} hint={salaryHint(salary, "Net amount of paid salary records")} />
+        <StatCard icon={<IconPayments />} label="Pending salary" value={salaryValue(salary, "pendingSalary")} hint={salaryHint(salary, "Net amount of pending salary records")} />
+        <StatCard icon={<IconPayments />} label="Scheduled salary" value={salaryValue(salary, "scheduledSalary")} hint={salaryHint(salary, "Net amount of scheduled salary records")} />
+      </section>
+      {salary.status === "error" ? <p className="form-banner">{salary.message || "The salary summary could not be loaded."}</p> : null}
       <article className="card card-pad stack">
         <h2>Revenue</h2>
         <p className="stat-hint">Collected revenue from recorded invoice payments, by the payment date. Void invoices and void payment rows are excluded.</p>
@@ -98,6 +116,33 @@ export default function ReportsPage() {
                 </div>
                 <div className="progress-track" role="img" aria-label={`${month.label}, ${formatInr(month.amount)}`}>
                   <span className="progress-fill" style={{ width: `${monthShare(month.amount, revenue.months)}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </article>
+      <article className="card card-pad stack">
+        <h2>Paid salary by month</h2>
+        <p className="stat-hint">Net amount of paid salary records, grouped by payment date.</p>
+        {salary.status === "loading" ? <p>Loading…</p> : null}
+        {salary.status === "error" ? (
+          <EmptyState title="Unable to load salary" text={salary.message || "The salary summary could not be loaded."} />
+        ) : null}
+        {salary.status === "ready" && salary.warning && salary.paidMonths.length > 0 ? <p className="stat-hint">{salary.warning}</p> : null}
+        {salary.status === "ready" && salary.paidMonths.length === 0 ? (
+          <EmptyState title="No paid salary yet" text={salary.warning || "Paid salary will appear here by month."} />
+        ) : null}
+        {salary.status === "ready" && salary.paidMonths.length > 0 ? (
+          <div className="stack">
+            {salary.paidMonths.map((month) => (
+              <div key={month.key}>
+                <div className="progress-label">
+                  <span>{month.label}</span>
+                  <span>{formatInr(month.amount)}</span>
+                </div>
+                <div className="progress-track" role="img" aria-label={`${month.label}, ${formatInr(month.amount)}`}>
+                  <span className="progress-fill" style={{ width: `${monthShare(month.amount, salary.paidMonths)}%` }} />
                 </div>
               </div>
             ))}
@@ -129,6 +174,18 @@ export default function ReportsPage() {
       </article>
     </div>
   )
+}
+
+function salaryValue(summary, key) {
+  if (summary.status === "loading") return "…"
+  if (summary.status !== "ready" || summary[key] == null) return "No data available"
+  return formatInr(summary[key])
+}
+
+function salaryHint(summary, readyHint) {
+  if (summary.status === "loading") return "Checking salary records…"
+  if (summary.status !== "ready") return "Salary totals could not be loaded."
+  return readyHint
 }
 
 function monthShare(amount, months) {

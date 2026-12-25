@@ -4,23 +4,35 @@ function missing(error) {
   return error?.code === "PGRST205" || error?.code === "42P01"
 }
 
-async function rows(table, projectRef, columns) {
+const emptyRows = { rows: [], missing: false, unavailable: false }
+
+async function rows(table, projectRef, columns, ownerId) {
   if (!supabase) return { rows: [], missing: false, unavailable: true }
-  const { data, error } = await supabase
-    .from(table)
-    .select(columns)
-    .eq("project_ref", String(projectRef))
-    .order("created_at", { ascending: true })
+  let query = supabase.from(table).select(columns).eq("project_ref", String(projectRef))
+  if (ownerId) query = query.eq("user_id", ownerId)
+  const { data, error } = await query.order("created_at", { ascending: true })
   if (missing(error)) return { rows: [], missing: true, unavailable: false }
   if (error) return { rows: [], missing: false, unavailable: true }
   return { rows: data ?? [], missing: false, unavailable: false }
 }
 
-export function loadProjectStory(projectRef) {
+export function taskNoteScope(role, status, userId) {
+  if (status !== "active" || !userId) return { mode: "none" }
+  if (role === "admin") return { mode: "all" }
+  if (role === "developer") return { mode: "own", userId }
+  return { mode: "none" }
+}
+
+export function loadProjectStory(projectRef, taskNotes = { mode: "none" }) {
+  const taskRequest = taskNotes.mode === "all"
+    ? rows("task_updates", projectRef, "id, status, note, created_at, user_id")
+    : taskNotes.mode === "own" && taskNotes.userId
+      ? rows("task_updates", projectRef, "id, status, note, created_at, user_id", taskNotes.userId)
+      : Promise.resolve(emptyRows)
   return Promise.all([
     rows("project_updates", projectRef, "id, body, created_at, author_id"),
     rows("project_milestones", projectRef, "id, title, detail, status, position, completed_at, created_at"),
-    rows("task_updates", projectRef, "id, status, note, created_at, user_id"),
+    taskRequest,
   ]).then(([updates, milestones, tasks]) => ({ updates, milestones, tasks }))
 }
 
@@ -49,7 +61,7 @@ export async function fetchClientProjectTeam(projectId) {
 export async function loadPeople(ids) {
   const unique = [...new Set(ids.filter(Boolean).map(String))]
   if (!supabase || unique.length === 0) return []
-  const { data, error } = await supabase.from("profiles").select("id, full_name, email, avatar_url, role").in("id", unique)
+  const { data, error } = await supabase.rpc("profile_peer_names", { target_ids: unique })
   if (error) return []
   return data ?? []
 }
@@ -125,14 +137,4 @@ export async function markMessagesRead(userId, messageIds) {
   if (error) return { ok: false, message: "Those messages could not be marked read." }
   refreshUnreadCounts()
   return { ok: true }
-}
-
-export async function rememberProjectMember(userId, role, recordId) {
-  if (!supabase || role !== "client") return ""
-  const { error } = await supabase.from("projects").update({ client_user_id: userId }).eq("id", recordId)
-  if (!error) return ""
-  if (error.code === "PGRST204" || /column|schema cache/i.test(error.message || "")) {
-    return "Access was granted. Run supabase/client_portal.sql so the project stores which client belongs to it."
-  }
-  return ""
 }

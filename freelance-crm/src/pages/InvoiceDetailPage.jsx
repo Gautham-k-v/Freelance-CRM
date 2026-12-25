@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react"
-import { Link, useLocation, useParams } from "react-router-dom"
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import Modal from "../components/Modal.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { INVOICE_PAYMENT_METHODS, createInvoicePayment, fetchInvoice, fetchInvoicePayments, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, outstandingPaise, recordedPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
+import { INVOICE_PAYMENT_METHODS, createInvoicePayment, deleteInvoice, fetchInvoice, fetchInvoicePayments, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, outstandingPaise, recordedPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
+import { fetchWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
 import { formatDate, formatInr } from "../utils/format.js"
 
 const STATUS_ACTIONS = {
@@ -30,6 +31,7 @@ function emptyPaymentForm() {
 
 export default function InvoiceDetailPage() {
   const { invoiceId } = useParams()
+  const navigate = useNavigate()
   const location = useLocation()
   const arrivalNotice = location.state?.notice || ""
   const arrivalTone = location.state?.tone || "success"
@@ -37,6 +39,8 @@ export default function InvoiceDetailPage() {
   const [noticeTone, setNoticeTone] = useState(arrivalTone)
   const [result, setResult] = useState({ status: "loading", invoiceId: "", row: null, items: [], itemsStatus: "idle", itemsMessage: "", message: "" })
   const [confirming, setConfirming] = useState(null)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [deleteError, setDeleteError] = useState("")
   const [actionError, setActionError] = useState("")
   const [saving, setSaving] = useState(false)
   const [payments, setPayments] = useState({ status: "loading", invoiceId: "", rows: [], message: "" })
@@ -49,14 +53,27 @@ export default function InvoiceDetailPage() {
   const [paymentErrors, setPaymentErrors] = useState({})
   const savingLock = useRef(false)
   const paymentLock = useRef(false)
+  const [taxLabel, setTaxLabel] = useState("Tax")
   const ready = result.status === "ready" && result.invoiceId === invoiceId
   usePageTitle(ready ? result.row?.invoice_number || "Invoice" : "Invoice")
+
+  useEffect(() => {
+    let active = true
+    fetchWorkspaceTaxSettings().then((loaded) => {
+      if (active && loaded.ok) setTaxLabel(loaded.settings.taxLabel || "Tax")
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
     fetchInvoice(invoiceId).then((next) => {
       if (!active) return
       setConfirming(null)
+      setConfirmingDelete(false)
+      setDeleteError("")
       setRecording(false)
       setEditing(null)
       setVoiding(null)
@@ -80,6 +97,47 @@ export default function InvoiceDetailPage() {
     if (savingLock.current) return
     setConfirming(null)
     setActionError("")
+  }
+
+  function openDelete() {
+    if (savingLock.current || result.row?.status !== "draft") return
+    setConfirming(null)
+    setRecording(false)
+    setEditing(null)
+    setVoiding(null)
+    setActionError("")
+    setDeleteError("")
+    setConfirmingDelete(true)
+  }
+
+  function closeDelete() {
+    if (savingLock.current) return
+    setConfirmingDelete(false)
+    setDeleteError("")
+  }
+
+  async function confirmDelete() {
+    const invoice = result.row
+    if (savingLock.current || !confirmingDelete || !invoice || invoice.status !== "draft") return
+    savingLock.current = true
+    setSaving(true)
+    setDeleteError("")
+    let removedOk = false
+    try {
+      const removed = await deleteInvoice(invoice.id)
+      if (!removed.ok) {
+        setDeleteError(removed.message || "The invoice could not be deleted.")
+        return
+      }
+      removedOk = true
+      const number = invoice.invoice_number || "This draft"
+      navigate("/invoices", { replace: true, state: { notice: `${number} was deleted. Its invoice number will not be reused.` } })
+    } catch {
+      setDeleteError("The invoice could not be deleted.")
+    } finally {
+      savingLock.current = false
+      if (!removedOk) setSaving(false)
+    }
   }
 
   function openRecord() {
@@ -345,6 +403,7 @@ export default function InvoiceDetailPage() {
           <Link className="btn btn-secondary" to={`/invoices/${invoice.id}/print`}>Print invoice</Link>
           {canRecord ? <button type="button" className="btn btn-secondary" disabled={saving} onClick={openRecord}>Record payment</button> : null}
           {invoice.status === "draft" ? <Link className="btn btn-secondary" to={`/invoices/${invoice.id}/edit`}>Edit</Link> : null}
+          {invoice.status === "draft" ? <button type="button" className="btn btn-danger" disabled={saving} onClick={openDelete}>Delete draft</button> : null}
           {statusActions.map((action) => (
             <button key={action.to} type="button" className="btn btn-secondary" disabled={saving} onClick={() => { setActionError(""); setConfirming(action) }}>
               {action.label}
@@ -384,8 +443,8 @@ export default function InvoiceDetailPage() {
         <h2>Totals</h2>
         <dl className="meta-grid">
           <Info label="Subtotal" value={formatInr(invoice.subtotal)} />
-          <Info label="Tax rate" value={formatTaxRate(invoice.tax_rate)} />
-          <Info label="Tax amount" value={formatInr(invoice.tax_amount)} />
+          <Info label={`${taxLabel} rate`} value={formatTaxRate(invoice.tax_rate)} />
+          <Info label={`${taxLabel} amount`} value={formatInr(invoice.tax_amount)} />
           <Info label="Total" value={formatInr(invoice.total_amount)} />
         </dl>
       </section>
@@ -451,6 +510,19 @@ export default function InvoiceDetailPage() {
               <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeVoid}>Cancel</button>
             </div>
           </form>
+        </Modal>
+      ) : null}
+      {confirmingDelete ? (
+        <Modal
+          title="Delete draft invoice"
+          subtitle={`${invoice.invoice_number || "This draft"} will be permanently deleted. This invoice number will not be reused.`}
+          onClose={closeDelete}
+        >
+          {deleteError ? <div className="form-banner">{deleteError}</div> : null}
+          <div className="form-actions">
+            <button type="button" className="btn btn-danger" disabled={saving} onClick={confirmDelete}>{saving ? "Deleting…" : "Delete draft"}</button>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={closeDelete}>Cancel</button>
+          </div>
         </Modal>
       ) : null}
       {confirming ? (

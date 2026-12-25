@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
+import { useLocation } from "react-router-dom"
 import InvoiceRoster from "../components/invoices/InvoiceRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
 import { IconInvoices } from "../components/icons.jsx"
@@ -14,13 +15,14 @@ import { projectName } from "../lib/projectFields.js"
 const PAGE_SIZE = 8
 
 export default function InvoicesAdminPage() {
+  const location = useLocation()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
   const [sort, setSort] = useState("newest")
   const [page, setPage] = useState(0)
   const [creating, setCreating] = useState(false)
-  const [notice, setNotice] = useState("")
+  const [notice, setNotice] = useState(location.state?.notice || "")
   const today = localDateKey()
   usePageTitle("Invoices")
 

@@ -73,6 +73,9 @@ const BADGE_KEYS = {
   Lost: "lost",
   Active: "progress",
   Inactive: "hold",
+  "Pending Verification": "pending",
+  "Pending Approval": "review",
+  Rejected: "lost",
   "To Do": "pending",
   "In progress": "progress",
   "In Progress": "progress",
@@ -85,11 +88,13 @@ const BADGE_KEYS = {
   Urgent: "overdue",
   "On hold": "hold",
   Paid: "paid",
+  "Partially Paid": "review",
   Pending: "pending",
   Overdue: "overdue",
   Draft: "pending",
   Sent: "progress",
   Void: "hold",
+  VOID: "hold",
 }
 
 export function badgeClass(status) {

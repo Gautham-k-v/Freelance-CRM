@@ -1,10 +1,13 @@
-import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { Navigate, useNavigate } from "react-router-dom"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
+import FailedEmailQueue from "../components/FailedEmailQueue.jsx"
 import TeamAccess from "../components/TeamAccess.jsx"
+import ChangePasswordForm from "../components/ChangePasswordForm.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { roleLabel } from "../lib/roles.js"
+import { fetchWorkspaceTaxSettings, updateWorkspaceTaxSettings, validateWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 
 export default function SettingsPage() {
@@ -13,6 +16,10 @@ export default function SettingsPage() {
   const [accountName, setAccountName] = useState(account?.full_name || "")
   const [accountMessage, setAccountMessage] = useState("")
   usePageTitle("Settings")
+
+  if (account?.role === "employer") {
+    return <Navigate to="/company/security" replace />
+  }
 
   async function saveAccount(event) {
     event.preventDefault()
@@ -51,7 +58,104 @@ export default function SettingsPage() {
           </div>
         </form>
       </section>
+      <section className="card card-pad stack">
+        <h2>Password</h2>
+        <p>Confirm the current password before saving a new one.</p>
+        <ChangePasswordForm />
+      </section>
+      {account?.role === "admin" ? <InvoiceTaxSettings /> : null}
       {account?.role === "admin" ? <TeamAccess /> : null}
+      {account?.role === "admin" ? <FailedEmailQueue /> : null}
     </div>
+  )
+}
+
+function InvoiceTaxSettings() {
+  const [status, setStatus] = useState("loading")
+  const [rate, setRate] = useState("0")
+  const [label, setLabel] = useState("Tax")
+  const [errors, setErrors] = useState({})
+  const [message, setMessage] = useState("")
+  const [tone, setTone] = useState("success")
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    fetchWorkspaceTaxSettings().then((result) => {
+      if (!active) return
+      if (!result.ok) {
+        setStatus("error")
+        setTone("error")
+        setMessage(result.message || "Tax settings could not be loaded.")
+        return
+      }
+      setRate(result.settings.defaultTaxRate)
+      setLabel(result.settings.taxLabel)
+      setStatus("ready")
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function save(event) {
+    event.preventDefault()
+    const nextErrors = validateWorkspaceTaxSettings(rate, label)
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length) return
+    setSaving(true)
+    setMessage("")
+    const result = await updateWorkspaceTaxSettings(rate, label)
+    setSaving(false)
+    if (!result.ok) {
+      setErrors(result.errors || {})
+      setTone("error")
+      setMessage(result.message || "Tax settings could not be saved.")
+      return
+    }
+    setRate(result.settings.defaultTaxRate)
+    setLabel(result.settings.taxLabel)
+    setErrors({})
+    setTone("success")
+    setMessage("Tax settings saved.")
+  }
+
+  return (
+    <section className="card card-pad stack">
+      <h2>Invoice Tax Settings</h2>
+      <p className="stat-hint">This default applies to a new invoice. Saved invoices keep the tax rate stored on them.</p>
+      {status === "loading" ? <p>Loading tax settings…</p> : null}
+      {status === "error" ? <div className="form-banner">{message}</div> : null}
+      {status === "ready" ? (
+        <form className="stack" onSubmit={save}>
+          <div className={`field ${errors.defaultTaxRate ? "has-error" : ""}`.trim()}>
+            <label htmlFor="workspace-tax-rate">Default tax rate (%)</label>
+            <input
+              id="workspace-tax-rate"
+              inputMode="decimal"
+              value={rate}
+              disabled={saving}
+              onChange={(event) => setRate(event.target.value)}
+            />
+            {errors.defaultTaxRate ? <p className="field-error">{errors.defaultTaxRate}</p> : null}
+          </div>
+          <div className={`field ${errors.taxLabel ? "has-error" : ""}`.trim()}>
+            <label htmlFor="workspace-tax-label">Tax label</label>
+            <input
+              id="workspace-tax-label"
+              maxLength={40}
+              value={label}
+              disabled={saving}
+              onChange={(event) => setLabel(event.target.value)}
+            />
+            {errors.taxLabel ? <p className="field-error">{errors.taxLabel}</p> : null}
+          </div>
+          {message ? <p className={tone === "error" ? "form-banner" : "save-note"}>{message}</p> : null}
+          <div className="form-actions">
+            <PrimaryButton type="submit" disabled={saving}>{saving ? "Saving…" : "Save tax settings"}</PrimaryButton>
+          </div>
+        </form>
+      ) : null}
+    </section>
   )
 }

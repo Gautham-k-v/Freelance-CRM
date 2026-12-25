@@ -3,16 +3,36 @@ import Modal from "../Modal.jsx"
 import InvoiceForm from "./InvoiceForm.jsx"
 import { fetchClients } from "../../lib/clientsApi.js"
 import { createInvoiceDraft, fetchInvoiceProjects } from "../../lib/invoicesApi.js"
+import { fetchWorkspaceTaxSettings } from "../../lib/taxSettingsApi.js"
 import { defaultDueDate, emptyInvoiceForm, emptyInvoiceLine, invoicePreview, validateInvoiceForm } from "../../lib/invoiceValidation.js"
 
 export default function InvoiceEditor({ onClose, onSaved }) {
   const [form, setForm] = useState(emptyInvoiceForm)
+  const [taxLabel, setTaxLabel] = useState("Tax")
+  const [taxNotice, setTaxNotice] = useState("")
   const [errors, setErrors] = useState({})
   const [saving, setSaving] = useState(false)
   const [clients, setClients] = useState({ rows: [], status: "loading", message: "" })
   const [projects, setProjects] = useState({ rows: [], status: "ready", message: "" })
   const projectRequest = useRef(0)
   const savingLock = useRef(false)
+  const taxTouched = useRef(false)
+
+  useEffect(() => {
+    let active = true
+    fetchWorkspaceTaxSettings().then((result) => {
+      if (!active) return
+      if (!result.ok) {
+        setTaxNotice("The workspace tax rate could not be loaded. This invoice starts at 0%.")
+        return
+      }
+      setTaxLabel(result.settings.taxLabel || "Tax")
+      setForm((current) => (taxTouched.current ? current : { ...current, taxRate: result.settings.defaultTaxRate || "0" }))
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -24,6 +44,7 @@ export default function InvoiceEditor({ onClose, onSaved }) {
   }, [])
 
   function changeField(field, value) {
+    if (field === "taxRate") taxTouched.current = true
     if (field === "clientUserId") {
       setForm((current) => ({ ...current, clientUserId: value, projectId: "" }))
       loadProjects(value)
@@ -119,6 +140,8 @@ export default function InvoiceEditor({ onClose, onSaved }) {
         clients={clients}
         projects={projects}
         preview={invoicePreview(form)}
+        taxLabel={taxLabel}
+        taxNotice={taxNotice}
         onChange={changeField}
         onItemChange={changeItem}
         onAddItem={addItem}

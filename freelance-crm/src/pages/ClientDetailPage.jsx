@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import { accountStatusLabel } from "../lib/accountStatus.js"
 import { fetchClient, fetchProjectSummary } from "../lib/clientsApi.js"
 import { fetchClientInvoiceSummary } from "../lib/invoicesApi.js"
 import { humanStatus, progressPercent, projectDeadline, projectName, projectStart, projectStatus } from "../lib/projectFields.js"
@@ -48,7 +49,7 @@ export default function ClientDetailPage() {
   }
 
   const profile = client.profile || {}
-  const status = profile.status === "inactive" ? "Inactive" : "Active"
+  const status = accountStatusLabel(profile.status)
 
   return (
     <div className="stack">

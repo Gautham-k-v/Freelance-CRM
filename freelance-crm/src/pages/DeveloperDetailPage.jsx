@@ -15,6 +15,7 @@ import {
   projectLabel,
   removeDeveloperAssignment,
 } from "../lib/developersApi.js"
+import { accountStatusLabel } from "../lib/accountStatus.js"
 import { fetchAssigneeTaskCount } from "../lib/tasksApi.js"
 import { TASK_STATUSES } from "../lib/taskValidation.js"
 import { EMPLOYMENT_TYPES, PAY_TYPES, PROJECT_ROLES, labelFor } from "../lib/developerValidation.js"
@@ -80,7 +81,7 @@ export default function DeveloperDetailPage() {
   }
 
   async function remove() {
-    if (!removing || !developer) return
+    if (!removing || !developer || saving) return
     setSaving(true)
     const message = await removeDeveloperAssignment(removing.id)
     setSaving(false)
@@ -103,7 +104,7 @@ export default function DeveloperDetailPage() {
   }
 
   const profile = developer.profile || {}
-  const status = profile.status === "inactive" ? "Inactive" : "Active"
+  const status = accountStatusLabel(profile.status)
   const rows = assignments?.rows || []
   const activeProjects = rows.filter((row) => row.project && isActiveStatus(projectStatus(row.project))).length
   const completedProjects = completedAssignmentCount(rows)

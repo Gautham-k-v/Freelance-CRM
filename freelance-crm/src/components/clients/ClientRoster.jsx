@@ -1,15 +1,16 @@
 import { Link } from "react-router-dom"
+import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
 import StatusBadge from "../StatusBadge.jsx"
 import { formatDate } from "../../utils/format.js"
 
-export default function ClientRoster({ clients, projectCounts, onEdit, onStatus }) {
+export default function ClientRoster({ clients, projectCounts, onEdit, onStatus, onResend }) {
   return (
     <>
       <div className="only-cards">
         {clients.map((client) => (
           <article key={client.id} className="card record-card">
             <ClientFacts client={client} projectCounts={projectCounts} />
-            <ClientActions client={client} onEdit={onEdit} onStatus={onStatus} />
+            <ClientActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
           </article>
         ))}
       </div>
@@ -44,7 +45,7 @@ export default function ClientRoster({ clients, projectCounts, onEdit, onStatus 
                 </td>
                 <td>{client.created_at ? formatDate(client.created_at) : "—"}</td>
                 <td>
-                  <ClientActions client={client} onEdit={onEdit} onStatus={onStatus} />
+                  <ClientActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
                 </td>
               </tr>
             ))}
@@ -74,22 +75,29 @@ function ClientFacts({ client, projectCounts }) {
   )
 }
 
-function ClientActions({ client, onEdit, onStatus }) {
-  const active = client.profile?.status !== "inactive"
+function ClientActions({ client, onEdit, onStatus, onResend }) {
+  const actions = accountStatusActions(client.profile?.status)
   return (
     <div className="card-actions">
       <button type="button" className="btn btn-secondary" onClick={() => onEdit(client)}>
         Edit
       </button>
-      <button type="button" className="btn btn-ghost" onClick={() => onStatus(client, active ? "inactive" : "active")}>
-        {active ? "Deactivate" : "Reactivate"}
-      </button>
+      {client.profile?.status === "pending_approval" && onResend ? (
+        <button type="button" className="btn btn-ghost" onClick={() => onResend(client)}>
+          Resend invite
+        </button>
+      ) : null}
+      {actions.map((action) => (
+        <button key={action.status} type="button" className="btn btn-ghost" onClick={() => onStatus(client, action)}>
+          {action.label}
+        </button>
+      ))}
     </div>
   )
 }
 
 function statusLabel(client) {
-  return client.profile?.status === "inactive" ? "Inactive" : "Active"
+  return accountStatusLabel(client.profile?.status)
 }
 
 function projectLabel(projectCounts, userId) {

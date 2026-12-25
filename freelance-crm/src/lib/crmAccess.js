@@ -1,3 +1,4 @@
+import { PROJECT_PORTAL_COLUMNS } from "./projectColumns.js"
 import { supabase } from "./supabase.js"
 
 function accessMessage(error) {
@@ -20,7 +21,8 @@ export async function loadRows(table, options = {}) {
   if (!supabase) return { rows: [], count: null, status: "unavailable", code: "" }
 
   const run = (ordered) => {
-    let query = supabase.from(table).select("*", { count: "exact" }).limit(options.limit ?? 50)
+    const columns = table === "projects" ? PROJECT_PORTAL_COLUMNS : "*"
+    let query = supabase.from(table).select(columns, { count: "exact" }).limit(options.limit ?? 50)
     if (options.role) query = query.eq("role", options.role)
     if (ordered) query = query.order("created_at", { ascending: false })
     return query

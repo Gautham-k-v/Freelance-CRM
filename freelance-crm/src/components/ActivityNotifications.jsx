@@ -45,7 +45,7 @@ export default function ActivityNotifications() {
         setItems({ status: "ready", rows: result.rows, truncated: result.truncated, namesError: false, message: "" })
         return
       }
-      const projects = await supabase.from("projects").select("id, name, title, project_name").in("id", ids)
+      const projects = await supabase.from("projects").select("id, name").in("id", ids)
       if (!active) return
       const byId = new Map((projects.data ?? []).map((project) => [String(project.id), project]))
       setItems({

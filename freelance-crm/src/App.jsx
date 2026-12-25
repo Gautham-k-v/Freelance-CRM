@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom"
 import AppLayout from "./components/AppLayout.jsx"
 import { GuestOnly, RequireAuth, RequireRole, RoleRedirect } from "./components/RequireAuth.jsx"
-import AdminModulePage from "./pages/AdminModulePage.jsx"
+import SalaryAdminPage from "./pages/SalaryAdminPage.jsx"
 import ClientDetailPage from "./pages/ClientDetailPage.jsx"
 import ClientsAdminPage from "./pages/ClientsAdminPage.jsx"
 import EmployerDetailPage from "./pages/EmployerDetailPage.jsx"
@@ -9,11 +9,14 @@ import EmployerHomePage from "./pages/EmployerHomePage.jsx"
 import EmployerProjectPage from "./pages/EmployerProjectPage.jsx"
 import EmployersAdminPage from "./pages/EmployersAdminPage.jsx"
 import ExpensesAdminPage from "./pages/ExpensesAdminPage.jsx"
+import LeadsAdminPage from "./pages/LeadsAdminPage.jsx"
 import DashboardPage from "./pages/DashboardPage.jsx"
 import DeveloperDetailPage from "./pages/DeveloperDetailPage.jsx"
 import DeveloperNotificationsPage from "./pages/DeveloperNotificationsPage.jsx"
+import DeveloperSalaryPage from "./pages/DeveloperSalaryPage.jsx"
 import DeveloperTasksPage from "./pages/DeveloperTasksPage.jsx"
 import DevelopersAdminPage from "./pages/DevelopersAdminPage.jsx"
+import AcceptInvitePage from "./pages/AcceptInvitePage.jsx"
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx"
 import LoginPage from "./pages/LoginPage.jsx"
 import ProfilePage from "./pages/ProfilePage.jsx"
@@ -21,6 +24,7 @@ import ReportsPage from "./pages/ReportsPage.jsx"
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
 import RoleHomePage from "./pages/RoleHomePage.jsx"
 import SettingsPage from "./pages/SettingsPage.jsx"
+import AccountSecurityPage from "./pages/AccountSecurityPage.jsx"
 import AdminMessagesPage from "./pages/AdminMessagesPage.jsx"
 import AdminNotificationsPage from "./pages/AdminNotificationsPage.jsx"
 import InvoiceDetailPage from "./pages/InvoiceDetailPage.jsx"
@@ -31,6 +35,8 @@ import AdminProjectPage from "./pages/AdminProjectPage.jsx"
 import ProjectsAdminPage from "./pages/ProjectsAdminPage.jsx"
 import TasksAdminPage from "./pages/TasksAdminPage.jsx"
 import ClientDocumentsPage from "./pages/portal/ClientDocumentsPage.jsx"
+import ClientInvoiceDetailPage from "./pages/portal/ClientInvoiceDetailPage.jsx"
+import ClientInvoicePrintPage from "./pages/portal/ClientInvoicePrintPage.jsx"
 import ClientInvoicesPage from "./pages/portal/ClientInvoicesPage.jsx"
 import ClientMessagesPage from "./pages/portal/ClientMessagesPage.jsx"
 import ClientNotificationsPage from "./pages/portal/ClientNotificationsPage.jsx"
@@ -59,6 +65,7 @@ export default function App() {
           }
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/accept-invite" element={<AcceptInvitePage />} />
         <Route element={<RequireAuth />}>
           <Route
             path="invoices/:invoiceId/print"
@@ -68,12 +75,21 @@ export default function App() {
               </RequireRole>
             }
           />
+          <Route
+            path="portal/invoices/:invoiceId/print"
+            element={
+              <RequireRole allow={["client"]}>
+                <ClientInvoicePrintPage />
+              </RequireRole>
+            }
+          />
           <Route element={<AppLayout />}>
             <Route element={<RequireRole allow={["admin"]} />}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<DashboardPage />} />
               <Route path="clients" element={<ClientsAdminPage />} />
               <Route path="clients/:clientId" element={<ClientDetailPage />} />
+              <Route path="leads" element={<LeadsAdminPage />} />
               <Route path="projects" element={<ProjectsAdminPage />} />
               <Route path="projects/:projectId" element={<AdminProjectPage />} />
               <Route path="developers" element={<DevelopersAdminPage />} />
@@ -87,7 +103,7 @@ export default function App() {
               <Route path="invoices/:invoiceId/edit" element={<InvoiceEditPage />} />
               <Route path="invoices/:invoiceId" element={<InvoiceDetailPage />} />
               <Route path="expenses" element={<ExpensesAdminPage />} />
-              <Route path="payments" element={<AdminModulePage moduleKey="payments" />} />
+              <Route path="payments" element={<SalaryAdminPage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>
@@ -108,6 +124,14 @@ export default function App() {
               }
             />
             <Route
+              path="work/salary"
+              element={
+                <RequireRole allow={["developer"]}>
+                  <DeveloperSalaryPage />
+                </RequireRole>
+              }
+            />
+            <Route
               path="work/notifications"
               element={
                 <RequireRole allow={["developer"]}>
@@ -118,6 +142,7 @@ export default function App() {
             <Route path="company" element={<RequireRole allow={["employer"]} />}>
               <Route index element={<EmployerHomePage />} />
               <Route path="projects/:projectId" element={<EmployerProjectPage />} />
+              <Route path="security" element={<AccountSecurityPage />} />
             </Route>
             <Route path="portal" element={<RequireRole allow={["client"]} />}>
               <Route index element={<ClientOverviewPage />} />
@@ -126,6 +151,7 @@ export default function App() {
               <Route path="messages" element={<ClientMessagesPage />} />
               <Route path="documents" element={<ClientDocumentsPage />} />
               <Route path="invoices" element={<ClientInvoicesPage />} />
+              <Route path="invoices/:invoiceId" element={<ClientInvoiceDetailPage />} />
               <Route path="notifications" element={<ClientNotificationsPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>

@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom"
+import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
 import StatusBadge from "../StatusBadge.jsx"
 import { labelFor, EMPLOYMENT_TYPES } from "../../lib/developerValidation.js"
 import { emptyTaskCount } from "../../lib/tasksApi.js"
 import { formatDate } from "../../utils/format.js"
 
-export default function DeveloperRoster({ developers, assignmentCounts, taskCounts, onEdit, onStatus }) {
+export default function DeveloperRoster({ developers, assignmentCounts, taskCounts, onEdit, onStatus, onResend }) {
   return (
     <>
       <div className="only-cards">
@@ -20,7 +21,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
             <p>{developer.designation || "No designation stored"} · {labelFor(EMPLOYMENT_TYPES, developer.employment_type)}</p>
             <p>{countLabel(assignmentCounts, developer.user_id)} assigned projects</p>
             <p>{taskLine(taskCounts, developer.user_id)}</p>
-            <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} />
+            <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
           </article>
         ))}
       </div>
@@ -59,7 +60,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
                 <td>{taskLine(taskCounts, developer.user_id)}</td>
                 <td>{joinedLabel(developer)}</td>
                 <td>
-                  <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} />
+                  <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
                 </td>
               </tr>
             ))}
@@ -70,22 +71,29 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
   )
 }
 
-function DeveloperActions({ developer, onEdit, onStatus }) {
-  const active = developer.profile?.status !== "inactive"
+function DeveloperActions({ developer, onEdit, onStatus, onResend }) {
+  const actions = accountStatusActions(developer.profile?.status)
   return (
     <div className="card-actions">
       <button type="button" className="btn btn-secondary" onClick={() => onEdit(developer)}>
         Edit
       </button>
-      <button type="button" className="btn btn-ghost" onClick={() => onStatus(developer, active ? "inactive" : "active")}>
-        {active ? "Deactivate" : "Reactivate"}
-      </button>
+      {developer.profile?.status === "pending_approval" && onResend ? (
+        <button type="button" className="btn btn-ghost" onClick={() => onResend(developer)}>
+          Resend invite
+        </button>
+      ) : null}
+      {actions.map((action) => (
+        <button key={action.status} type="button" className="btn btn-ghost" onClick={() => onStatus(developer, action)}>
+          {action.label}
+        </button>
+      ))}
     </div>
   )
 }
 
 function statusLabel(developer) {
-  return developer.profile?.status === "inactive" ? "Inactive" : "Active"
+  return accountStatusLabel(developer.profile?.status)
 }
 
 function taskLine(taskCounts, userId) {

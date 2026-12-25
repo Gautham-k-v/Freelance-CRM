@@ -1,11 +1,44 @@
 import { useEffect, useState } from "react"
 import { useAuth } from "../context/AuthContext.jsx"
+import { accountStatusError } from "../lib/accountStatus.js"
 import { roleLabel } from "../lib/roles.js"
-import { rememberProjectMember } from "../lib/portalData.js"
+import { revokeProjectAccess } from "../lib/projectAccess.js"
 import { supabase } from "../lib/supabase.js"
+import Modal from "./Modal.jsx"
 import PrimaryButton from "./PrimaryButton.jsx"
 
-const RESOURCES = ["projects", "payments", "leads", "notes", "users"]
+const RESOURCES = ["projects"]
+
+function removesProjectMembership(role) {
+  return !role || role === "client" || role === "developer"
+}
+
+function projectRemovalMessage(role) {
+  if (role === "developer") {
+    return "Project access was revoked. This developer was removed from the project team, and their tasks on this project are now unassigned. Their account and other projects were not changed."
+  }
+  if (role === "client") {
+    return "Project access was revoked for this client. Their account and other projects were not changed."
+  }
+  if (role === "employer") {
+    return "The project grant was removed. Employer portal access can remain through this project's employer association."
+  }
+  if (!role) {
+    return "The project grant was removed, team membership was removed, and this person's tasks on the project were unassigned. Their account was not changed."
+  }
+  return "The project grant was removed. Team membership and the project's other associations were left in place."
+}
+
+function clientReassignMessage(error) {
+  const text = `${error?.code || ""} ${error?.message || ""}`
+  if (/PGRST202|could not find the function|schema cache/i.test(text)) {
+    return "Project client reassignment is not installed yet. Run supabase/local/reassign_project_client.sql in the local SQL Editor."
+  }
+  if (/active admin/i.test(text)) return "An active admin is required to reassign a project client."
+  if (/not found/i.test(text)) return "That project was not found."
+  if (/client account/i.test(text)) return "Choose a client account."
+  return "The project client could not be reassigned."
+}
 
 export default function TeamAccess() {
   const { profile } = useAuth()
@@ -15,6 +48,9 @@ export default function TeamAccess() {
   const [userId, setUserId] = useState("")
   const [resource, setResource] = useState("projects")
   const [recordId, setRecordId] = useState("")
+  const [removingId, setRemovingId] = useState("")
+  const [pendingDeveloperGrant, setPendingDeveloperGrant] = useState(null)
+  const [granting, setGranting] = useState(false)
 
   async function refresh() {
     if (!supabase) return
@@ -56,7 +92,7 @@ export default function TeamAccess() {
     if (person.id === profile.id) return
     const { error } = await supabase.from("profiles").update({ role: role || null }).eq("id", person.id)
     if (error) {
-      setMessage("The role was not changed.")
+      setMessage(accountStatusError(error) || "The role was not changed.")
       return
     }
     setMessage("")
@@ -65,33 +101,88 @@ export default function TeamAccess() {
 
   async function addGrant(event) {
     event.preventDefault()
+    if (granting) return
     if (!userId || !recordId.trim()) {
       setMessage("Choose a person and enter the record id from the existing table.")
       return
     }
+    const person = people.find((item) => item.id === userId)
+    const projectClient = resource === "projects" && person?.role === "client"
+    setGranting(true)
+    setMessage("")
+    if (projectClient) {
+      const { error } = await supabase.rpc("reassign_project_client", {
+        target_project_id: recordId.trim(),
+        target_client_id: userId,
+      })
+      setGranting(false)
+      if (error) {
+        setMessage(clientReassignMessage(error))
+        return
+      }
+      setRecordId("")
+      setMessage("Access granted. This client is now the project client.")
+      refresh()
+      return
+    }
+
     const { error } = await supabase.from("access_grants").insert({
       user_id: userId,
       resource,
       record_id: recordId.trim(),
     })
+    setGranting(false)
     if (error) {
-      setMessage("The grant was not saved. Admins can grant access only after the SQL script has been run.")
+      const text = `${error.code || ""} ${error.message || ""}`
+      setMessage(
+        /clients and developers/i.test(text)
+          ? "Project access can be granted only to a client or a developer."
+          : "The grant was not saved. Admins can grant access only after the SQL script has been run.",
+      )
       return
     }
     setRecordId("")
-    const person = people.find((item) => item.id === userId)
-    const extra = resource === "projects" ? await rememberProjectMember(userId, person?.role, recordId.trim()) : ""
-    setMessage(extra || "Access granted. That person can now open this record, and nobody else can.")
+    setMessage("Access granted.")
     refresh()
   }
 
-  async function removeGrant(id) {
-    const { error } = await supabase.from("access_grants").delete().eq("id", id)
+  function requestRemoval(grant) {
+    if (!grant?.id || removingId) return
+    const person = people.find((item) => item.id === grant.user_id)
+    if (grant.resource === "projects" && person?.role === "developer") {
+      setMessage("")
+      setPendingDeveloperGrant(grant)
+      return
+    }
+    removeGrant(grant)
+  }
+
+  async function removeGrant(grant) {
+    if (!grant?.id || removingId) return
+    setRemovingId(grant.id)
+    if (grant.resource === "projects") {
+      const person = people.find((item) => item.id === grant.user_id)
+      const role = person?.role || ""
+      const revoked = await revokeProjectAccess(grant.record_id, grant.user_id, removesProjectMembership(role))
+      setRemovingId("")
+      setPendingDeveloperGrant(null)
+      if (!revoked.ok) {
+        setMessage(revoked.message)
+        return
+      }
+      setMessage(projectRemovalMessage(role))
+      refresh()
+      return
+    }
+
+    const { error } = await supabase.from("access_grants").delete().eq("id", grant.id)
+    setRemovingId("")
     if (error) {
       setMessage("The grant was not removed.")
       return
     }
-    setGrants((current) => current.filter((grant) => grant.id !== id))
+    setMessage("The grant was removed.")
+    refresh()
   }
 
   return (
@@ -152,7 +243,9 @@ export default function TeamAccess() {
           <label htmlFor="grant-record">Record id</label>
           <input id="grant-record" value={recordId} onChange={(event) => setRecordId(event.target.value)} />
         </div>
-        <PrimaryButton type="submit">Grant access</PrimaryButton>
+        <PrimaryButton type="submit" disabled={granting}>
+          {granting ? "Granting…" : "Grant access"}
+        </PrimaryButton>
       </form>
       <ul>
         {grants.map((grant) => {
@@ -162,13 +255,34 @@ export default function TeamAccess() {
               <span>
                 {person?.email || "Account"} · {grant.resource} · {grant.record_id}
               </span>
-              <button type="button" className="btn btn-ghost" onClick={() => removeGrant(grant.id)}>
-                Remove
+              <button type="button" className="btn btn-ghost" onClick={() => requestRemoval(grant)} disabled={Boolean(removingId)}>
+                {removingId === grant.id ? "Removing…" : "Remove"}
               </button>
             </li>
           )
         })}
       </ul>
+      {pendingDeveloperGrant ? (
+        <Modal
+          title="Revoke developer project access"
+          subtitle="This change applies only to this project."
+          onClose={() => { if (!removingId) setPendingDeveloperGrant(null) }}
+        >
+          <p>
+            Project access will be revoked. Project team membership will be removed.
+            Tasks assigned to that developer on this project will become unassigned.
+            Their account and unrelated projects will remain unaffected.
+          </p>
+          <div className="form-actions">
+            <PrimaryButton onClick={() => removeGrant(pendingDeveloperGrant)} disabled={Boolean(removingId)}>
+              {removingId ? "Removing…" : "Revoke access"}
+            </PrimaryButton>
+            <button type="button" className="btn btn-secondary" disabled={Boolean(removingId)} onClick={() => setPendingDeveloperGrant(null)}>
+              Cancel
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </section>
   )
 }

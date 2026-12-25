@@ -74,8 +74,21 @@ export function AuthProvider({ children }) {
       }, 0)
     })
 
+    function reloadVisibleProfile() {
+      if (!active || document.visibilityState === "hidden") return
+      supabase.auth.getSession().then(({ data }) => {
+        if (!active || !data.session) return
+        loadProfile(data.session.user.id)
+      })
+    }
+
+    window.addEventListener("focus", reloadVisibleProfile)
+    document.addEventListener("visibilitychange", reloadVisibleProfile)
+
     return () => {
       active = false
+      window.removeEventListener("focus", reloadVisibleProfile)
+      document.removeEventListener("visibilitychange", reloadVisibleProfile)
       subscription.subscription.unsubscribe()
     }
   }, [])
@@ -114,6 +127,55 @@ export function AuthProvider({ children }) {
       return "The new password was not saved. Open the reset link again and choose a password of at least 8 characters."
     }
 
+    async function changePassword({ currentPassword, newPassword }) {
+      if (!supabase) return getSupabaseConfigError() || "Supabase client was not created."
+      if (!session?.user?.email) return "Sign in before changing your password."
+      if (!profile || profile.status !== "active") return "This account cannot change its password until it is active."
+      if (!currentPassword) return "Current password is required."
+      if (!newPassword || newPassword.length < 8) return "Password must be at least 8 characters."
+      if (currentPassword === newPassword) return "Choose a new password that is different from the current password."
+
+      const verified = await supabase.auth.signInWithPassword({
+        email: session.user.email,
+        password: currentPassword,
+      })
+      if (verified.error) return "Current password is incorrect."
+
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) {
+        if (/at least|weak|password/i.test(error.message || "")) {
+          return "The new password was not saved. Choose a password of at least 8 characters."
+        }
+        return "The new password was not saved. Try again."
+      }
+
+      await supabase.auth.signOut({ scope: "others" })
+      return ""
+    }
+
+    async function refreshProfile() {
+      if (!supabase) return null
+      const { data: sessionData } = await supabase.auth.getSession()
+      const userId = sessionData.session?.user?.id
+      if (!userId) return null
+      let result = await supabase
+        .from("profiles")
+        .select("id, full_name, email, role, avatar_url, status")
+        .eq("id", userId)
+        .maybeSingle()
+      if (result.error && /status|column|schema cache/i.test(result.error.message || "")) {
+        result = await supabase.from("profiles").select("id, full_name, email, role, avatar_url").eq("id", userId).maybeSingle()
+      }
+      if (result.error) {
+        setProfile(null)
+        setProfileIssue(profileProblem(result.error))
+        return null
+      }
+      setProfileIssue("")
+      setProfile(result.data)
+      return result.data
+    }
+
     async function updateAccountName(fullName) {
       if (!supabase || !profile) return "Your account is not available."
       const { error } = await supabase.from("profiles").update({ full_name: fullName }).eq("id", profile.id)
@@ -131,6 +193,8 @@ export function AuthProvider({ children }) {
       signOut,
       requestPasswordReset,
       updatePassword,
+      changePassword,
+      refreshProfile,
       updateAccountName,
     }
   }, [profile, profileIssue, ready, session])

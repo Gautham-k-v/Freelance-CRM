@@ -1,12 +1,11 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import ProjectDetail from "../components/ProjectDetail.jsx"
 import ProjectEditor from "../components/projects/ProjectEditor.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { projectName } from "../lib/projectFields.js"
-import { fetchLeadLabel } from "../lib/projectsApi.js"
-import { supabase } from "../lib/supabase.js"
+import { fetchAdminProject, fetchLeadLabel } from "../lib/projectsApi.js"
 
 export default function AdminProjectPage() {
   const { projectId } = useParams()
@@ -16,29 +15,38 @@ export default function AdminProjectPage() {
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState("")
   const [reloadKey, setReloadKey] = useState(0)
+  const [outdatedProjectId, setOutdatedProjectId] = useState(null)
+  const refreshAfterSave = useRef(false)
+  const projectRef = useRef(null)
+  const outdatedNotice = "The project was successfully saved. The displayed project details may be outdated. Reload the page before making another edit."
+  const detailsOutdated = outdatedProjectId != null && String(outdatedProjectId) === String(projectId)
   usePageTitle(project ? projectName(project) : "Project")
 
   useEffect(() => {
-    if (!supabase || !projectId) return undefined
+    projectRef.current = project
+  }, [project])
+
+  useEffect(() => {
+    if (!projectId) return undefined
     let active = true
-    supabase
-      .from("projects")
-      .select("*")
-      .eq("id", projectId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) {
-          setState("error")
+    fetchAdminProject(projectId).then((result) => {
+      if (!active) return
+      const savedRefresh = refreshAfterSave.current
+      refreshAfterSave.current = false
+      if (result.status === "unavailable" || !result.row) {
+        if (savedRefresh && projectRef.current) {
+          setOutdatedProjectId(projectId)
+          setNotice(outdatedNotice)
+          setState("ready")
           return
         }
-        if (!data) {
-          setState("missing")
-          return
-        }
-        setProject(data)
-        setState("ready")
-      })
+        setState(result.status === "unavailable" ? "error" : "missing")
+        return
+      }
+      setProject(result.row)
+      setOutdatedProjectId(null)
+      setState("ready")
+    })
     return () => {
       active = false
     }
@@ -82,6 +90,10 @@ export default function AdminProjectPage() {
         backLabel="Back to projects"
         leadLabel={leadLabel}
         onEdit={() => {
+          if (detailsOutdated) {
+            setNotice(outdatedNotice)
+            return
+          }
           setNotice("")
           setEditing(true)
         }}
@@ -94,6 +106,7 @@ export default function AdminProjectPage() {
           onSaved={() => {
             setEditing(false)
             setNotice("Project updated.")
+            refreshAfterSave.current = true
             setReloadKey((value) => value + 1)
           }}
         />

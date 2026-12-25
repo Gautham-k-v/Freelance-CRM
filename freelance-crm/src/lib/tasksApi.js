@@ -150,7 +150,7 @@ async function attachTaskPeople(rows) {
   const userIds = [...new Set(rows.map((row) => row.assignee_user_id).filter(Boolean))]
   const [projects, profiles] = await Promise.all([
     projectIds.length ? supabase.from("projects").select("id, name").in("id", projectIds) : Promise.resolve({ data: [], error: null }),
-    userIds.length ? supabase.from("profiles").select("id, full_name, email").in("id", userIds) : Promise.resolve({ data: [], error: null }),
+    userIds.length ? supabase.rpc("profile_peer_names", { target_ids: userIds }) : Promise.resolve({ data: [], error: null }),
   ])
   const projectMap = new Map((projects.data ?? []).map((project) => [project.id, project]))
   const profileMap = new Map((profiles.data ?? []).map((profile) => [profile.id, profile]))

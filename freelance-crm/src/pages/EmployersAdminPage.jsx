@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { useAuth } from "../context/AuthContext.jsx"
 import EmployerForm from "../components/employers/EmployerForm.jsx"
 import EmployerRoster from "../components/employers/EmployerRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
@@ -8,12 +9,14 @@ import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { createEmployerAccount, fetchEmployerProjectCounts, fetchEmployers, saveEmployerDetails, setEmployerStatus } from "../lib/employersApi.js"
+import { ACCOUNT_STATUS_FILTERS, accountStatusNotice } from "../lib/accountStatus.js"
+import { createEmployerAccount, fetchEmployerProjectCounts, fetchEmployers, resendEmployerInvite, saveEmployerDetails, setEmployerStatus } from "../lib/employersApi.js"
 import { emptyEmployerForm, formFromEmployer, validateEmployerForm } from "../lib/employerValidation.js"
 
 const PAGE_SIZE = 8
 
 export default function EmployersAdminPage() {
+  const { profile } = useAuth()
   const [params] = useSearchParams()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [projectCounts, setProjectCounts] = useState(null)
@@ -58,8 +61,7 @@ export default function EmployersAdminPage() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     const rows = result.rows.filter((employer) => {
-      const employerStatus = employer.profile?.status === "inactive" ? "inactive" : "active"
-      if (status !== "all" && employerStatus !== status) return false
+      if (status !== "all" && employer.profile?.status !== status) return false
       if (!needle) return true
       return [employer.profile?.full_name, employer.profile?.email, employer.company_name]
         .filter(Boolean)
@@ -127,13 +129,13 @@ export default function EmployersAdminPage() {
   async function applyStatus() {
     if (!confirming) return
     setSaving(true)
-    const message = await setEmployerStatus(confirming.employer.user_id, confirming.status)
+    const message = await setEmployerStatus(confirming.employer.user_id, confirming.action.status, confirming.employer.profile?.status)
     setSaving(false)
     if (message) {
       setNotice(message)
       return
     }
-    setNotice(confirming.status === "inactive" ? "Employer deactivated. Their records were kept." : "Employer reactivated.")
+    setNotice(accountStatusNotice(confirming.employer.profile?.status, confirming.action.status, "Employer"))
     setConfirming(null)
     reload()
   }
@@ -151,9 +153,9 @@ export default function EmployersAdminPage() {
         <div className="filter">
           <label className="sr-only" htmlFor="employer-status-filter">Status</label>
           <select id="employer-status-filter" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            {ACCOUNT_STATUS_FILTERS.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
           </select>
         </div>
         <div className="filter">
@@ -180,7 +182,18 @@ export default function EmployersAdminPage() {
         </div>
       ) : null}
       {result.status === "ready" && pageRows.length > 0 ? (
-        <EmployerRoster employers={pageRows} projectCounts={projectCounts} onEdit={openEdit} onStatus={(employer, next) => setConfirming({ employer, status: next })} />
+        <EmployerRoster employers={pageRows} projectCounts={projectCounts} onEdit={openEdit} onResend={async (employer) => {
+          setSaving(true)
+          const resent = await resendEmployerInvite(employer.user_id)
+          setSaving(false)
+          setNotice(resent.ok ? "Invite resent." : resent.message)
+        }} onStatus={(employer, action) => {
+          if (employer.user_id === profile?.id) {
+            setNotice("You cannot change your own role or status.")
+            return
+          }
+          setConfirming({ employer, action })
+        }} />
       ) : null}
       {result.status === "ready" && visible.length > PAGE_SIZE ? (
         <div className="form-actions">
@@ -207,10 +220,10 @@ export default function EmployersAdminPage() {
         </Modal>
       ) : null}
       {confirming ? (
-        <Modal title={confirming.status === "inactive" ? "Deactivate employer" : "Reactivate employer"} subtitle="Projects and payment history stay in the database." onClose={() => { if (!saving) setConfirming(null) }}>
+        <Modal title={confirming.action.title} subtitle={confirming.action.subtitle} onClose={() => { if (!saving) setConfirming(null) }}>
           <div className="form-actions">
             <PrimaryButton onClick={applyStatus} disabled={saving}>
-              {saving ? "Saving…" : confirming.status === "inactive" ? "Deactivate" : "Reactivate"}
+              {saving ? "Saving…" : confirming.action.label}
             </PrimaryButton>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setConfirming(null)}>
               Cancel

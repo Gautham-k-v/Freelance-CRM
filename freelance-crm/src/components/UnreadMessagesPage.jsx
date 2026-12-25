@@ -9,6 +9,7 @@ import {
   markMessagesRead,
   subscribeUnreadRefresh,
 } from "../lib/portalData.js"
+import { PROJECT_PORTAL_COLUMNS } from "../lib/projectColumns.js"
 import { projectName } from "../lib/projectFields.js"
 import { supabase } from "../lib/supabase.js"
 import { formatDateTime } from "../utils/format.js"
@@ -62,7 +63,7 @@ export default function UnreadMessagesPage({ subtitle, projectPath }) {
         return
       }
       const [projects, people] = await Promise.all([
-        supabase.from("projects").select("*").in("id", groups.map((group) => group.projectRef)),
+        supabase.from("projects").select(PROJECT_PORTAL_COLUMNS).in("id", groups.map((group) => group.projectRef)),
         loadPeople(groups.map((group) => group.latest.authorId)),
       ])
       if (!active) return

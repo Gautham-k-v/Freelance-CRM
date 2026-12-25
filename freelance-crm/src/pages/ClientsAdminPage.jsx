@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { useAuth } from "../context/AuthContext.jsx"
 import ClientForm from "../components/clients/ClientForm.jsx"
 import ClientRoster from "../components/clients/ClientRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
@@ -8,12 +9,14 @@ import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { createClientAccount, fetchClients, fetchProjectCounts, saveClientDetails, setClientStatus } from "../lib/clientsApi.js"
+import { ACCOUNT_STATUS_FILTERS, accountStatusNotice } from "../lib/accountStatus.js"
+import { createClientAccount, fetchClients, fetchProjectCounts, resendClientInvite, saveClientDetails, setClientStatus } from "../lib/clientsApi.js"
 import { emptyClientForm, formFromClient, validateClientForm } from "../lib/clientValidation.js"
 
 const PAGE_SIZE = 8
 
 export default function ClientsAdminPage() {
+  const { profile } = useAuth()
   const [params] = useSearchParams()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [projectCounts, setProjectCounts] = useState(null)
@@ -59,8 +62,7 @@ export default function ClientsAdminPage() {
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
     const rows = result.rows.filter((client) => {
-      const clientStatus = client.profile?.status === "inactive" ? "inactive" : "active"
-      if (status !== "all" && clientStatus !== status) return false
+      if (status !== "all" && client.profile?.status !== status) return false
       if (!needle) return true
       return [client.profile?.full_name, client.profile?.email, client.company_name]
         .filter(Boolean)
@@ -128,13 +130,13 @@ export default function ClientsAdminPage() {
   async function applyStatus() {
     if (!confirming) return
     setSaving(true)
-    const message = await setClientStatus(confirming.client.user_id, confirming.status)
+    const message = await setClientStatus(confirming.client.user_id, confirming.action.status, confirming.client.profile?.status)
     setSaving(false)
     if (message) {
       setNotice(message)
       return
     }
-    setNotice(confirming.status === "inactive" ? "Client deactivated. Their records were kept." : "Client reactivated.")
+    setNotice(accountStatusNotice(confirming.client.profile?.status, confirming.action.status, "Client"))
     setConfirming(null)
     reload()
   }
@@ -152,9 +154,9 @@ export default function ClientsAdminPage() {
         <div className="filter">
           <label className="sr-only" htmlFor="client-status-filter">Status</label>
           <select id="client-status-filter" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
-            <option value="all">All</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            {ACCOUNT_STATUS_FILTERS.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
           </select>
         </div>
         <div className="filter">
@@ -181,7 +183,18 @@ export default function ClientsAdminPage() {
         </div>
       ) : null}
       {result.status === "ready" && pageRows.length > 0 ? (
-        <ClientRoster clients={pageRows} projectCounts={projectCounts} onEdit={openEdit} onStatus={(client, next) => setConfirming({ client, status: next })} />
+        <ClientRoster clients={pageRows} projectCounts={projectCounts} onEdit={openEdit} onResend={async (client) => {
+          setSaving(true)
+          const resent = await resendClientInvite(client.user_id)
+          setSaving(false)
+          setNotice(resent.ok ? "Invite resent." : resent.message)
+        }} onStatus={(client, action) => {
+          if (client.user_id === profile?.id) {
+            setNotice("You cannot change your own role or status.")
+            return
+          }
+          setConfirming({ client, action })
+        }} />
       ) : null}
       {result.status === "ready" && visible.length > PAGE_SIZE ? (
         <div className="form-actions">
@@ -208,10 +221,10 @@ export default function ClientsAdminPage() {
         </Modal>
       ) : null}
       {confirming ? (
-        <Modal title={confirming.status === "inactive" ? "Deactivate client" : "Reactivate client"} subtitle="Projects, messages, and payments stay in the database." onClose={() => { if (!saving) setConfirming(null) }}>
+        <Modal title={confirming.action.title} subtitle={confirming.action.subtitle} onClose={() => { if (!saving) setConfirming(null) }}>
           <div className="form-actions">
             <PrimaryButton onClick={applyStatus} disabled={saving}>
-              {saving ? "Saving…" : confirming.status === "inactive" ? "Deactivate" : "Reactivate"}
+              {saving ? "Saving…" : confirming.action.label}
             </PrimaryButton>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setConfirming(null)}>
               Cancel

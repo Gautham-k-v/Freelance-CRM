@@ -8,13 +8,10 @@ export default function PersonName({ userId, empty = "Not assigned" }) {
     if (!userId || !supabase) return undefined
     let active = true
     supabase
-      .from("profiles")
-      .select("full_name, email")
-      .eq("id", userId)
-      .maybeSingle()
+      .rpc("profile_peer_names", { target_ids: [userId] })
       .then(({ data }) => {
         if (!active) return
-        setName(data?.full_name || data?.email || "")
+        setName(data?.[0]?.full_name || "")
       })
     return () => {
       active = false

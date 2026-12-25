@@ -1,3 +1,6 @@
+import { accountStatusError, applyAccountStatus, storedAccountStatus } from "./accountStatus.js"
+import { revokeProjectAccess } from "./projectAccess.js"
+import { PROJECT_PORTAL_COLUMNS } from "./projectColumns.js"
 import { isCompleteStatus, projectName, projectStatus } from "./projectFields.js"
 import { supabase } from "./supabase.js"
 
@@ -33,7 +36,7 @@ export async function fetchDeveloperStats() {
   let assigned = 0
   for (const row of list.rows) {
     if (row.profile?.status === "inactive") inactive += 1
-    else active += 1
+    else if (row.profile?.status === "active") active += 1
     if (assignments.connected && assignedIds.has(row.user_id)) assigned += 1
   }
   return {
@@ -61,7 +64,6 @@ export async function createDeveloperAccount(form) {
     payRate: form.payRate.trim(),
     payType: form.payType,
     notes: form.notes.trim(),
-    redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}`,
   })
 }
 
@@ -69,18 +71,21 @@ export async function updateDeveloperEmail(userId, email) {
   return callDeveloperFunction({ action: "update-email", userId, email: email.trim() })
 }
 
+export async function resendDeveloperInvite(userId) {
+  return callDeveloperFunction({ action: "resend", userId })
+}
+
 export async function saveDeveloperDetails(developer, form) {
   if (!supabase) return "Supabase is not connected."
-  const profileUpdate = await supabase
-    .from("profiles")
-    .update({
-      full_name: form.fullName.trim(),
-      phone: form.phone.trim() || null,
-      avatar_url: form.avatarUrl.trim() || null,
-      status: form.status === "inactive" ? "inactive" : "active",
-    })
-    .eq("id", developer.user_id)
-  if (profileUpdate.error) return "The profile could not be saved."
+  const profileFields = {
+    full_name: form.fullName.trim(),
+    phone: form.phone.trim() || null,
+    avatar_url: form.avatarUrl.trim() || null,
+  }
+  const nextStatus = storedAccountStatus(developer.profile?.status, form.status)
+  if (nextStatus) profileFields.status = nextStatus
+  const profileUpdate = await supabase.from("profiles").update(profileFields).eq("id", developer.user_id)
+  if (profileUpdate.error) return accountStatusError(profileUpdate.error) || "The profile could not be saved."
 
   const employeeUpdate = await supabase
     .from("employees")
@@ -105,11 +110,8 @@ export async function saveDeveloperDetails(developer, form) {
   return ""
 }
 
-export async function setDeveloperStatus(userId, status) {
-  if (!supabase) return "Supabase is not connected."
-  const { error } = await supabase.from("profiles").update({ status }).eq("id", userId)
-  if (error) return "The status could not be changed."
-  return ""
+export async function setDeveloperStatus(userId, nextStatus, currentStatus) {
+  return applyAccountStatus(userId, currentStatus, nextStatus)
 }
 
 export async function fetchAssignmentCounts() {
@@ -135,7 +137,7 @@ export async function fetchDeveloperAssignments(userId) {
   const ids = [...new Set((data ?? []).map((row) => row.project_id).filter((id) => id != null))]
   let projects = []
   if (ids.length) {
-    const projectResult = await supabase.from("projects").select("*").in("id", ids)
+    const projectResult = await supabase.from("projects").select(PROJECT_PORTAL_COLUMNS).in("id", ids)
     projects = projectResult.error ? [] : projectResult.data ?? []
   }
   const byId = new Map(projects.map((project) => [String(project.id), project]))
@@ -147,7 +149,7 @@ export async function fetchDeveloperAssignments(userId) {
 
 export async function fetchAssignableProjects() {
   if (!supabase) return []
-  const { data, error } = await supabase.from("projects").select("*").limit(200)
+  const { data, error } = await supabase.from("projects").select(PROJECT_PORTAL_COLUMNS).limit(200)
   if (error) return []
   return data ?? []
 }
@@ -177,32 +179,12 @@ export async function removeDeveloperAssignment(assignmentId) {
     .select("id, project_id, user_id")
     .eq("id", assignmentId)
     .maybeSingle()
-  if (existing.error || !existing.data) return "The assignment could not be removed."
-
-  const project = await supabase
-    .from("projects")
-    .select("id, developer_user_id")
-    .eq("id", existing.data.project_id)
-    .maybeSingle()
-  if (project.error) return "The project link could not be checked, so the assignment was kept."
-
-  const removedUserId = existing.data.user_id
-  const columnMatches = Boolean(removedUserId && project.data && String(project.data.developer_user_id) === String(removedUserId))
-  if (columnMatches) {
-    const cleared = await supabase
-      .from("projects")
-      .update({ developer_user_id: null })
-      .eq("id", existing.data.project_id)
-      .eq("developer_user_id", removedUserId)
-    if (cleared.error) return "The project link could not be cleared, so the assignment was kept."
+  if (existing.error || !existing.data?.project_id || !existing.data?.user_id) {
+    return "The assignment could not be removed."
   }
 
-  const { error } = await supabase.from("project_assignments").delete().eq("id", assignmentId)
-  if (error) {
-    return columnMatches
-      ? "The project link was cleared where it matched this employee, but the assignment could not be removed."
-      : "The assignment could not be removed."
-  }
+  const revoked = await revokeProjectAccess(existing.data.project_id, existing.data.user_id, true)
+  if (!revoked.ok) return "The assignment could not be removed."
   return ""
 }
 
@@ -219,7 +201,7 @@ export async function fetchProjectTeam(projectId) {
   const byUser = new Map((employees.data ?? []).map((row) => [row.user_id, row]))
   const missing = ids.filter((id) => !byUser.has(id))
   const profiles = missing.length
-    ? await supabase.from("profiles").select("id, full_name, email, phone, status, avatar_url").in("id", missing)
+    ? await supabase.rpc("profile_peer_names", { target_ids: missing })
     : { data: [] }
   const profileById = new Map((profiles.data ?? []).map((row) => [row.id, row]))
   return {

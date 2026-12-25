@@ -1,3 +1,5 @@
+import { accountStatusLabel } from "./accountStatus.js"
+
 export const TASK_STATUSES = [
   ["todo", "To Do"],
   ["in_progress", "In Progress"],
@@ -77,5 +79,7 @@ export function taskPayload(form) {
 
 export function developerLabel(developer) {
   const name = developer.profile?.full_name || developer.profile?.email || "Unnamed developer"
-  return developer.profile?.status === "inactive" ? `${name} · Inactive` : name
+  const status = developer.profile?.status
+  if (!status || status === "active") return name
+  return `${name} · ${accountStatusLabel(status)}`
 }

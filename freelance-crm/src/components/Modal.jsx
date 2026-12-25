@@ -31,7 +31,7 @@ export default function Modal({ title, subtitle, onClose, children }) {
   }, [])
 
   return createPortal(
-    <div className="modal-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop" onClick={onClose}>
       <div
         className="modal"
         role="dialog"
@@ -39,6 +39,7 @@ export default function Modal({ title, subtitle, onClose, children }) {
         aria-labelledby="modal-title"
         ref={dialogRef}
         onMouseDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
       >
         <div className="modal-head">
           <div>

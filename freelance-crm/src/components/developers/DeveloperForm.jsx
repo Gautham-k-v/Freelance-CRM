@@ -1,3 +1,4 @@
+import { accountStatusLabel } from "../../lib/accountStatus.js"
 import PrimaryButton from "../PrimaryButton.jsx"
 import { EMPLOYMENT_TYPES, PAY_TYPES } from "../../lib/developerValidation.js"
 
@@ -56,10 +57,14 @@ export default function DeveloperForm({ form, errors, saving, includeStatus, sub
         </Field>
         {includeStatus ? (
           <Field id="developer-status" label="Status">
-            <select id="developer-status" value={form.status} onChange={(event) => onChange("status", event.target.value)}>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+            {form.status === "active" || form.status === "inactive" ? (
+              <select id="developer-status" value={form.status} onChange={(event) => onChange("status", event.target.value)}>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            ) : (
+              <input id="developer-status" value={accountStatusLabel(form.status)} readOnly />
+            )}
           </Field>
         ) : null}
       </div>

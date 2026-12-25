@@ -655,6 +655,15 @@ img {
   background: #f3f4f6;
 }
 
+.btn-danger {
+  background: #b91c1c;
+  color: white;
+}
+
+.btn-danger:hover {
+  background: #991b1b;
+}
+
 .btn-ghost {
   background: transparent;
   color: #4b5563;
@@ -671,7 +680,6 @@ img {
   align-items: center;
   justify-content: center;
 }
-
 
 .bell-link {
   position: relative;
@@ -1713,7 +1721,6 @@ button.record-card.is-selected {
   font-size: 13px;
 }
 
-
 .notice-section {
   display: grid;
   gap: 12px;
@@ -2136,7 +2143,8 @@ a.record-card {
 .invoice-lines th:nth-child(n + 2),
 .invoice-lines td:nth-child(n + 2) {
   text-align: right;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .invoice-totals {
@@ -2158,8 +2166,99 @@ a.record-card {
   font-size: 18px;
 }
 
-.invoice-notes {
+.invoice-notes,
+.invoice-payments {
   margin-top: 28px;
+}
+
+.invoice-notes p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.invoice-payments h2 {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.invoice-payments h2 + p,
+.invoice-payments h2 + .invoice-lines {
+  break-before: avoid;
+  page-break-before: avoid;
+}
+
+.invoice-balance {
+  width: min(320px, 100%);
+  margin: 16px 0 0 auto;
+  display: grid;
+  gap: 8px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.invoice-balance div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.invoice-balance strong {
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.note-copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.client-invoice-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.client-invoice-title {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.client-invoice-title h1,
+.client-invoice-title h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.client-lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.client-lines th,
+.client-lines td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.client-lines th {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.client-lines th:nth-child(n + 2),
+.client-lines td:nth-child(n + 2) {
+  text-align: right;
+  white-space: nowrap;
 }
 
 @media (max-width: 640px) {
@@ -2170,6 +2269,40 @@ a.record-card {
   .invoice-lines th:nth-child(n + 2),
   .invoice-lines td:nth-child(n + 2) {
     white-space: normal;
+  }
+
+  .client-lines thead {
+    display: none;
+  }
+
+  .client-lines,
+  .client-lines tbody,
+  .client-lines tr,
+  .client-lines td {
+    display: block;
+    width: 100%;
+  }
+
+  .client-lines tr {
+    padding: 8px 0 12px;
+  }
+
+  .client-lines td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border: 0;
+    padding: 4px 0;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .client-lines td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
   }
 }
 
@@ -2205,7 +2338,7 @@ a.record-card {
     width: auto;
     max-width: none;
     margin: 0;
-    padding: 0;
+    padding: 0 0 8mm;
     border: 0;
     border-radius: 0;
     box-shadow: none;
@@ -2221,11 +2354,26 @@ a.record-card {
     display: table-header-group;
   }
 
+  .invoice-notes h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .invoice-lines th:nth-child(n + 2),
+  .invoice-lines td:nth-child(n + 2) {
+    white-space: normal;
+  }
+
   .invoice-lines tr,
   .invoice-totals,
-  .invoice-notes,
+  .invoice-balance,
   .invoice-parties {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .invoice-notes {
+    break-inside: auto;
+    page-break-inside: auto;
   }
 }

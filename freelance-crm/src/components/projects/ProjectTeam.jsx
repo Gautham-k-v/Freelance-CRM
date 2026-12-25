@@ -3,6 +3,7 @@ import EmptyState from "../EmptyState.jsx"
 import Modal from "../Modal.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
 import { assignDevelopersToProject, fetchDevelopers, fetchProjectTeam, removeDeveloperAssignment } from "../../lib/developersApi.js"
+import { accountStatusLabel } from "../../lib/accountStatus.js"
 import { PROJECT_ROLES, labelFor } from "../../lib/developerValidation.js"
 import { formatDate } from "../../utils/format.js"
 
@@ -117,7 +118,7 @@ export default function ProjectTeam({ projectId }) {
                       row.employee?.designation,
                       labelFor(PROJECT_ROLES, row.project_role),
                       row.responsibility,
-                      profile.status === "inactive" ? "Inactive" : "",
+                      profile.status && profile.status !== "active" ? accountStatusLabel(profile.status) : "",
                       row.assigned_at ? formatDate(row.assigned_at) : "",
                     ].filter(Boolean).join(" · ")}
                   </span>
@@ -157,7 +158,7 @@ export default function ProjectTeam({ projectId }) {
                       {name}
                       {profile.email ? ` · ${profile.email}` : ""}
                       {developer.designation ? ` · ${developer.designation}` : ""}
-                      {profile.status === "inactive" ? " · Inactive" : ""}
+                      {profile.status && profile.status !== "active" ? ` · ${accountStatusLabel(profile.status)}` : ""}
                     </label>
                   )
                 })}

@@ -1,3 +1,4 @@
+import { accountStatusLabel } from "../../lib/accountStatus.js"
 import PrimaryButton from "../PrimaryButton.jsx"
 
 export default function EmployerForm({ form, errors, saving, includeStatus, submitLabel, onChange, onSubmit, onCancel }) {
@@ -30,10 +31,14 @@ export default function EmployerForm({ form, errors, saving, includeStatus, subm
         </Field>
         {includeStatus ? (
           <Field id="employer-status" label="Status">
-            <select id="employer-status" value={form.status} onChange={(event) => onChange("status", event.target.value)}>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
+            {form.status === "active" || form.status === "inactive" ? (
+              <select id="employer-status" value={form.status} onChange={(event) => onChange("status", event.target.value)}>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            ) : (
+              <input id="employer-status" value={accountStatusLabel(form.status)} readOnly />
+            )}
           </Field>
         ) : null}
       </div>

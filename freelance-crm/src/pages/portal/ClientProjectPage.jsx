@@ -4,6 +4,7 @@ import EmptyState from "../../components/EmptyState.jsx"
 import ProjectDetail from "../../components/ProjectDetail.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
 import { projectName } from "../../lib/projectFields.js"
+import { PROJECT_PORTAL_COLUMNS } from "../../lib/projectColumns.js"
 import { supabase } from "../../lib/supabase.js"
 
 export default function ClientProjectPage() {
@@ -17,7 +18,7 @@ export default function ClientProjectPage() {
     let active = true
     supabase
       .from("projects")
-      .select("*")
+      .select(PROJECT_PORTAL_COLUMNS)
       .eq("id", projectId)
       .maybeSingle()
       .then(({ data, error }) => {

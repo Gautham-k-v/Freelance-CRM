@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
 import PageHeader from "../../components/PageHeader.jsx"
 import ProjectFilesSection from "../../components/projects/ProjectFilesSection.jsx"
@@ -8,8 +9,13 @@ import { projectName } from "../../lib/projectFields.js"
 
 export default function ClientDocumentsPage() {
   const projects = useMyProjects()
-  const [chosenId, setChosenId] = useState("")
-  const projectId = chosenId || (projects.rows[0] ? String(projects.rows[0].id) : "")
+  const [params] = useSearchParams()
+  const requestedId = params.get("project") || ""
+  const [manualId, setManualId] = useState("")
+  const [manualFor, setManualFor] = useState(requestedId)
+  const knownRequest = projects.rows.some((project) => String(project.id) === requestedId)
+  const projectId = (manualFor === requestedId && manualId)
+    || (knownRequest ? requestedId : (projects.rows[0] ? String(projects.rows[0].id) : ""))
   usePageTitle("Documents")
 
   return (
@@ -34,7 +40,14 @@ export default function ClientDocumentsPage() {
           <section className="card card-pad">
             <div className="field">
               <label htmlFor="document-project">Project</label>
-              <select id="document-project" value={projectId} onChange={(event) => setChosenId(event.target.value)}>
+              <select
+                id="document-project"
+                value={projectId}
+                onChange={(event) => {
+                  setManualFor(requestedId)
+                  setManualId(event.target.value)
+                }}
+              >
                 {projects.rows.map((project) => (
                   <option key={project.id} value={project.id}>
                     {projectName(project)}

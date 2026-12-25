@@ -1,5 +1,5 @@
 import { supabase } from "./supabase.js"
-import { invoiceSavePayload, invoiceUpdatePayload } from "./invoiceValidation.js"
+import { invoiceSavePayload, invoiceUpdatePayload, paiseFromMoney } from "./invoiceValidation.js"
 
 const INVOICE_COLUMNS = `
   id, invoice_number, client_user_id, project_id, issue_date, due_date, total_amount, status, created_at,
@@ -17,9 +17,7 @@ export function localDateKey(date = new Date()) {
 }
 
 export function moneyPaise(value) {
-  const number = Number(value)
-  if (!Number.isFinite(number)) return null
-  return Math.round(number * 100)
+  return paiseFromMoney(value)
 }
 
 export function recordedPaise(rows) {
@@ -145,14 +143,9 @@ export const INVOICE_PAYMENT_METHODS = [
 export async function fetchInvoicePayments(invoiceId) {
   if (!supabase) return { status: "error", rows: [], message: "Supabase is not connected." }
   if (!INVOICE_ID_PATTERN.test(String(invoiceId || ""))) return { status: "error", rows: [], message: "The payments for this invoice could not be loaded." }
-  const { data, error } = await supabase
-    .from("invoice_payments")
-    .select("id, amount, paid_on, method, reference, notes, status, created_at")
-    .eq("invoice_id", invoiceId)
-    .order("paid_on", { ascending: false })
-    .order("created_at", { ascending: false })
-  if (error) return { status: "error", rows: [], message: invoicePaymentMessage(error, "load") }
-  return { status: "ready", rows: data ?? [], message: "" }
+  const payments = await loadClientPayments([invoiceId])
+  if (payments.error) return { status: "error", rows: [], message: invoicePaymentMessage(payments.error, "load") }
+  return { status: "ready", rows: payments.rows, message: "" }
 }
 
 const RECORDED_PAYMENT_PAGE = 1000
@@ -339,41 +332,156 @@ async function loadRecordedPaise(invoiceIds, paid) {
   }
 }
 
-export async function fetchClientInvoices() {
-  if (!supabase) return { status: "error", invoices: [], message: "Supabase is not connected." }
-  const { data: userData, error: userError } = await supabase.auth.getUser()
-  const userId = userData?.user?.id
-  if (userError || !userId) return { status: "error", invoices: [], message: "Sign in to view invoices." }
+const CLIENT_INVOICE_LIMIT = 200
+const CLIENT_INVOICE_COLUMNS = `
+  id, invoice_number, client_user_id, project_id, issue_date, due_date,
+  subtotal, tax_rate, tax_amount, total_amount, status, notes
+`
+const CLIENT_VISIBLE_STATUSES = ["sent", "paid", "void"]
 
-  const invoices = await supabase
-    .from("invoices")
-    .select("id, invoice_number, status, issue_date, due_date, total_amount")
-    .eq("client_user_id", userId)
-    .order("issue_date", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(200)
-  if (invoices.error) return { status: "error", invoices: [], message: invoiceLoadMessage(invoices.error) }
+async function signedInUserId() {
+  const { data, error } = await supabase.auth.getUser()
+  const userId = data?.user?.id
+  if (error || !userId) return ""
+  return userId
+}
 
-  const rows = invoices.data ?? []
-  if (rows.length === 0) return { status: "ready", invoices: [], message: "" }
+function unavailableClientInvoice() {
+  return {
+    status: "unavailable",
+    invoice: null,
+    items: [],
+    payments: [],
+    projectName: "",
+    message: "This invoice is unavailable.",
+  }
+}
 
-  const payments = await supabase
-    .from("invoice_payments")
-    .select("id, invoice_id, amount, paid_on, method, reference, notes, status, created_at")
-    .in("invoice_id", rows.map((row) => row.id))
-    .order("paid_on", { ascending: false })
-    .order("created_at", { ascending: false })
-  if (payments.error) return { status: "error", invoices: [], message: invoicePaymentMessage(payments.error, "load") }
+async function loadPagedRows(fetchPage) {
+  const rows = []
+  let from = 0
+  for (;;) {
+    const page = await fetchPage(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) return { rows: [], error: page.error }
+    const batch = page.data ?? []
+    rows.push(...batch)
+    if (batch.length < RECORDED_PAYMENT_PAGE) return { rows, error: null }
+    from += RECORDED_PAYMENT_PAGE
+  }
+}
 
+async function loadClientPayments(invoiceIds) {
+  const rows = []
+  for (let index = 0; index < invoiceIds.length; index += 100) {
+    const ids = invoiceIds.slice(index, index + 100)
+    const page = await loadPagedRows((start, end) => supabase
+      .from("invoice_payments")
+      .select("id, invoice_id, amount, paid_on, method, reference, notes, status, created_at")
+      .in("invoice_id", ids)
+      .order("id", { ascending: true })
+      .range(start, end))
+    if (page.error) return page
+    rows.push(...page.rows)
+  }
+  rows.sort(compareClientPayments)
+  return { rows, error: null }
+}
+
+function compareClientPayments(left, right) {
+  const byDate = String(right.paid_on || "").localeCompare(String(left.paid_on || ""))
+  if (byDate !== 0) return byDate
+  return String(right.created_at || "").localeCompare(String(left.created_at || ""))
+}
+
+function paymentsByInvoice(rows) {
   const byInvoice = new Map()
-  for (const payment of payments.data ?? []) {
+  for (const payment of rows) {
     const list = byInvoice.get(payment.invoice_id) || []
     list.push(payment)
     byInvoice.set(payment.invoice_id, list)
   }
+  return byInvoice
+}
+
+export async function fetchClientInvoices() {
+  const empty = { status: "error", invoices: [], truncated: false, message: "Supabase is not connected." }
+  if (!supabase) return empty
+  const userId = await signedInUserId()
+  if (!userId) return { ...empty, message: "Sign in to view invoices." }
+
+  const invoices = await supabase
+    .from("invoices")
+    .select("id, invoice_number, status, issue_date, due_date, tax_amount, total_amount")
+    .eq("client_user_id", userId)
+    .order("issue_date", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(CLIENT_INVOICE_LIMIT + 1)
+  if (invoices.error) return { ...empty, message: invoiceLoadMessage(invoices.error) }
+
+  const loaded = invoices.data ?? []
+  const truncated = loaded.length > CLIENT_INVOICE_LIMIT
+  const rows = truncated ? loaded.slice(0, CLIENT_INVOICE_LIMIT) : loaded
+  if (rows.length === 0) return { status: "ready", invoices: [], truncated: false, message: "" }
+
+  const payments = await loadClientPayments(rows.map((row) => row.id))
+  if (payments.error) return { ...empty, message: invoicePaymentMessage(payments.error, "load") }
+
+  const byInvoice = paymentsByInvoice(payments.rows)
   return {
     status: "ready",
     invoices: rows.map((row) => ({ ...row, payments: byInvoice.get(row.id) || [] })),
+    truncated,
+    message: "",
+  }
+}
+
+export async function fetchClientInvoice(invoiceId) {
+  const failed = { status: "error", invoice: null, items: [], payments: [], projectName: "", message: "Supabase is not connected." }
+  if (!supabase) return failed
+  const userId = await signedInUserId()
+  if (!userId) return { ...failed, message: "Sign in to view invoices." }
+  if (!INVOICE_ID_PATTERN.test(String(invoiceId || ""))) return unavailableClientInvoice()
+
+  const invoice = await supabase
+    .from("invoices")
+    .select(CLIENT_INVOICE_COLUMNS)
+    .eq("id", invoiceId)
+    .eq("client_user_id", userId)
+    .maybeSingle()
+  if (invoice.error) {
+    if (invoice.error.code === "42501" || invoice.error.code === "22P02") return unavailableClientInvoice()
+    return { ...failed, message: invoiceLoadMessage(invoice.error) }
+  }
+
+  const row = invoice.data
+  if (!row || row.client_user_id !== userId || !CLIENT_VISIBLE_STATUSES.includes(row.status)) return unavailableClientInvoice()
+
+  const items = await loadPagedRows((start, end) => supabase
+    .from("invoice_items")
+    .select("id, description, quantity, unit_price, line_total")
+    .eq("invoice_id", row.id)
+    .order("created_at", { ascending: true })
+    .order("id", { ascending: true })
+    .range(start, end))
+  if (items.error) return { ...failed, message: items.error.code === "42501" ? "This invoice is unavailable." : "The invoice lines could not be loaded." }
+
+  let projectName = ""
+  if (row.project_id != null) {
+    const project = await supabase.from("projects").select("id, name").eq("id", row.project_id).maybeSingle()
+    if (!project.error) projectName = project.data?.name?.trim() || ""
+  }
+
+  const payments = await loadClientPayments([row.id])
+  if (payments.error) {
+    return { ...failed, message: payments.error.code === "42501" ? "This invoice is unavailable." : invoicePaymentMessage(payments.error, "load") }
+  }
+
+  return {
+    status: "ready",
+    invoice: row,
+    items: items.rows,
+    payments: payments.rows,
+    projectName,
     message: "",
   }
 }
@@ -381,8 +489,8 @@ export async function fetchClientInvoices() {
 export async function createInvoicePayment(payment) {
   if (!supabase) return { ok: false, message: "Supabase is not connected." }
   if (!INVOICE_ID_PATTERN.test(String(payment?.invoiceId || ""))) return { ok: false, message: "This payment could not be recorded." }
-  const amount = Math.round(Number(payment.amount) * 100) / 100
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, message: "Enter an amount greater than zero." }
+  const amount = moneyAmount(payment.amount)
+  if (amount == null || amount <= 0) return { ok: false, message: "Enter an amount greater than zero." }
   const method = payment.method || null
   if (method && !INVOICE_PAYMENT_METHODS.some(([value]) => value === method)) return { ok: false, message: "Choose a payment method from the list." }
   const created = await supabase
@@ -405,8 +513,8 @@ export async function createInvoicePayment(payment) {
 export async function updateInvoicePayment(payment) {
   if (!supabase) return { ok: false, message: "Supabase is not connected." }
   if (!INVOICE_ID_PATTERN.test(String(payment?.paymentId || ""))) return { ok: false, message: "This payment could not be updated." }
-  const amount = Math.round(Number(payment.amount) * 100) / 100
-  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, message: "Enter an amount greater than zero." }
+  const amount = moneyAmount(payment.amount)
+  if (amount == null || amount <= 0) return { ok: false, message: "Enter an amount greater than zero." }
   if (!payment.paidOn) return { ok: false, message: "Paid date is required." }
   const method = payment.method || null
   if (method && !INVOICE_PAYMENT_METHODS.some(([value]) => value === method)) return { ok: false, message: "Choose a payment method from the list." }
@@ -547,52 +655,27 @@ export async function updateInvoiceDraft(invoiceId, form, originalItemIds) {
   const payload = invoiceUpdatePayload(form, originalItemIds)
   if (!payload) return { ok: false, message: "Check the invoice fields, then save the changes again." }
 
-  const current = await supabase.from("invoices").select("id, status").eq("id", invoiceId).maybeSingle()
-  if (current.error) return { ok: false, message: invoiceUpdateMessage(current.error) }
-  if (!current.data) return { ok: false, message: "This invoice is not stored." }
-  if (current.data.status !== "draft") return { ok: false, locked: true, message: "Only a draft invoice can be edited." }
-
-  const header = await supabase
-    .from("invoices")
-    .update(payload.invoice)
-    .eq("id", invoiceId)
-    .eq("status", "draft")
-    .select("id, status")
-    .maybeSingle()
-  if (header.error) return { ok: false, message: invoiceUpdateMessage(header.error) }
-  if (!header.data || header.data.status !== "draft") return { ok: false, locked: true, message: "Only a draft invoice can be edited." }
-
-  if (payload.inserts.length) {
-    const inserted = await supabase
-      .from("invoice_items")
-      .insert(payload.inserts.map((item) => ({ ...item, invoice_id: invoiceId })))
-      .select("id")
-    if (inserted.error || inserted.data?.length !== payload.inserts.length) {
-      return { ok: false, partial: true, message: "The draft was partially updated. Its new line items were not all saved." }
-    }
+  const saved = await supabase.rpc("save_invoice_draft", {
+    p_invoice_id: invoiceId,
+    p_client_user_id: payload.invoice.client_user_id,
+    p_project_id: payload.invoice.project_id,
+    p_issue_date: payload.invoice.issue_date,
+    p_due_date: payload.invoice.due_date,
+    p_tax_rate: payload.invoice.tax_rate,
+    p_notes: payload.invoice.notes,
+    p_items: payload.items,
+  })
+  if (saved.error) {
+    const message = invoiceUpdateMessage(saved.error)
+    return { ok: false, locked: /only a draft invoice can be edited/i.test(message), message }
   }
-
-  for (const item of payload.updates) {
-    const updated = await supabase
-      .from("invoice_items")
-      .update({ description: item.description, quantity: item.quantity, unit_price: item.unit_price })
-      .eq("id", item.id)
-      .eq("invoice_id", invoiceId)
-      .select("id")
-      .maybeSingle()
-    if (updated.error || !updated.data?.id) {
-      return { ok: false, partial: true, message: "The draft was partially updated. Its line items were not all saved." }
-    }
-  }
-
-  for (const itemId of payload.deletes) {
-    const removed = await supabase.from("invoice_items").delete().eq("id", itemId).eq("invoice_id", invoiceId).select("id")
-    if (removed.error || removed.data?.length !== 1) {
-      return { ok: false, partial: true, message: "The draft was partially updated. A removed line could not be deleted." }
-    }
-  }
-
   return { ok: true }
+}
+
+function moneyAmount(value) {
+  const paise = moneyPaise(value)
+  if (paise == null) return null
+  return Number((paise / 100).toFixed(2))
 }
 
 function invoiceUpdateMessage(error) {
@@ -601,8 +684,29 @@ function invoiceUpdateMessage(error) {
   if (/status change is not allowed/i.test(text)) return "Only a draft invoice can be edited."
   if (/project must belong/i.test(text)) return "That project does not belong to the selected client."
   if (/due_date|due date/i.test(text)) return "The due date cannot be earlier than the issue date."
+  if (/only a draft invoice can be edited/i.test(text)) return "Only a draft invoice can be edited."
+  if (/PGRST202|save_invoice_draft|could not find the function/i.test(text)) {
+    return "Draft saving is not available until the invoice integrity migration has been run."
+  }
   if (error?.code === "42501") return "This account cannot edit invoices."
   return "The invoice could not be saved."
+}
+
+export async function deleteInvoice(invoiceId) {
+  if (!supabase) return { ok: false, message: "Supabase is not connected." }
+  if (!INVOICE_ID_PATTERN.test(String(invoiceId || ""))) return { ok: false, message: "This invoice could not be deleted." }
+  const removed = await supabase.from("invoices").delete().eq("id", invoiceId).eq("status", "draft").select("id")
+  if (removed.error) return { ok: false, message: invoiceDeleteMessage(removed.error) }
+  if (removed.data?.length !== 1) return { ok: false, message: "Only a draft invoice can be deleted." }
+  return { ok: true }
+}
+
+function invoiceDeleteMessage(error) {
+  const text = `${error?.code || ""} ${error?.message || ""}`
+  if (/only a draft invoice can be deleted/i.test(text)) return "Only a draft invoice can be deleted."
+  if (/invoice_payments|foreign key|violates foreign key/i.test(text)) return "This invoice could not be deleted because a payment is still attached to it."
+  if (error?.code === "42501") return "This account cannot delete invoices."
+  return "The invoice could not be deleted."
 }
 
 export async function createInvoiceDraft(form) {
