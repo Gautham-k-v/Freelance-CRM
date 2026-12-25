@@ -33,7 +33,7 @@ export function RequireAuth() {
       <AuthScreen title={hold.title} subtitle={hold.subtitle}>
         {hold.setupPath ? (
           <p className="auth-status">
-            <Link to={hold.setupPath}>Choose a password</Link>
+            <Link to={hold.setupPath}>{hold.setupPath === "/accept-invite" ? "Choose a password" : "Enter verification code"}</Link>
           </p>
         ) : null}
         <PrimaryButton onClick={() => signOut()}>Sign out</PrimaryButton>

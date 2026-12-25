@@ -31,7 +31,9 @@ export default function AcceptInvitePage() {
   const [submitting, setSubmitting] = useState(false)
   usePageTitle("Choose your password")
 
-  const invited = Boolean(profile?.status === "pending_approval" && INVITED_ROLES.includes(profile.role))
+  const invited = Boolean(
+    profile?.status === "pending_approval" && INVITED_ROLES.includes(profile.role) && profile.account_origin !== "public",
+  )
 
   useEffect(() => {
     if (!ready || linkError || !session || !profile) return

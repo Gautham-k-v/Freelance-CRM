@@ -5,6 +5,7 @@ import PrimaryButton from "../components/PrimaryButton.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { LOGIN_ROLES, forgotPasswordPath, loginPathForRole, roleLabel } from "../lib/roles.js"
+import { isPublicSignupRole, signupPathForRole } from "../lib/registerApi.js"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -55,6 +56,11 @@ export default function LoginPage({ expectedRole }) {
       {location.state?.reset ? (
         <p className="save-note" role="status">
           Password updated. Sign in with the new password.
+        </p>
+      ) : null}
+      {location.state?.verified ? (
+        <p className="save-note" role="status">
+          Email verified. Sign in to see the approval status.
         </p>
       ) : null}
       <form className="auth-form" onSubmit={onSubmit} noValidate>
@@ -112,6 +118,11 @@ export default function LoginPage({ expectedRole }) {
           {submitting ? "Signing in…" : "Sign in"}
         </PrimaryButton>
       </form>
+      {isPublicSignupRole(expectedRole) ? (
+        <p className="auth-footer">
+          Need an account? <Link to={signupPathForRole(expectedRole)}>Create {expectedRole === "employer" ? "an" : "a"} {roleName.toLowerCase()} account</Link>
+        </p>
+      ) : null}
       <nav className="login-role-switch" aria-label="Other sign-in pages">
         <Link to="/login">All sign-in pages</Link>
         {LOGIN_ROLES.filter((role) => role !== expectedRole).map((role) => (

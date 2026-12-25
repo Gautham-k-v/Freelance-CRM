@@ -20,6 +20,8 @@ import AcceptInvitePage from "./pages/AcceptInvitePage.jsx"
 import ForgotPasswordPage from "./pages/ForgotPasswordPage.jsx"
 import LoginChooserPage from "./pages/LoginChooserPage.jsx"
 import RoleLoginPage from "./pages/RoleLoginPage.jsx"
+import SignupPage from "./pages/SignupPage.jsx"
+import VerifyEmailPage from "./pages/VerifyEmailPage.jsx"
 import ProfilePage from "./pages/ProfilePage.jsx"
 import ReportsPage from "./pages/ReportsPage.jsx"
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
@@ -75,6 +77,24 @@ export default function App() {
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/accept-invite" element={<AcceptInvitePage />} />
+        <Route
+          path="/signup/developer"
+          element={
+            <GuestOnly>
+              <SignupPage role="developer" />
+            </GuestOnly>
+          }
+        />
+        <Route
+          path="/signup/employer"
+          element={
+            <GuestOnly>
+              <SignupPage role="employer" />
+            </GuestOnly>
+          }
+        />
+        <Route path="/signup/developer/verify" element={<VerifyEmailPage role="developer" />} />
+        <Route path="/signup/employer/verify" element={<VerifyEmailPage role="employer" />} />
         <Route element={<RequireAuth />}>
           <Route
             path="invoices/:invoiceId/print"

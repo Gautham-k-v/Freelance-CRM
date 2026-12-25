@@ -114,6 +114,15 @@ export function accountHold(status) {
 const INVITED_ROLES = ["client", "developer", "employer"]
 
 export function accountHoldForProfile(profile) {
+  if (profile?.status === "pending_verification" && profile?.account_origin === "public" && INVITED_ROLES.includes(profile.role)) {
+    return {
+      ...HOLDS.pending_verification,
+      setupPath: `/signup/${profile.role}/verify`,
+    }
+  }
+  if (profile?.status === "pending_approval" && profile?.account_origin === "public") {
+    return accountHold("pending_approval")
+  }
   if (profile?.status === "pending_approval" && INVITED_ROLES.includes(profile.role)) {
     return {
       title: "Finish account setup",
