@@ -7,6 +7,16 @@
 
 begin;
 
+do $legacy_guard$
+begin
+  if to_regprocedure('public.can_read_record(text,text)') is not null
+    and position('profile_status() is distinct from ''active''' in pg_get_functiondef('public.can_read_record(text,text)'::regprocedure)) > 0
+  then
+    raise exception 'can_read_record() already has the active-status gate. supabase/client_management.sql was not applied.';
+  end if;
+end
+$legacy_guard$;
+
 alter table public.profiles add column if not exists phone text;
 alter table public.profiles add column if not exists status text;
 alter table public.profiles add column if not exists updated_at timestamptz;

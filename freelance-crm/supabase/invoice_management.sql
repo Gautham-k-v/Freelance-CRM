@@ -1,6 +1,6 @@
 -- Invoice records for the Freelance CRM.
 -- Run this entire file once in the Supabase SQL Editor after profiles, clients, and projects exist.
--- It is safe to run again after it succeeds.
+-- The opening check refuses this file after a later invoice function is installed.
 -- It creates public.invoices and public.invoice_items only.
 -- It does not change payments, projects, tasks, clients, profiles, or existing functions.
 -- It does not change can_read_record or any policy on an existing table.
@@ -13,6 +13,31 @@
 -- the transaction rolls back. Nothing is changed in that case.
 
 begin;
+
+do $legacy_guard$
+declare
+  save_fn regprocedure;
+  save_def text;
+  items_fn regprocedure;
+begin
+  save_fn := to_regprocedure('public.invoices_before_save()');
+  if save_fn is not null then
+    save_def := pg_get_functiondef(save_fn);
+    if position('The generated invoice number is not in the required format.' in save_def) > 0
+      or position('The tax rate cannot be changed after an invoice leaves draft.' in save_def) > 0
+    then
+      raise exception 'invoices_before_save() is already newer than this script. supabase/invoice_management.sql was not applied.';
+    end if;
+  end if;
+
+  items_fn := to_regprocedure('public.invoice_items_guard()');
+  if items_fn is not null then
+    if position('Sent, paid, and void invoices cannot change line items.' in pg_get_functiondef(items_fn)) > 0 then
+      raise exception 'invoice_items_guard() already protects sent invoices. supabase/invoice_management.sql was not applied.';
+    end if;
+  end if;
+end
+$legacy_guard$;
 
 do $$
 declare

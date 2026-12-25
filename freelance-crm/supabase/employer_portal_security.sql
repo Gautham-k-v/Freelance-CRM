@@ -17,8 +17,9 @@
 -- It does not parse, execute, or compare policy expressions. PostgreSQL cannot prove two
 -- predicates are the same without a probe policy or a parser, and this file uses neither.
 -- A present expression is not proof that it matches an earlier migration.
--- profiles_select_peers may be absent. This file still creates it with the employer
--- exclusion. shares_project(uuid) must already exist, or the transaction stops.
+-- profiles_select_peers may be absent. This file drops it and does not recreate it.
+-- Peer names are read through profile_peer_names() after migrations/profile_peer_names.sql.
+-- shares_project(uuid) must already exist, or the transaction stops.
 -- After these checks, this file replaces the employer-facing policies with the
 -- expressions written below.
 --
@@ -594,11 +595,11 @@ drop policy if exists task_updates_select on public.task_updates;
 create policy task_updates_select on public.task_updates
   for select to authenticated
   using (
-    public.app_role() is distinct from 'employer'
-    and (
-      public.is_admin()
-      or user_id = auth.uid()
-      or public.can_read_record('projects', project_ref)
+    public.is_admin()
+    or (
+      public.app_role() = 'developer'
+      and public.profile_status() = 'active'
+      and user_id = auth.uid()
     )
   );
 
@@ -633,12 +634,6 @@ create policy project_files_select on storage.objects
   );
 
 drop policy if exists profiles_select_peers on public.profiles;
-create policy profiles_select_peers on public.profiles
-  for select to authenticated
-  using (
-    public.app_role() is distinct from 'employer'
-    and public.shares_project(id)
-  );
 
 drop policy if exists project_messages_insert on public.project_messages;
 create policy project_messages_insert on public.project_messages
@@ -649,6 +644,8 @@ create policy project_messages_insert on public.project_messages
     and public.can_read_record('projects', project_ref)
   );
 
+-- Size and MIME checks match migrations/project_file_storage.sql.
+-- A later run of this file must not restore an insert policy that omits them.
 drop policy if exists project_files_insert on storage.objects;
 create policy project_files_insert on storage.objects
   for insert to authenticated
@@ -657,6 +654,32 @@ create policy project_files_insert on storage.objects
     and public.app_role() is distinct from 'employer'
     and public.can_read_record('projects', split_part(name, '/', 1))
     and split_part(name, '/', 2) = auth.uid()::text
+    and coalesce(
+      nullif(btrim(metadata->>'size'), ''),
+      nullif(btrim(metadata->>'contentLength'), ''),
+      ''
+    ) ~ '^[0-9]{1,8}$'
+    and (
+      coalesce(
+        nullif(btrim(metadata->>'size'), ''),
+        nullif(btrim(metadata->>'contentLength'), '')
+      )
+    )::bigint <= 26214400
+    and lower(btrim(coalesce(metadata->>'mimetype', ''))) in (
+      'application/pdf',
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'application/zip',
+      'application/x-zip-compressed'
+    )
   );
 
 drop policy if exists employers_select on public.employers;

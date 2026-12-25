@@ -6,6 +6,28 @@
 
 begin;
 
+do $legacy_guard$
+begin
+  if to_regprocedure('public.can_read_record(text,text)') is not null
+    and position('profile_status() is distinct from ''active''' in pg_get_functiondef('public.can_read_record(text,text)'::regprocedure)) > 0
+  then
+    raise exception 'can_read_record() already has the active-status gate. supabase/client_portal.sql was not applied.';
+  end if;
+
+  if to_regclass('public.project_updates') is not null
+    and exists (
+      select 1
+      from pg_policy
+      where polrelid = 'public.project_updates'::regclass
+        and polname = 'project_updates_select'
+        and pg_get_expr(polqual, polrelid) ilike '%employer%'
+    )
+  then
+    raise exception 'project_updates_select already excludes employers. supabase/client_portal.sql was not applied.';
+  end if;
+end
+$legacy_guard$;
+
 create table if not exists public.project_messages (
   id uuid primary key default gen_random_uuid(),
   project_ref text not null,
@@ -205,13 +227,8 @@ revoke all on function public.shares_project(uuid) from public, anon;
 grant execute on function public.can_read_record(text, text) to authenticated;
 grant execute on function public.shares_project(uuid) to authenticated;
 
+-- Peer profile rows are not readable. Names are returned by profile_peer_names().
 drop policy if exists profiles_select_peers on public.profiles;
-create policy profiles_select_peers on public.profiles
-  for select to authenticated
-  using (
-    public.app_role() is distinct from 'employer'
-    and public.shares_project(id)
-  );
 
 drop policy if exists project_messages_select on public.project_messages;
 create policy project_messages_select on public.project_messages

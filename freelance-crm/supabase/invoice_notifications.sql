@@ -11,6 +11,27 @@
 
 begin;
 
+do $legacy_guard$
+declare
+  invoice_fn regprocedure;
+  payment_fn regprocedure;
+begin
+  invoice_fn := to_regprocedure('public.invoices_notify_activity()');
+  if invoice_fn is not null then
+    if position('Open your invoices' in pg_get_functiondef(invoice_fn)) > 0 then
+      raise exception 'invoices_notify_activity() already includes the sent-invoice email. supabase/invoice_notifications.sql was not applied.';
+    end if;
+  end if;
+
+  payment_fn := to_regprocedure('public.invoice_payments_notify_activity()');
+  if payment_fn is not null then
+    if position('Open your invoices' in pg_get_functiondef(payment_fn)) > 0 then
+      raise exception 'invoice_payments_notify_activity() already includes the payment email. supabase/invoice_notifications.sql was not applied.';
+    end if;
+  end if;
+end
+$legacy_guard$;
+
 do $$
 declare
   missing text;

@@ -1,6 +1,6 @@
 -- Tasks for the Freelance CRM.
 -- Run this entire file once in the Supabase SQL Editor after the project and profile tables exist.
--- It is safe to run again. Running it again replaces the public.tasks policies.
+-- The opening check refuses this file after tasks_select excludes employers.
 -- The developer read rule below stays limited to that developer's own assigned tasks.
 -- A client cannot read tasks. Running this file again keeps that rule.
 -- It creates public.tasks only.
@@ -11,6 +11,25 @@
 -- It does not insert, update, or delete any rows.
 
 begin;
+
+do $legacy_guard$
+declare
+  tasks_rel regclass;
+begin
+  tasks_rel := to_regclass('public.tasks');
+  if tasks_rel is not null then
+    if exists (
+      select 1
+      from pg_policy
+      where polrelid = tasks_rel
+        and polname = 'tasks_select'
+        and pg_get_expr(polqual, polrelid) ilike '%employer%'
+    ) then
+      raise exception 'tasks_select already excludes employers. supabase/tasks_management.sql was not applied.';
+    end if;
+  end if;
+end
+$legacy_guard$;
 
 do $$
 begin

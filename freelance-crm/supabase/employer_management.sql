@@ -8,6 +8,36 @@
 
 begin;
 
+do $legacy_guard$
+declare
+  reader_fn regprocedure;
+  employers_rel regclass;
+begin
+  reader_fn := to_regprocedure('public.can_read_record(text,text)');
+  if reader_fn is not null then
+    if position(
+      'profile_status() is distinct from ''active'''
+      in pg_get_functiondef(reader_fn)
+    ) > 0 then
+      raise exception 'can_read_record() already has the active-status gate. supabase/employer_management.sql was not applied.';
+    end if;
+  end if;
+
+  employers_rel := to_regclass('public.employers');
+  if employers_rel is not null then
+    if exists (
+      select 1
+      from pg_policy
+      where polrelid = employers_rel
+        and polname = 'employers_select'
+        and pg_get_expr(polqual, polrelid) not ilike '%user_id%'
+    ) then
+      raise exception 'employers_select is already limited to admins. supabase/employer_management.sql was not applied.';
+    end if;
+  end if;
+end
+$legacy_guard$;
+
 alter table public.profiles add column if not exists phone text;
 alter table public.profiles add column if not exists status text;
 alter table public.profiles add column if not exists updated_at timestamptz;

@@ -1,6 +1,6 @@
 -- Invoice financial status integrity.
 -- Run this once in the Supabase SQL editor after invoice_management.sql and invoice_payments.sql.
--- Safe to run again. It does not recreate invoices or invoice_payments.
+-- The opening check refuses this file after invoice integrity or invoice numbering is installed.
 -- Do not re-run invoice_management.sql afterward. That file replaces invoices_before_save
 -- and would remove the payment checks added here.
 --
@@ -13,6 +13,19 @@
 -- must still pass. A mismatch that cannot be reconciled raises and rolls this file back.
 
 begin;
+
+do $legacy_guard$
+begin
+  if to_regprocedure('public.invoices_before_save()') is not null
+    and (
+      position('The generated invoice number is not in the required format.' in pg_get_functiondef('public.invoices_before_save()'::regprocedure)) > 0
+      or position('The tax rate cannot be changed after an invoice leaves draft.' in pg_get_functiondef('public.invoices_before_save()'::regprocedure)) > 0
+    )
+  then
+    raise exception 'invoices_before_save() is already newer than this script. supabase/invoice_status_integrity.sql was not applied.';
+  end if;
+end
+$legacy_guard$;
 
 do $$
 begin

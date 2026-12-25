@@ -1,11 +1,22 @@
 -- CRM activity notifications.
 -- Run this file once in the Supabase SQL Editor after the profile and project scripts.
--- It is safe to run again. It does not add task, invoice, payment, project, or document triggers.
+-- The opening check refuses this file after the email outbox or delivery-status table exists.
 -- It does not change invoice status, payment status, or project progress.
 -- It does not disable Row Level Security or grant anonymous access.
 -- Authenticated users cannot insert or delete rows. Future database triggers insert through create_notification.
 
 begin;
+
+do $legacy_guard$
+begin
+  if to_regclass('public.email_outbox') is not null
+    or to_regclass('public.notification_email_status') is not null
+    or to_regprocedure('public.enqueue_notification_email(uuid)') is not null
+  then
+    raise exception 'Email delivery is already installed. supabase/notifications_system.sql was not applied.';
+  end if;
+end
+$legacy_guard$;
 
 do $$
 declare

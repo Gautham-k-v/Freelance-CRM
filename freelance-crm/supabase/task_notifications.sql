@@ -10,6 +10,19 @@
 
 begin;
 
+do $legacy_guard$
+declare
+  notify_fn regprocedure;
+begin
+  notify_fn := to_regprocedure('public.tasks_notify_activity()');
+  if notify_fn is not null then
+    if position('Open your tasks' in pg_get_functiondef(notify_fn)) > 0 then
+      raise exception 'tasks_notify_activity() already includes the assignment email. supabase/task_notifications.sql was not applied.';
+    end if;
+  end if;
+end
+$legacy_guard$;
+
 do $$
 declare
   missing text;
