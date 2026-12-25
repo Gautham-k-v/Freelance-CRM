@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import AuthScreen from "../components/AuthScreen.jsx"
+import GoogleAuthPanel from "../components/GoogleAuthPanel.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loginPathForRole, roleLabel } from "../lib/roles.js"
@@ -68,8 +69,8 @@ export default function SignupPage({ role }) {
       title={`${roleName} registration`}
       subtitle={
         role === "developer"
-          ? "Create a developer account. Confirm the email, choose a password, then wait for an administrator to approve access."
-          : "Create an employer account. Confirm the email, choose a password, then wait for an administrator to approve access."
+          ? "Create a developer account with email verification or a verified Google account, then wait for an administrator to approve access."
+          : "Create an employer account with email verification or a verified Google account, then wait for an administrator to approve access."
       }
       footer={
         <p>
@@ -123,6 +124,7 @@ export default function SignupPage({ role }) {
           {submitting ? "Creating account…" : "Create account"}
         </PrimaryButton>
       </form>
+      <GoogleAuthPanel role={role} mode="register" />
     </AuthScreen>
   )
 }

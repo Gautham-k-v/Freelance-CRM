@@ -88,6 +88,9 @@ function main() {
       ...process.env,
       VITE_SUPABASE_URL: requiredUrl,
       VITE_SUPABASE_ANON_KEY: loaded.values.VITE_SUPABASE_ANON_KEY.trim(),
+      ...(loaded.values.VITE_GOOGLE_CLIENT_ID
+        ? { VITE_GOOGLE_CLIENT_ID: loaded.values.VITE_GOOGLE_CLIENT_ID.trim() }
+        : {}),
     },
   })
   child.on("exit", (code, signal) => {

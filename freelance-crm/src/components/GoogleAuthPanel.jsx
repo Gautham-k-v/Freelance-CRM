@@ -1,0 +1,137 @@
+import { useEffect, useRef, useState } from "react"
+import { useAuth } from "../context/AuthContext.jsx"
+import {
+  consumeGoogleReturnError,
+  createGoogleNonce,
+  googleAuthConfigured,
+  googleClientId,
+  googlePromptAlreadyShown,
+  loadGoogleIdentityScript,
+  markGooglePromptShown,
+  startGoogleRegistration,
+} from "../lib/googleAuth.js"
+import { isPublicSignupRole } from "../lib/registerApi.js"
+
+export default function GoogleAuthPanel({ role, mode = "login", remember = true }) {
+  const { signInWithGoogle, signInWithGoogleIdToken, session } = useAuth()
+  const [error, setError] = useState(() => consumeGoogleReturnError())
+  const [notice, setNotice] = useState("")
+  const [busy, setBusy] = useState(false)
+  const nonceRef = useRef("")
+
+  useEffect(() => {
+    if (!googleAuthConfigured() || session) return undefined
+    let cancelled = false
+
+    async function promptOneTap() {
+      try {
+        const google = await loadGoogleIdentityScript()
+        if (cancelled || !google?.accounts?.id) return
+        const nonce = await createGoogleNonce()
+        nonceRef.current = nonce.raw
+        google.accounts.id.initialize({
+          client_id: googleClientId(),
+          nonce: nonce.hashed,
+          auto_select: false,
+          cancel_on_tap_outside: true,
+          use_fedcm_for_prompt: true,
+          callback: async (response) => {
+            if (!response?.credential) {
+              setNotice("Google sign-in was cancelled.")
+              return
+            }
+            setBusy(true)
+            setError("")
+            let intentId = ""
+            if (mode === "register") {
+              if (!isPublicSignupRole(role)) {
+                setBusy(false)
+                setError("Public Google registration is available only for developer and employer accounts.")
+                return
+              }
+              const startedIntent = await startGoogleRegistration(role)
+              if (startedIntent.error) {
+                setBusy(false)
+                setError(startedIntent.error)
+                return
+              }
+              intentId = startedIntent.intentId
+            }
+            const message = await signInWithGoogleIdToken({
+              credential: response.credential,
+              nonce: nonceRef.current,
+              expectedRole: role,
+              remember,
+              mode,
+              intentId,
+            })
+            setBusy(false)
+            if (message) setError(message)
+          },
+        })
+        if (!googlePromptAlreadyShown()) {
+          markGooglePromptShown()
+          google.accounts.id.prompt((notification) => {
+            if (notification.isNotDisplayed() || notification.isSkippedMoment() || notification.isDismissedMoment()) {
+              setNotice("Google One-Tap is unavailable. Continue with Google or email and password.")
+            }
+          })
+        }
+      } catch {
+        if (!cancelled) setNotice("Google One-Tap is unavailable in this browser. Continue with Google or email and password.")
+      }
+    }
+
+    promptOneTap()
+    return () => {
+      cancelled = true
+      window.google?.accounts?.id?.cancel()
+    }
+  }, [mode, remember, role, session, signInWithGoogleIdToken])
+
+  async function onGoogleClick() {
+    if (busy) return
+    setBusy(true)
+    setError("")
+    setNotice("")
+    let intentId = ""
+    if (mode === "register") {
+      if (!isPublicSignupRole(role)) {
+        setBusy(false)
+        setError("Public Google registration is available only for developer and employer accounts.")
+        return
+      }
+      const startedIntent = await startGoogleRegistration(role)
+      if (startedIntent.error) {
+        setBusy(false)
+        setError(startedIntent.error)
+        return
+      }
+      intentId = startedIntent.intentId
+    }
+    const message = await signInWithGoogle({ expectedRole: role, remember, mode, intentId })
+    setBusy(false)
+    if (message) setError(message)
+  }
+
+  return (
+    <div className="google-auth">
+      <div className="auth-divider" role="separator">
+        <span>or</span>
+      </div>
+      <button type="button" className="btn google-btn" onClick={onGoogleClick} disabled={busy}>
+        {busy ? "Connecting to Google…" : "Continue with Google"}
+      </button>
+      {notice ? (
+        <p className="save-note" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <p className="form-banner" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  )
+}

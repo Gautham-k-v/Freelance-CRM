@@ -1,0 +1,80 @@
+import { render, screen } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
+import { describe, expect, it, vi } from "vitest"
+import LoginPage from "../pages/LoginPage.jsx"
+import SignupPage from "../pages/SignupPage.jsx"
+import { useAuth } from "../context/AuthContext.jsx"
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+
+vi.mock("../lib/supabase.js", () => ({
+  supabase: null,
+  getSupabaseConfigError: () => "Supabase is not configured.",
+}))
+
+vi.mock("../context/AuthContext.jsx", async () => {
+  const actual = await vi.importActual("../context/AuthContext.jsx")
+  return {
+    ...actual,
+    useAuth: vi.fn(),
+  }
+})
+
+const root = resolve(import.meta.dirname, "../..")
+
+function read(relativePath) {
+  return readFileSync(resolve(root, relativePath), "utf8")
+}
+
+describe("Google authentication UI and contracts", () => {
+  it("shows Continue with Google on a role login page", () => {
+    useAuth.mockReturnValue({
+      signIn: vi.fn(async () => ""),
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: null,
+    })
+    render(
+      <MemoryRouter>
+        <LoginPage expectedRole="developer" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument()
+  })
+
+  it("shows Google registration on developer signup and keeps password fields off the form", () => {
+    useAuth.mockReturnValue({
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: null,
+    })
+    render(
+      <MemoryRouter>
+        <SignupPage role="developer" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^password/i)).not.toBeInTheDocument()
+  })
+
+  it("keeps nonce verification and trusted Google registration on the server", () => {
+    expect(read("supabase/config.toml")).toContain("[auth.external.google]")
+    expect(read("supabase/config.toml")).toContain('secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"')
+    expect(read("supabase/config.toml")).not.toMatch(/GOCSPX|apps.googleusercontent.com/)
+    expect(read("src/lib/googleAuth.js")).toContain("createGoogleNonce")
+    expect(read("src/lib/googleAuth.js")).toContain("consumeGoogleReturnError")
+    expect(read("src/context/AuthContext.jsx")).toContain("rememberGoogleReturnError")
+    expect(read("src/components/GoogleAuthPanel.jsx")).toContain("auto_select: false")
+    expect(read("src/components/GoogleAuthPanel.jsx")).toContain("use_fedcm_for_prompt: true")
+    expect(read("supabase/functions/register-account/index.ts")).toContain("start_google_registration")
+    expect(read("supabase/functions/register-account/index.ts")).toContain("complete_google_registration")
+    expect(read("supabase/functions/register-account/index.ts")).toContain('PUBLIC_ROLES = new Set(["developer", "employer"])')
+    expect(read("supabase/local/auth_phase10_google.sql")).toContain("profile_google_credential_is_ready")
+    expect(read("supabase/local/auth_phase10_google.sql")).toContain("session_user")
+    expect(read("src/App.jsx")).not.toContain('path="/signup/admin"')
+    expect(read("src/App.jsx")).not.toContain('path="/signup/client"')
+  })
+})
