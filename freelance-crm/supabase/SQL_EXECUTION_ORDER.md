@@ -236,6 +236,15 @@ These files are local working-database steps. They are not one of the 37 editor 
 
 Do not apply `supabase/local/auth_phase9_unconfirmed_password_guard.sql`. That trigger restored unconfirmed password hashes that GoTrue may intentionally remove. Public registration now confirms the email before the registrant chooses a password. `auth_phase9_architecture.md` records the lifecycle.
 
+## Local Phase 10 Google authentication
+
+These files are local working-database steps. Apply them only on working-local and the approved comparator database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 9 files already installed.
+2. `supabase/local/auth_phase10_google.sql`
+
+`auth_phase10_architecture.md` records Google OAuth, One-Tap, identity linking, and credential-readiness rules. Native email signup stays closed through the Phase 10 Auth insert guard.
+
 ## Local atomic project save
 
 This file is not one of the 37 editor scripts above, and it is not one of the 12 migrations. After `supabase/local/project_client_eligibility_concurrency.sql` has been applied on the disposable database, `supabase/local/save_project_atomic.sql` may be run by hand as `postgres` only after a separate approval. The existing 37-script and 12-migration order stays unchanged.

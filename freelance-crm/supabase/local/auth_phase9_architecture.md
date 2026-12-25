@@ -1,6 +1,6 @@
 # Authentication Phase 9 registration architecture
 
-Native Supabase public signup stays disabled (`GOTRUE_DISABLE_SIGNUP=true`). Direct `POST /auth/v1/signup` remains rejected with `signup_disabled`. Direct `POST /auth/v1/otp` is GoTrue magic-link handling. For an unconfirmed user it can clear `encrypted_password` before returning `signup_disabled`. For a confirmed user it can return HTTP 200 and send a magic-link email. Magic-link authentication is not disabled. A magic-link session still cannot open the workspace while the profile is not `active`, and it cannot skip password setup or administrative approval.
+Phase 9 originally kept native public signup disabled (`GOTRUE_DISABLE_SIGNUP=true`). Phase 10 enables Auth signup so Google can create users, and a database insert guard keeps native email signup closed. Direct `POST /auth/v1/signup` remains rejected. Direct `POST /auth/v1/otp` is GoTrue magic-link handling. For an unconfirmed user it can clear `encrypted_password`. For a confirmed user it can return HTTP 200 and send a magic-link email. Magic-link authentication is not disabled. A magic-link session still cannot open the workspace while the profile is not `active`, and it cannot skip password setup or administrative approval. Unknown OTP requests cannot create a user.
 
 Developer and employer registration goes through the `register-account` Edge Function:
 
