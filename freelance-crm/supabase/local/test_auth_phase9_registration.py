@@ -20,15 +20,20 @@ class AuthPhase9RegistrationContractTests(unittest.TestCase):
         self.assertIn("pending_verification", source)
         self.assertIn('account_origin: "public"', source)
         self.assertIn("claim_registration_otp_send", source)
+        self.assertIn('action === "set_password"', source)
         self.assertNotIn("Math.random", source)
         self.assertNotIn("email_otp", source.split("issueOtp")[0])
+        self.assertNotIn("password,", source.split("createUser")[1].split("})")[0])
 
     def test_public_accounts_cannot_use_invitation_activation(self):
         sql = self.read("supabase/local/auth_phase9_registration.sql")
         self.assertIn("account.account_origin = 'public'", sql)
         self.assertIn("complete_public_email_verification", sql)
+        self.assertIn("complete_public_password_setup", sql)
+        self.assertIn("registration_setup_state", sql)
         self.assertIn("interval '30 seconds'", sql)
-        self.assertIn("crm.public_verification", sql)
+        self.assertIn("crm.public_password_setup", sql)
+        self.assertNotIn("set status = 'pending_approval'\n  where profiles.id = new.id\n    and profiles.account_origin = 'public'\n    and profiles.status = 'pending_verification'\n    and profiles.role in ('developer', 'employer');\n\n  return new;\nend;\n$function$;\n\nalter function public.promote_confirmed_public_registration()", sql)
 
     def test_otp_mail_is_mailpit_only(self):
         source = self.read("supabase/functions/_shared/registrationMail.ts")
@@ -36,11 +41,11 @@ class AuthPhase9RegistrationContractTests(unittest.TestCase):
         self.assertIn("MAILPIT_URL", source)
         self.assertNotIn("api.resend.com", source)
 
-    def test_unconfirmed_registration_password_is_preserved(self):
-        sql = self.read("supabase/local/auth_phase9_unconfirmed_password_guard.sql")
-        self.assertIn("preserve_unconfirmed_password", sql)
-        self.assertIn("old.email_confirmed_at is null", sql)
-        self.assertIn("new.encrypted_password := old.encrypted_password", sql)
+    def test_unsafe_unconfirmed_password_guard_is_removed(self):
+        removal = self.read("supabase/local/auth_phase9_remove_unconfirmed_password_guard.sql")
+        self.assertIn("drop trigger if exists preserve_unconfirmed_password on auth.users", removal)
+        self.assertIn("drop function if exists public.preserve_unconfirmed_password()", removal)
+        self.assertNotIn("new.encrypted_password := old.encrypted_password", removal)
 
     def test_authenticated_profile_delete_stays_revoked(self):
         integrity = self.read("supabase/local/profile_grant_referential_integrity_runtime_test.sql")

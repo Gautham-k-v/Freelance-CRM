@@ -45,19 +45,15 @@ describe("registration UI", () => {
     expect(screen.getByText("Email is required.")).toBeInTheDocument()
   })
 
-  it("rejects a password confirmation mismatch", async () => {
-    const user = userEvent.setup()
+  it("does not ask for a password before email verification", () => {
     render(
       <MemoryRouter>
         <SignupPage role="employer" />
       </MemoryRouter>,
     )
-    await user.type(screen.getByLabelText(/full name/i), "Pat Employer")
-    await user.type(screen.getByLabelText(/^email/i), "pat@example.com")
-    await user.type(screen.getByLabelText(/^password/i), "password1")
-    await user.type(screen.getByLabelText(/confirm password/i), "password2")
-    await user.click(screen.getByRole("button", { name: "Create account" }))
-    expect(await screen.findByText("The passwords do not match.")).toBeInTheDocument()
+    expect(screen.getByLabelText(/full name/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/^email/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/^password/i)).not.toBeInTheDocument()
   })
 
   it("shows signup only on developer and employer login pages", () => {

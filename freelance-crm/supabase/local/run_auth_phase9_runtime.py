@@ -134,7 +134,7 @@ def main():
     exp_email = FIXTURES["exp_email"]
     dev_email = f"phase9.dev.{stamp}@localhost.test"
     emp_email = f"phase9.emp.{stamp}@localhost.test"
-    status, body = register({"action": "register", "role": "developer", "fullName": "Phase9 Dev", "email": dev_email, "password": PASSWORD, "confirmPassword": PASSWORD, "designation": "Engineer"})
+    status, body = register({"action": "register", "role": "developer", "fullName": "Phase9 Dev", "email": dev_email, "designation": "Engineer"})
     record(results, "developer_register", status == 200 and (body or {}).get("needsVerification") is True, {"status": status})
     dev_otp = latest_otp(dev_email)
     record(results, "developer_mail", bool(dev_otp) and len(dev_otp) == 6, {"otp_len": len(dev_otp or "")})
@@ -143,10 +143,16 @@ def main():
     status, body = register({"action": "verify", "email": dev_email, "token": "000000" if dev_otp != "000000" else "111111"})
     record(results, "incorrect_otp", status >= 400, {"status": status})
     status, body = register({"action": "verify", "email": dev_email, "token": dev_otp})
-    record(results, "developer_verify", status == 200 and (body or {}).get("status") == "pending_approval", {"status": status, "account_status": (body or {}).get("status")})
+    record(results, "developer_verify", status == 200 and (body or {}).get("status") == "pending_verification" and (body or {}).get("needsPasswordSetup") is True, {"status": status, "account_status": (body or {}).get("status")})
+    dev_token = ((body or {}).get("session") or {}).get("access_token")
     status, body = register({"action": "verify", "email": dev_email, "token": dev_otp})
     record(results, "reused_otp", status >= 400, {"status": status})
-    status, body = register({"action": "register", "role": "employer", "fullName": "Phase9 Emp", "email": emp_email, "password": PASSWORD, "confirmPassword": PASSWORD, "companyName": "Phase9 Co"})
+    if dev_token:
+        status, body = call("POST", f"{API}/functions/v1/register-account", anon_headers(dev_token), {"action": "set_password", "password": PASSWORD, "confirmPassword": PASSWORD})
+        record(results, "developer_password_setup", status == 200 and (body or {}).get("status") == "pending_approval", {"status": status, "account_status": (body or {}).get("status")})
+    else:
+        record(results, "developer_password_setup", False, {"session": False})
+    status, body = register({"action": "register", "role": "employer", "fullName": "Phase9 Emp", "email": emp_email, "companyName": "Phase9 Co"})
     record(results, "employer_register", status == 200 and (body or {}).get("needsVerification") is True, {"status": status})
     record(results, "employer_mail", len(latest_otp(emp_email) or "") == 6, {"otp_len": len(latest_otp(emp_email) or "")})
     FIXTURES.update({"stamp": stamp, "dev_email": dev_email, "emp_email": emp_email})
@@ -154,14 +160,12 @@ def main():
 
     # Invalid registration
     cases = {
-        "empty_fields": {"action": "register", "role": "developer", "fullName": "", "email": "", "password": "", "confirmPassword": ""},
-        "invalid_email": {"action": "register", "role": "developer", "fullName": "A", "email": "not-an-email", "password": PASSWORD, "confirmPassword": PASSWORD},
-        "invalid_password": {"action": "register", "role": "developer", "fullName": "A", "email": f"phase9.badpw.{stamp}@localhost.test", "password": "short", "confirmPassword": "short"},
-        "password_mismatch": {"action": "register", "role": "developer", "fullName": "A", "email": f"phase9.mismatch.{stamp}@localhost.test", "password": PASSWORD, "confirmPassword": "Phase9Test2"},
-        "unsupported_role": {"action": "register", "role": "manager", "fullName": "A", "email": f"phase9.role.{stamp}@localhost.test", "password": PASSWORD, "confirmPassword": PASSWORD},
-        "admin_role": {"action": "register", "role": "admin", "fullName": "A", "email": f"phase9.admin.{stamp}@localhost.test", "password": PASSWORD, "confirmPassword": PASSWORD},
-        "client_role": {"action": "register", "role": "client", "fullName": "A", "email": f"phase9.client.{stamp}@localhost.test", "password": PASSWORD, "confirmPassword": PASSWORD},
-        "modified_status": {"action": "register", "role": "developer", "status": "active", "fullName": "A", "email": f"phase9.status.{stamp}@localhost.test", "password": PASSWORD, "confirmPassword": PASSWORD},
+        "empty_fields": {"action": "register", "role": "developer", "fullName": "", "email": ""},
+        "invalid_email": {"action": "register", "role": "developer", "fullName": "A", "email": "not-an-email"},
+        "unsupported_role": {"action": "register", "role": "manager", "fullName": "A", "email": f"phase9.role.{stamp}@localhost.test"},
+        "admin_role": {"action": "register", "role": "admin", "fullName": "A", "email": f"phase9.admin.{stamp}@localhost.test"},
+        "client_role": {"action": "register", "role": "client", "fullName": "A", "email": f"phase9.client.{stamp}@localhost.test"},
+        "modified_status": {"action": "register", "role": "developer", "status": "active", "fullName": "A", "email": f"phase9.status.{stamp}@localhost.test"},
     }
     for name, payload in cases.items():
         status, body = register(payload)
@@ -178,14 +182,14 @@ def main():
         ("theplanethack54@gmail.com", "dup_developer"),
         ("bootcampmaterial9@gmail.com", "dup_client"),
     ]:
-        status, body = register({"action": "register", "role": "developer", "fullName": "Dup", "email": email, "password": PASSWORD, "confirmPassword": PASSWORD})
+        status, body = register({"action": "register", "role": "developer", "fullName": "Dup", "email": email})
         record(results, label, status == 409, {"status": status})
     after_business = psql("select count(*) from auth.users where email in ('bootcampmaterial9@gmail.com','theplanethack54@gmail.com','codextech2025@gmail.com');")
     record(results, "failed_registration_keeps_existing", before_business == "3" and after_business == "3", {"before": before_business, "after": after_business})
 
-    status, body = register({"action": "register", "role": "employer", "fullName": "DupEmp", "email": emp_email, "password": PASSWORD, "confirmPassword": PASSWORD})
+    status, body = register({"action": "register", "role": "employer", "fullName": "DupEmp", "email": emp_email})
     record(results, "dup_pending", status == 409, {"status": status})
-    status, body = register({"action": "register", "role": "developer", "fullName": "Case", "email": emp_email.upper(), "password": PASSWORD, "confirmPassword": PASSWORD})
+    status, body = register({"action": "register", "role": "developer", "fullName": "Case", "email": emp_email.upper()})
     record(results, "case_variant", status == 409, {"status": status})
 
     # Concurrent same-role and cross-role
@@ -193,7 +197,7 @@ def main():
     outcomes = []
 
     def worker(role):
-        outcomes.append(register({"action": "register", "role": role, "fullName": "Conc", "email": conc_email, "password": PASSWORD, "confirmPassword": PASSWORD})[0])
+        outcomes.append(register({"action": "register", "role": role, "fullName": "Conc", "email": conc_email})[0])
 
     threads = [threading.Thread(target=worker, args=("developer",)), threading.Thread(target=worker, args=("developer",))]
     for thread in threads:
@@ -210,7 +214,7 @@ def main():
     outcomes = []
 
     def worker_cross(role):
-        outcomes.append(register({"action": "register", "role": role, "fullName": "Cross", "email": cross_email, "password": PASSWORD, "confirmPassword": PASSWORD})[0])
+        outcomes.append(register({"action": "register", "role": role, "fullName": "Cross", "email": cross_email})[0])
 
     threads = [threading.Thread(target=worker_cross, args=("developer",)), threading.Thread(target=worker_cross, args=("employer",))]
     for thread in threads:
@@ -232,7 +236,7 @@ def main():
     if invite_id:
         subprocess.check_call(PSQL + ["-c", f"update public.profiles set role='developer', status='pending_approval', full_name='Invited' where id='{invite_id}';"])
         subprocess.check_call(PSQL + ["-c", f"insert into public.employees (user_id, employee_code, designation) values ('{invite_id}', 'EMP-{invite_id[:8].upper()}', 'Invite');"])
-    status, body = register({"action": "register", "role": "developer", "fullName": "Public", "email": invite_email, "password": PASSWORD, "confirmPassword": PASSWORD})
+    status, body = register({"action": "register", "role": "developer", "fullName": "Public", "email": invite_email})
     still = psql(f"select count(*)||'|'||coalesce(max(status),'')||'|'||coalesce(max(account_origin),'') from public.profiles where email='{invite_email}';")
     record(results, "invitation_collision", status == 409 and still.startswith("1|pending_approval"), {"status": status, "profile": still})
 
@@ -272,7 +276,7 @@ def main():
 
     # excessive attempts on a dedicated account
     attempt_email = f"phase9.attempts.{stamp}@localhost.test"
-    register({"action": "register", "role": "developer", "fullName": "Attempts", "email": attempt_email, "password": PASSWORD, "confirmPassword": PASSWORD})
+    register({"action": "register", "role": "developer", "fullName": "Attempts", "email": attempt_email})
     attempt_statuses = []
     for _ in range(6):
         attempt_statuses.append(register({"action": "verify", "email": attempt_email, "token": "000000"})[0])
@@ -280,7 +284,13 @@ def main():
 
     # verify employer with new otp
     status, body = register({"action": "verify", "email": emp_email, "token": new_otp})
-    record(results, "employer_verify", status == 200 and (body or {}).get("status") == "pending_approval" and (body or {}).get("role") == "employer", {"status": status, "account_status": (body or {}).get("status")})
+    emp_token = ((body or {}).get("session") or {}).get("access_token")
+    record(results, "employer_verify", status == 200 and (body or {}).get("status") == "pending_verification" and (body or {}).get("role") == "employer", {"status": status, "account_status": (body or {}).get("status")})
+    if emp_token:
+        status, body = call("POST", f"{API}/functions/v1/register-account", anon_headers(emp_token), {"action": "set_password", "password": PASSWORD, "confirmPassword": PASSWORD})
+        record(results, "employer_password_setup", status == 200 and (body or {}).get("status") == "pending_approval", {"status": status, "account_status": (body or {}).get("status")})
+    else:
+        record(results, "employer_password_setup", False, {"session": False})
 
     # Sign-in and authorization for pending_approval developer
     grant_status, grant = password_grant(dev_email, PASSWORD)

@@ -178,23 +178,25 @@ def main():
     limit_email = f"phase9.limit.{stamp}@localhost.test"
     statuses = []
     for _ in range(6):
-        st, body = call("POST", f"{API}/functions/v1/register-account", anon(), {"action": "register", "role": "developer", "fullName": "Limit", "email": limit_email, "password": PASSWORD, "confirmPassword": PASSWORD})
+        st, body = call("POST", f"{API}/functions/v1/register-account", anon(), {"action": "register", "role": "developer", "fullName": "Limit", "email": limit_email})
         statuses.append(st)
     record(results, "registration_rate_or_duplicate", 429 in statuses or statuses.count(409) >= 4, {"statuses": statuses})
 
-    # Confirmed users receive GoTrue magic-link handling. Unconfirmed public
-    # registrations stay closed and must keep the password chosen at signup.
+    # Confirmed users still receive GoTrue magic-link handling. Unconfirmed
+    # public registrations stay closed, and native /otp may clear the temporary
+    # GoTrue hash because no registrant password is stored yet.
     st, body = call("POST", f"{API}/auth/v1/otp", {"apikey": ANON, "Content-Type": "application/json"}, {"email": change_email})
     pending_otp_email = f"phase9.otpending.{stamp}@localhost.test"
-    call("POST", f"{API}/functions/v1/register-account", anon(), {"action": "register", "role": "developer", "fullName": "OTP Pending", "email": pending_otp_email, "password": PASSWORD, "confirmPassword": PASSWORD})
+    call("POST", f"{API}/functions/v1/register-account", anon(), {"action": "register", "role": "developer", "fullName": "OTP Pending", "email": pending_otp_email})
     pending_hash_before = psql(f"select (encrypted_password is not null and encrypted_password <> '')::text from auth.users where email='{pending_otp_email}';")
     pending_st, pending_body = call("POST", f"{API}/auth/v1/otp", {"apikey": ANON, "Content-Type": "application/json"}, {"email": pending_otp_email})
     pending_hash_after = psql(f"select (encrypted_password is not null and encrypted_password <> '')::text from auth.users where email='{pending_otp_email}';")
+    pending_status = psql(f"select status from public.profiles where email='{pending_otp_email}';")
     record(
         results,
         "native_otp_confirmed_and_pending",
-        st == 200 and pending_st == 422 and pending_hash_before == "true" and pending_hash_after == "true",
-        {"confirmed_status": st, "pending_status": pending_st, "pending_code": (pending_body or {}).get("error_code"), "pending_hash_kept": pending_hash_after == "true"},
+        st == 200 and pending_st == 422 and pending_hash_after == "false" and pending_status == "pending_verification",
+        {"confirmed_status": st, "pending_status": pending_st, "pending_code": (pending_body or {}).get("error_code"), "pending_hash_before": pending_hash_before, "pending_hash_after": pending_hash_after, "profile": pending_status},
     )
 
     passed = sum(1 for item in results.values() if item["ok"])
