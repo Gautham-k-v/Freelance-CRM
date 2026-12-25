@@ -4,7 +4,7 @@ import AuthScreen from "../components/AuthScreen.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { LOGIN_ROLES, loginPathForRole, roleLabel } from "../lib/roles.js"
+import { LOGIN_ROLES, forgotPasswordPath, loginPathForRole, roleLabel } from "../lib/roles.js"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -48,7 +48,7 @@ export default function LoginPage({ expectedRole }) {
       subtitle={`Sign in with the email and password for your ${roleName.toLowerCase()} account.`}
       footer={
         <p>
-          Need a reset link? <Link to="/forgot-password">Forgot password</Link>
+          Need a reset link? <Link to={forgotPasswordPath(expectedRole)}>Forgot password</Link>
         </p>
       }
     >
@@ -101,7 +101,7 @@ export default function LoginPage({ expectedRole }) {
             <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
             Remember me
           </label>
-          <Link to="/forgot-password">Forgot password</Link>
+          <Link to={forgotPasswordPath(expectedRole)}>Forgot password</Link>
         </div>
         {formError ? (
           <p className="form-banner" role="alert">

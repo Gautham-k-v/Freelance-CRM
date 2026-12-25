@@ -4,6 +4,7 @@ import AuthScreen from "../components/AuthScreen.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import { clearRecoveryRole, forgotPasswordPath, loginPathForRole, storedRecoveryRole } from "../lib/roles.js"
 import { supabase } from "../lib/supabase.js"
 
 const recoveryVerifications = new Map()
@@ -96,7 +97,9 @@ export default function ResetPasswordPage() {
       return
     }
     await signOut()
-    navigate("/login", { replace: true, state: { reset: true } })
+    const role = storedRecoveryRole()
+    clearRecoveryRole()
+    navigate(loginPathForRole(role), { replace: true, state: { reset: true } })
   }
 
   const subtitle = linkError
@@ -149,7 +152,7 @@ export default function ResetPasswordPage() {
         </form>
       ) : linkError ? (
         <p>
-          <Link to="/forgot-password">Request a new reset link</Link>
+          <Link to={forgotPasswordPath(storedRecoveryRole())}>Request a new reset link</Link>
         </p>
       ) : null}
     </AuthScreen>
