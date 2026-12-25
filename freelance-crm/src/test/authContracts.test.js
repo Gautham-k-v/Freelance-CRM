@@ -1,0 +1,96 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import { describe, expect, it } from "vitest"
+import { homeForRole } from "../lib/roles.js"
+import { accountHoldForProfile } from "../lib/accountStatus.js"
+
+const root = resolve(import.meta.dirname, "../..")
+
+function read(relativePath) {
+  return readFileSync(resolve(root, relativePath), "utf8")
+}
+
+describe("authentication source contracts", () => {
+  it("maps each role to its existing home", () => {
+    expect(homeForRole("admin")).toBe("/dashboard")
+    expect(homeForRole("developer")).toBe("/work")
+    expect(homeForRole("client")).toBe("/portal")
+    expect(homeForRole("employer")).toBe("/company")
+  })
+
+  it("keeps account-status hold copy", () => {
+    expect(accountHoldForProfile({ status: "pending_approval", role: "client" }).title).toBe("Finish account setup")
+    expect(accountHoldForProfile({ status: "inactive" }).title).toBe("Account inactive")
+    expect(accountHoldForProfile({ status: "rejected" }).title).toBe("Account not approved")
+    expect(accountHoldForProfile({ status: "pending_verification" }).title).toMatch(/verif/i)
+  })
+
+  it("does not put a service-role key in frontend source", () => {
+    const files = [
+      "src/lib/supabase.js",
+      "src/context/AuthContext.jsx",
+      "src/components/ChangePasswordForm.jsx",
+      "src/pages/AccountSecurityPage.jsx",
+      "src/pages/SettingsPage.jsx",
+    ]
+    for (const file of files) {
+      expect(read(file)).not.toMatch(/SERVICE_ROLE|service_role/)
+    }
+  })
+
+  it("requires current-password verification for signed-in password change", () => {
+    const source = read("src/context/AuthContext.jsx")
+    expect(source).toContain("signInWithPassword")
+    expect(source).toContain("changePassword")
+    expect(source).toContain('scope: "others"')
+    expect(source).toContain("This account cannot change its password until it is active.")
+  })
+
+  it("keeps remember-me storage and session restoration settings", () => {
+    const auth = read("src/context/AuthContext.jsx")
+    const client = read("src/lib/supabase.js")
+    expect(auth).toContain('localStorage.setItem("crm-auth-remember"')
+    expect(client).toContain("persistSession: true")
+    expect(client).toContain("autoRefreshToken: true")
+    expect(client).toContain('localStorage.getItem("crm-auth-remember") === "0" ? sessionStorage : localStorage')
+  })
+
+  it("keeps password recovery and invitation activation on the existing Auth client", () => {
+    expect(read("src/pages/ForgotPasswordPage.jsx")).toContain("requestPasswordReset")
+    expect(read("src/pages/ResetPasswordPage.jsx")).toContain("verifyOtp")
+    expect(read("src/pages/ResetPasswordPage.jsx")).toContain("This reset link has expired. Request a new one.")
+    expect(read("src/pages/AcceptInvitePage.jsx")).toContain("activateInvitedAccount")
+    expect(read("src/lib/inviteActivation.js")).toContain("activate_invited_account")
+  })
+
+  it("gives employers an account-security route without opening admin settings", () => {
+    expect(read("src/App.jsx")).toContain('path="security"')
+    expect(read("src/pages/SettingsPage.jsx")).toContain('Navigate to="/company/security"')
+    expect(read("src/pages/AccountSecurityPage.jsx")).toContain("ChangePasswordForm")
+  })
+
+  it("keeps invitation CORS fail-closed and origin-specific", () => {
+    const source = read("supabase/functions/_shared/cors.ts")
+    expect(source).toContain("ALLOWED_ORIGINS")
+    expect(source).not.toContain('Access-Control-Allow-Origin": "*"')
+    expect(source).toContain('origin === "null"')
+  })
+
+  it("binds invitation ownership to invited_at as well as the claim token", () => {
+    const source = read("supabase/local/auth_phase7_session_security.sql")
+    expect(source).toContain("user_invited")
+    expect(source).toContain("revoke all on function public.handle_new_user()")
+  })
+
+  it("keeps invitation resend on the existing invite functions", () => {
+    expect(read("supabase/functions/create-client/index.ts")).toContain('body.action === "resend"')
+    expect(read("supabase/functions/create-developer/index.ts")).toContain('body.action === "resend"')
+    expect(read("supabase/functions/create-employer/index.ts")).toContain('body.action === "resend"')
+    expect(read("supabase/functions/_shared/inviteSecurity.ts")).toContain("resendPendingInvite")
+  })
+
+  it("treats unauthenticated invitation calls as unauthorized in function source", () => {
+    expect(read("supabase/functions/create-client/index.ts")).toContain("Sign in as an admin before managing clients.")
+    expect(read("supabase/functions/create-client/index.ts")).toContain("401")
+  })
+})
