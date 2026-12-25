@@ -22,6 +22,7 @@ import LoginChooserPage from "./pages/LoginChooserPage.jsx"
 import RoleLoginPage from "./pages/RoleLoginPage.jsx"
 import SignupPage from "./pages/SignupPage.jsx"
 import VerifyEmailPage from "./pages/VerifyEmailPage.jsx"
+import SetupPasswordPage from "./pages/SetupPasswordPage.jsx"
 import ProfilePage from "./pages/ProfilePage.jsx"
 import ReportsPage from "./pages/ReportsPage.jsx"
 import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
@@ -95,6 +96,8 @@ export default function App() {
         />
         <Route path="/signup/developer/verify" element={<VerifyEmailPage role="developer" />} />
         <Route path="/signup/employer/verify" element={<VerifyEmailPage role="employer" />} />
+        <Route path="/signup/developer/password" element={<SetupPasswordPage role="developer" />} />
+        <Route path="/signup/employer/password" element={<SetupPasswordPage role="employer" />} />
         <Route element={<RequireAuth />}>
           <Route
             path="invoices/:invoiceId/print"

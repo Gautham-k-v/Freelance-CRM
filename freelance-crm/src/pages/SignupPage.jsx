@@ -13,10 +13,7 @@ export default function SignupPage({ role }) {
   const roleName = roleLabel(role)
   const [fullName, setFullName] = useState("")
   const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
-  const [confirm, setConfirm] = useState("")
   const [detail, setDetail] = useState("")
-  const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState({})
   const [formError, setFormError] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -27,10 +24,6 @@ export default function SignupPage({ role }) {
     if (!fullName.trim()) next.fullName = "Name is required."
     if (!email.trim()) next.email = "Email is required."
     else if (!emailPattern.test(email.trim())) next.email = "Enter a valid email address."
-    if (!password) next.password = "Password is required."
-    else if (password.length < 8) next.password = "Password must be at least 8 characters."
-    if (!confirm) next.confirm = "Confirm the password."
-    else if (password !== confirm) next.confirm = "The passwords do not match."
     return next
   }
 
@@ -46,8 +39,6 @@ export default function SignupPage({ role }) {
       role,
       fullName: fullName.trim(),
       email: email.trim(),
-      password,
-      confirmPassword: confirm,
       designation: role === "developer" ? detail.trim() : "",
       companyName: role === "employer" ? detail.trim() : "",
     })
@@ -77,8 +68,8 @@ export default function SignupPage({ role }) {
       title={`${roleName} registration`}
       subtitle={
         role === "developer"
-          ? "Create a developer account. Confirm the email, then wait for an administrator to approve access."
-          : "Create an employer account. Confirm the email, then wait for an administrator to approve access."
+          ? "Create a developer account. Confirm the email, choose a password, then wait for an administrator to approve access."
+          : "Create an employer account. Confirm the email, choose a password, then wait for an administrator to approve access."
       }
       footer={
         <p>
@@ -122,44 +113,6 @@ export default function SignupPage({ role }) {
             value={detail}
             onChange={(event) => setDetail(event.target.value)}
           />
-        </div>
-        <div className={`field ${errors.password ? "has-error" : ""}`}>
-          <label htmlFor="signup-password">
-            Password <span className="req">*</span>
-          </label>
-          <div className="password-field">
-            <input
-              id="signup-password"
-              type={showPassword ? "text" : "password"}
-              autoComplete="new-password"
-              value={password}
-              aria-invalid={Boolean(errors.password)}
-              onChange={(event) => setPassword(event.target.value)}
-            />
-            <button
-              type="button"
-              className="btn btn-ghost password-toggle"
-              onClick={() => setShowPassword((value) => !value)}
-              aria-pressed={showPassword}
-            >
-              {showPassword ? "Hide" : "Show"}
-            </button>
-          </div>
-          {errors.password ? <p className="field-error">{errors.password}</p> : null}
-        </div>
-        <div className={`field ${errors.confirm ? "has-error" : ""}`}>
-          <label htmlFor="signup-confirm">
-            Confirm password <span className="req">*</span>
-          </label>
-          <input
-            id="signup-confirm"
-            type={showPassword ? "text" : "password"}
-            autoComplete="new-password"
-            value={confirm}
-            aria-invalid={Boolean(errors.confirm)}
-            onChange={(event) => setConfirm(event.target.value)}
-          />
-          {errors.confirm ? <p className="field-error">{errors.confirm}</p> : null}
         </div>
         {formError ? (
           <p className="form-banner" role="alert">

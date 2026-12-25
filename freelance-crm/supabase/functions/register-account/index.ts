@@ -34,6 +34,12 @@ function maskEmail(email) {
   return `${visible}***@${domain}`
 }
 
+function bearerToken(request) {
+  const header = request.headers.get("Authorization") || request.headers.get("authorization") || ""
+  const match = header.match(/^Bearer\s+(.+)$/i)
+  return match ? match[1].trim() : ""
+}
+
 async function actorKey(request, email) {
   const forwarded = request.headers.get("x-forwarded-for") || request.headers.get("cf-connecting-ip") || "local"
   const raw = `${forwarded.split(",")[0].trim()}|${email}`
@@ -76,17 +82,21 @@ function cooldownRemaining(lastSentAt) {
   return Math.max(0, Math.ceil(RESEND_COOLDOWN_SECONDS - elapsed))
 }
 
+function sessionPayload(session) {
+  if (!session?.access_token || !session?.refresh_token) return null
+  return {
+    access_token: session.access_token,
+    refresh_token: session.refresh_token,
+  }
+}
+
 async function handleRegister(admin, request, body) {
   const role = clean(body.role)
   const fullName = clean(body.fullName)
   const email = normalizeEmail(body.email)
-  const password = String(body.password ?? "")
-  const confirm = String(body.confirmPassword ?? "")
   if (!PUBLIC_ROLES.has(role)) return json({ error: "Public registration is available only for developer and employer accounts." }, 400)
   if (!fullName) return json({ error: "Name is required." }, 400)
   if (!email || !EMAIL_PATTERN.test(email)) return json({ error: "Enter a valid email address." }, 400)
-  if (password.length < 8) return json({ error: "Password must be at least 8 characters." }, 400)
-  if (password !== confirm) return json({ error: "The passwords do not match." }, 400)
 
   const key = await actorKey(request, email)
   const limited = await consumeLimit(admin, "register", key, REGISTER_LIMIT, REGISTER_WINDOW)
@@ -96,9 +106,10 @@ async function handleRegister(admin, request, body) {
   if (!existing.ok) return json({ error: existing.error }, 400)
   if (existing.exists) return json({ error: "A login with this email already exists." }, 409)
 
+  // GoTrue generates an undisclosed temporary password when none is supplied.
+  // The registrant chooses a password only after signup OTP verification.
   const created = await admin.auth.admin.createUser({
     email,
-    password,
     email_confirm: false,
     user_metadata: { full_name: fullName },
   })
@@ -216,10 +227,7 @@ async function handleVerify(admin, anon, body) {
         verify_attempts: (loaded.state.verify_attempts || 0) + 1,
       }).eq("email", email)
     }
-    const message = /expired/i.test(verified.error?.message || "")
-      ? "This verification code is invalid or has expired."
-      : "This verification code is invalid or has expired."
-    return json({ error: message }, 400)
+    return json({ error: "This verification code is invalid or has expired." }, 400)
   }
 
   const userClient = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
@@ -228,19 +236,85 @@ async function handleVerify(admin, anon, body) {
   })
   const completed = await userClient.rpc("complete_public_email_verification")
   const { data: profile } = await admin.from("profiles").select("role, status, account_origin").eq("id", verified.data.user.id).maybeSingle()
-  if (completed.error && profile?.status !== "pending_approval") {
-    return json({ error: "The email was confirmed, but the account is not waiting for approval yet." }, 500)
+  if (completed.error || profile?.account_origin !== "public" || profile?.status !== "pending_verification") {
+    return json({ error: "The email was confirmed, but password setup is not ready yet." }, 500)
   }
 
   await admin.from("registration_otp_state").delete().eq("email", email)
   return json({
     ok: true,
-    status: profile?.status || "pending_approval",
-    role: profile?.role || "",
-    session: {
-      access_token: verified.data.session.access_token,
-      refresh_token: verified.data.session.refresh_token,
-    },
+    status: profile.status,
+    role: profile.role || "",
+    needsPasswordSetup: true,
+    session: sessionPayload(verified.data.session),
+  })
+}
+
+async function handleSetPassword(admin, request, body) {
+  const password = String(body.password ?? "")
+  const confirm = String(body.confirmPassword ?? "")
+  const requestedUserId = clean(body.userId)
+  if (password.length < 8) return json({ error: "Password must be at least 8 characters." }, 400)
+  if (password !== confirm) return json({ error: "The passwords do not match." }, 400)
+
+  const token = bearerToken(request)
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? ""
+  if (!token || token === anonKey) return json({ error: "Verify the email on this account before choosing a password." }, 401)
+
+  const userClient = createClient(Deno.env.get("SUPABASE_URL") ?? "", anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  })
+  const current = await userClient.auth.getUser(token)
+  const userId = current.data?.user?.id || ""
+  if (current.error || !userId) return json({ error: "Verify the email on this account before choosing a password." }, 401)
+  if (requestedUserId && requestedUserId !== userId) {
+    return json({ error: "Password setup is limited to the verified account." }, 403)
+  }
+
+  const { data: profile } = await admin.from("profiles").select("id, role, status, account_origin, email").eq("id", userId).maybeSingle()
+  if (!profile || profile.account_origin !== "public" || !PUBLIC_ROLES.has(profile.role)) {
+    return json({ error: "This account is not waiting for password setup." }, 403)
+  }
+  if (profile.status === "pending_approval") {
+    return json({ ok: true, status: "pending_approval", role: profile.role, alreadyComplete: true })
+  }
+  if (profile.status !== "pending_verification") {
+    return json({ error: "This account is not waiting for password setup." }, 403)
+  }
+  if (!current.data.user.email_confirmed_at) {
+    return json({ error: "Verify the email on this account before choosing a password." }, 403)
+  }
+
+  // The function client has no persisted GoTrue session. Bind the password
+  // write to the verified JWT user, then let GoTrue hash the password.
+  const saved = await admin.auth.admin.updateUserById(userId, { password })
+  if (saved.error) {
+    if (/at least|weak|password/i.test(saved.error.message || "")) {
+      return json({ error: "The password was not saved. Choose a password of at least 8 characters." }, 400)
+    }
+    return json({ error: "The password was not saved. Try again." }, 400)
+  }
+
+  const completed = await userClient.rpc("complete_public_password_setup")
+  const { data: nextProfile } = await admin.from("profiles").select("role, status, account_origin, email").eq("id", userId).maybeSingle()
+  if (completed.error && nextProfile?.status !== "pending_approval") {
+    return json({ error: "The password was saved, but the account is not waiting for approval yet." }, 500)
+  }
+
+  const anon = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "", {
+    auth: { persistSession: false, autoRefreshToken: false },
+  })
+  const signedIn = await anon.auth.signInWithPassword({
+    email: nextProfile?.email || profile.email,
+    password,
+  })
+
+  return json({
+    ok: true,
+    status: nextProfile?.status || "pending_approval",
+    role: nextProfile?.role || profile.role,
+    session: sessionPayload(signedIn.data?.session),
   })
 }
 
@@ -266,6 +340,7 @@ Deno.serve((request) => withBrowserCors(request, async () => {
     if (action === "register") return handleRegister(admin, request, body)
     if (action === "resend") return handleResend(admin, request, body)
     if (action === "verify") return handleVerify(admin, anon, body)
+    if (action === "set_password") return handleSetPassword(admin, request, body)
     if (action === "status") return handleStatus(admin, body)
     return json({ error: "That registration action is not supported." }, 400)
   } catch {

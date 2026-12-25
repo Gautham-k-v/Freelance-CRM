@@ -10,6 +10,7 @@ import {
   isPublicSignupRole,
   registrationCooldown,
   resendRegistrationOtp,
+  setupPasswordPath,
   storedSignupChallenge,
   verifyRegistrationOtp,
 } from "../lib/registerApi.js"
@@ -74,7 +75,7 @@ export default function VerifyEmailPage({ role }) {
     }
     clearSignupChallenge()
     setSubmitting(false)
-    if (result.session?.access_token) navigate("/", { replace: true })
+    if (result.session?.access_token) navigate(setupPasswordPath(role), { replace: true })
     else navigate(loginPathForRole(role), { replace: true, state: { verified: true } })
   }
 
@@ -104,7 +105,7 @@ export default function VerifyEmailPage({ role }) {
   return (
     <AuthScreen
       title="Verify your email"
-      subtitle={`Enter the 6-digit code sent to ${masked}. After verification the ${roleLabel(role).toLowerCase()} account waits for administrator approval.`}
+      subtitle={`Enter the 6-digit code sent to ${masked}. After verification you will choose a password for this ${roleLabel(role).toLowerCase()} account.`}
       footer={
         <p>
           Need to start over? <Link to={`/signup/${role}`}>Return to registration</Link>

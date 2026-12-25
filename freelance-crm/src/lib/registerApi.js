@@ -14,6 +14,10 @@ export function verifyEmailPath(role) {
   return isPublicSignupRole(role) ? `/signup/${role}/verify` : "/login"
 }
 
+export function setupPasswordPath(role) {
+  return isPublicSignupRole(role) ? `/signup/${role}/password` : "/login"
+}
+
 async function callRegisterAccount(body) {
   if (!supabase) return { error: "Supabase is not connected." }
   const { data, error } = await supabase.functions.invoke("register-account", { body })
@@ -45,6 +49,10 @@ export async function resendRegistrationOtp(email) {
 
 export async function verifyRegistrationOtp(email, token) {
   return callRegisterAccount({ action: "verify", email, token })
+}
+
+export async function setRegistrationPassword(payload) {
+  return callRegisterAccount({ action: "set_password", ...payload })
 }
 
 export async function registrationCooldown(email) {

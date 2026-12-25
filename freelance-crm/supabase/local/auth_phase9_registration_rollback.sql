@@ -4,9 +4,14 @@
 
 begin;
 
+drop trigger if exists promote_public_password_setup on auth.users;
 drop trigger if exists promote_confirmed_public_registration on auth.users;
+drop function if exists public.promote_public_password_setup();
 drop function if exists public.promote_confirmed_public_registration();
+drop function if exists public.complete_public_password_setup();
 drop function if exists public.complete_public_email_verification();
+drop function if exists public.mark_public_email_verified(uuid);
+drop table if exists public.registration_setup_state;
 drop function if exists public.claim_registration_otp_send(text);
 drop function if exists public.consume_registration_limit(text, text, integer, integer);
 drop table if exists public.registration_otp_state;
