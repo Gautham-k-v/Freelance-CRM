@@ -13,6 +13,25 @@
 
 begin;
 
+do $legacy_guard$
+declare
+  updates_rel regclass;
+begin
+  updates_rel := to_regclass('public.project_updates');
+  if updates_rel is not null then
+    if exists (
+      select 1
+      from pg_policy
+      where polrelid = updates_rel
+        and polname = 'project_updates_select'
+        and pg_get_expr(polqual, polrelid) ilike '%employer%'
+    ) then
+      raise exception 'project_updates_select already excludes employers. supabase/project_management.sql was not applied.';
+    end if;
+  end if;
+end
+$legacy_guard$;
+
 do $$
 begin
   if to_regclass('public.projects') is null then
