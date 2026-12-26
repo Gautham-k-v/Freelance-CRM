@@ -53,9 +53,14 @@ additional_redirect_urls = [
 ]
 jwt_expiry = 3600
 # Google account creation requires signup to be available. Native email signup
-# stays closed through the Phase 10 Auth insert guard.
+# stays closed through the Phase 10 Auth insert guard and before-user-created hook.
+# Apply supabase/local/auth_phase10_google.sql before enabling this hook.
 enable_signup = true
 enable_anonymous_sign_ins = false
+
+[auth.hook.before_user_created]
+enabled = true
+uri = "pg-functions://postgres/public/hook_guard_auth_user_created"
 
 [auth.email]
 enable_signup = true

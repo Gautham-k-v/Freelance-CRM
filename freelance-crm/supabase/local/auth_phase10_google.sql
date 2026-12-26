@@ -2,9 +2,12 @@
 -- Apply on working-local and the disposable comparator database only.
 -- Do not run this file on hosted Supabase.
 --
--- Native email signup stays closed by a deferred Auth insert guard.
--- Google may create an Auth user. CRM role assignment stays on the trusted
--- registration function. Google-only accounts do not receive a fabricated password.
+-- Native email signup stays closed by a deferred Auth insert guard and by the
+-- Auth before-user-created hook. If the hook is enabled and the function is
+-- missing, Auth refuses new user creation. Google may create an Auth user only
+-- while a live registration intent exists. CRM role assignment stays on the
+-- trusted registration function. Google-only accounts do not receive a
+-- fabricated password.
 
 begin;
 
@@ -18,8 +21,12 @@ create table if not exists public.google_registration_intents (
   expires_at timestamptz not null,
   consumed_at timestamptz,
   consumed_by uuid references auth.users(id) on delete set null,
+  secret_hash text,
   constraint google_registration_intents_role_check check (role in ('developer', 'employer'))
 );
+
+alter table public.google_registration_intents
+  add column if not exists secret_hash text;
 
 alter table public.google_registration_intents enable row level security;
 revoke all on table public.google_registration_intents from public, anon, authenticated, service_role;
@@ -40,11 +47,7 @@ as $function$
     where users.id = target
       and users.email_confirmed_at is not null
       and identities.provider = 'google'
-      and (
-        lower(coalesce(identities.identity_data ->> 'email_verified', '')) in ('true', 't', '1')
-        or lower(coalesce(identities.identity_data ->> 'verified_email', '')) in ('true', 't', '1')
-        or users.email_confirmed_at is not null
-      )
+      and identities.identity_data -> 'email_verified' = 'true'::jsonb
   );
 $function$;
 
@@ -145,7 +148,10 @@ begin
   provider_name := coalesce(current_user_row.raw_app_meta_data ->> 'provider', '');
 
   if provider_name = 'google' then
-    return new;
+    if public.google_registration_intent_is_open() then
+      return new;
+    end if;
+    raise exception 'Google account creation requires a registration request.';
   end if;
 
   if current_user_row.invited_at is not null then
@@ -288,5 +294,141 @@ revoke all on function public.profiles_guard_account_access() from anon;
 revoke all on function public.profiles_guard_account_access() from service_role;
 grant execute on function public.profiles_guard_account_access() to postgres;
 grant execute on function public.profiles_guard_account_access() to authenticated;
+
+create or replace function public.google_registration_intent_is_open()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $function$
+  select exists (
+    select 1
+    from public.google_registration_intents
+    where consumed_at is null
+      and expires_at > now()
+      and secret_hash is not null
+  );
+$function$;
+
+alter function public.google_registration_intent_is_open() owner to postgres;
+revoke all on function public.google_registration_intent_is_open() from public, anon, authenticated, service_role;
+grant execute on function public.google_registration_intent_is_open() to postgres, supabase_auth_admin;
+
+create or replace function public.hook_guard_auth_user_created(event jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  provider_name text;
+  provisioned text;
+  signup_email text;
+begin
+  provider_name := coalesce(event -> 'user' -> 'app_metadata' ->> 'provider', '');
+  provisioned := coalesce(event -> 'user' -> 'app_metadata' ->> 'crm_provisioned', '');
+  signup_email := lower(btrim(coalesce(event -> 'user' ->> 'email', '')));
+
+  if provider_name = 'google' then
+    if public.google_registration_intent_is_open() then
+      return '{}'::jsonb;
+    end if;
+    return jsonb_build_object(
+      'error', jsonb_build_object(
+        'message', 'Google account creation requires a registration request.',
+        'http_code', 403
+      )
+    );
+  end if;
+
+  if provisioned <> '' then
+    return '{}'::jsonb;
+  end if;
+
+  -- Invite generateLink does not include invited_at in the hook payload.
+  -- The CRM claims the email in invitation_email_claims before creating the user.
+  if signup_email <> ''
+    and to_regclass('public.invitation_email_claims') is not null
+    and exists (
+      select 1
+      from public.invitation_email_claims
+      where invitation_email_claims.email = signup_email
+        and invitation_email_claims.claimed_at > now() - interval '15 minutes'
+    )
+  then
+    return '{}'::jsonb;
+  end if;
+
+  return jsonb_build_object(
+    'error', jsonb_build_object(
+      'message', 'Native email registration is closed.',
+      'http_code', 403
+    )
+  );
+end;
+$function$;
+
+alter function public.hook_guard_auth_user_created(jsonb) owner to postgres;
+revoke all on function public.hook_guard_auth_user_created(jsonb) from public, anon, authenticated;
+grant execute on function public.hook_guard_auth_user_created(jsonb) to postgres, supabase_auth_admin;
+
+create or replace function public.consume_google_registration_intent(p_id uuid, p_secret_hash text, p_role text, p_user uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $function$
+declare
+  intent public.google_registration_intents%rowtype;
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Google registration intents can be consumed only by the server.';
+  end if;
+  if p_id is null or p_secret_hash is null or p_secret_hash = '' or p_user is null then
+    return 'missing';
+  end if;
+
+  select *
+  into intent
+  from public.google_registration_intents
+  where id = p_id
+  for update;
+
+  if not found then
+    return 'missing';
+  end if;
+  if intent.secret_hash is distinct from p_secret_hash then
+    return 'proof';
+  end if;
+  if intent.role is distinct from p_role then
+    return 'role';
+  end if;
+  if intent.consumed_at is not null then
+    if intent.consumed_by = p_user then
+      return 'replay_same_user';
+    end if;
+    return 'consumed';
+  end if;
+  if intent.expires_at <= now() then
+    return 'expired';
+  end if;
+
+  update public.google_registration_intents
+  set consumed_at = now(),
+      consumed_by = p_user
+  where id = p_id
+    and consumed_at is null;
+
+  if not found then
+    return 'consumed';
+  end if;
+  return 'ok';
+end;
+$function$;
+
+alter function public.consume_google_registration_intent(uuid, text, text, uuid) owner to postgres;
+revoke all on function public.consume_google_registration_intent(uuid, text, text, uuid) from public, anon, authenticated;
+grant execute on function public.consume_google_registration_intent(uuid, text, text, uuid) to postgres, service_role;
 
 commit;

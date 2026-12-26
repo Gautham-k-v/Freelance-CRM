@@ -31,18 +31,27 @@ After Google returns a session, the app loads `profiles.role` and `profiles.stat
 
 ## Native signup limitation
 
-Installed GoTrue `v2.198.0` refuses new Google users while `GOTRUE_DISABLE_SIGNUP=true`. Phase 10 sets `[auth] enable_signup = true` so Google can create an Auth user. Native email `/signup` is closed by `guard_auth_user_provisioning`, a deferred constraint trigger on `auth.users`. The trigger re-reads the committed row and allows:
+Installed GoTrue `v2.198.0` refuses new Google users while `GOTRUE_DISABLE_SIGNUP=true`. Phase 10 sets `[auth] enable_signup = true` so Google can create an Auth user. Native email `/signup` stays closed through two supported Auth controls:
 
-- Google provider users
-- invited users (`invited_at` is set)
+- `hook_guard_auth_user_created`, the before-user-created Auth hook
+- `guard_auth_user_provisioning`, a deferred constraint trigger on `auth.users`
+
+Apply `supabase/local/auth_phase10_google.sql` before enabling the hook. If the hook is enabled and the function is missing, Auth refuses new user creation. The hook and trigger allow:
+
+- Google provider users only while a live registration intent with a stored proof hash exists
+- invited users after the CRM claims the email in `invitation_email_claims`
 - Auth users created with `app_metadata.crm_provisioned`
 - direct `postgres` maintenance inserts
 
-Unflagged email signup is rolled back. Unknown native OTP requests also fail to create a user. Native OTP for an existing unconfirmed registration may now return HTTP 200 because signup is enabled for Google; that path still cannot skip password setup or approval.
+Admin `createUser` does not run the before-user-created hook on this Auth version. The deferred insert trigger remains the defense for flagged Phase 9 registration. Invite `generateLink` does run the hook, and the hook payload does not include `invited_at`, so the hook allows a recently claimed invitation email.
+
+Unflagged email signup is refused. Unknown native OTP requests also fail to create a user. Native OTP for an existing unconfirmed registration may now return HTTP 200 because signup is enabled for Google; that path still cannot skip password setup or approval.
+
+Rollback restores closed native signup. Disable the hook, set `[auth] enable_signup = false`, restart Auth, then run `auth_phase10_google_rollback.sql`. That rollback file leaves the native-signup trigger in place.
 
 ## Public Google registration
 
-Only developer and employer registration pages can start Google registration. The server stores a short-lived intent with the allowlisted role. After Google sign-in, `complete_google_registration` binds the session user, requires a Google identity, and assigns that trusted role. Admin and client accounts cannot be created or claimed through this path. An existing role is not overwritten.
+Only developer and employer registration pages can start Google registration. The server stores a short-lived, single-use intent with the allowlisted role and a SHA-256 hash of a high-entropy transaction secret. The browser keeps that secret in `sessionStorage` for the initiating tab. After Google sign-in, `complete_google_registration` requires the session, the intent ID, and the transaction secret. It binds the verified Google identity, requires the provider `email_verified` claim to be boolean `true`, and assigns the trusted role. Auth `email_confirmed_at` is not accepted as a substitute for a missing or false Google claim. Admin and client accounts cannot be created or claimed through this path. An existing role is not overwritten. Rejected and inactive accounts stay rejected or inactive. Active accounts are not downgraded.
 
 Google-verified email is treated as email-ownership evidence. The account moves to `pending_approval`. It is not activated.
 
@@ -64,7 +73,8 @@ On working-local and the comparator database only:
 
 1. Keep the Phase 9 files already installed.
 2. Apply `supabase/local/auth_phase10_google.sql`.
-3. Restart local Auth after the Google provider settings are present.
+3. Enable `[auth.hook.before_user_created]` only after that SQL is installed.
+4. Restart local Auth after the Google provider settings and hook are present.
 
 Do not apply this file on hosted Supabase from this phase.
 
@@ -74,4 +84,4 @@ Genuine Chrome Google OAuth registered a public developer and a public employer.
 
 Public Google registration still refuses admin, client, invitation, and cross-role claims. Native email `/signup` stays closed. Password accounts still need password readiness. Administrative approval remains a separate step.
 
-Hosted Google callback URLs are not part of this phase. A Google sign-in that is not a public registration can leave an Auth user without a CRM role; that session is signed out.
+Hosted Google callback URLs are not part of this phase. Login of an unknown Google account no longer creates a new Auth user unless a live registration intent exists. An incomplete Google identity without a CRM role cannot enter the workspace. Existing role-less Google identities are preserved. An administrator may later remove an unused incomplete identity after confirming it has no CRM role, satellite record, or business data.
