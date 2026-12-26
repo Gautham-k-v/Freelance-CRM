@@ -466,7 +466,7 @@ def run_checks(stamp, emails, results, before_business):
     hook_google_closed = psql("select public.hook_guard_auth_user_created('{\"user\":{\"app_metadata\":{\"provider\":\"google\"}}}'::jsonb) -> 'error' ->> 'message';")
     open_secret = secrets.token_hex(32)
     insert_intent("developer", open_secret)
-    hook_google_open = psql("select public.hook_guard_auth_user_created('{\"user\":{\"app_metadata\":{\"provider\":\"google\"}}}'::jsonb)::text;")
+    hook_google_open = psql("select public.hook_guard_auth_user_created('{\"user\":{\"app_metadata\":{\"provider\":\"google\"}}}'::jsonb) -> 'error' ->> 'message';")
     hook_invite_email = f"phase10.hookinvite.{stamp}@localhost.test"
     if admin_actor:
         subprocess.check_call(PSQL + ["-c", f"insert into public.invitation_email_claims (email, actor_id) values ('{hook_invite_email}', '{admin_actor}') on conflict (email) do update set claimed_at = now(), actor_id = excluded.actor_id;"])
@@ -476,8 +476,8 @@ def run_checks(stamp, emails, results, before_business):
         results,
         "before_user_created_hook_policy",
         hook_native == "Native email registration is closed."
-        and hook_google_closed == "Google account creation requires a registration request."
-        and hook_google_open == "{}"
+        and hook_google_closed == "Google account creation requires a trusted registration request."
+        and hook_google_open == "Google account creation requires a trusted registration request."
         and hook_invite == "{}"
         and hook_provisioned == "{}",
         {"native": hook_native, "google_closed": hook_google_closed, "google_open": hook_google_open, "invite": hook_invite, "provisioned": hook_provisioned},

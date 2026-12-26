@@ -30,6 +30,8 @@ class AuthPhase10GoogleContractTests(unittest.TestCase):
         rollback = self.read("supabase/local/auth_phase10_google_rollback.sql")
         self.assertIn("Native email registration is closed.", rollback)
         self.assertIn("enable_signup = false", rollback)
+        self.assertIn("Google account creation requires a trusted registration request.", sql)
+        self.assertNotIn("google_registration_intent_is_open()", sql.split("hook_guard_auth_user_created")[1].split("alter function public.hook_guard_auth_user_created")[0])
 
     def test_google_email_verification_requires_provider_claim(self):
         sql = self.read("supabase/local/auth_phase10_google.sql")
@@ -66,6 +68,16 @@ class AuthPhase10GoogleContractTests(unittest.TestCase):
         self.assertIn('PUBLIC_ROLES = new Set(["developer", "employer"])', fn)
         self.assertIn("This account cannot be claimed through public Google registration.", fn)
         self.assertIn("already belongs to a different account role.", fn)
+
+    def test_google_oauth_uses_pkce_and_trusted_provisioning(self):
+        client = self.read("src/lib/supabase.js")
+        fn = self.read("supabase/functions/register-account/index.ts")
+        panel = self.read("src/components/GoogleAuthPanel.jsx")
+        self.assertIn('flowType: "pkce"', client)
+        self.assertIn("provision_google_registration", fn)
+        self.assertIn("verifyGoogleIdToken", self.read("supabase/functions/_shared/googleCredential.ts"))
+        self.assertIn("requestGoogleAuthCode", panel)
+        self.assertIn("registerWithGoogleCredential", panel)
 
 
 if __name__ == "__main__":

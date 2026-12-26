@@ -37,6 +37,7 @@ describe("Google authentication UI and contracts", () => {
       signIn: vi.fn(async () => ""),
       signInWithGoogle: vi.fn(async () => ""),
       signInWithGoogleIdToken: vi.fn(async () => ""),
+      registerWithGoogleCredential: vi.fn(async () => ""),
       finishGoogleSession: vi.fn(async () => ""),
       session: null,
       ready: true,
@@ -55,6 +56,7 @@ describe("Google authentication UI and contracts", () => {
     useAuth.mockReturnValue({
       signInWithGoogle: vi.fn(async () => ""),
       signInWithGoogleIdToken: vi.fn(async () => ""),
+      registerWithGoogleCredential: vi.fn(async () => ""),
       finishGoogleSession: vi.fn(async () => ""),
       session: null,
       ready: true,
@@ -73,6 +75,7 @@ describe("Google authentication UI and contracts", () => {
     useAuth.mockReturnValue({
       signInWithGoogle: vi.fn(async () => ""),
       signInWithGoogleIdToken: vi.fn(async () => ""),
+      registerWithGoogleCredential: vi.fn(async () => ""),
       finishGoogleSession: vi.fn(async () => ""),
       session: null,
       ready: true,
@@ -92,6 +95,7 @@ describe("Google authentication UI and contracts", () => {
     useAuth.mockReturnValue({
       signInWithGoogle: vi.fn(async () => ""),
       signInWithGoogleIdToken: vi.fn(async () => ""),
+      registerWithGoogleCredential: vi.fn(async () => ""),
       finishGoogleSession: vi.fn(async () => ""),
       session: { user: { id: "pending-google" } },
       ready: true,
@@ -107,6 +111,7 @@ describe("Google authentication UI and contracts", () => {
     useAuth.mockReturnValue({
       signInWithGoogle: vi.fn(async () => ""),
       signInWithGoogleIdToken: vi.fn(async () => ""),
+      registerWithGoogleCredential: vi.fn(async () => ""),
       finishGoogleSession: vi.fn(async () => ""),
       session: null,
       ready: true,
@@ -136,6 +141,9 @@ describe("Google authentication UI and contracts", () => {
     expect(read("src/context/AuthContext.jsx")).toContain('queryParams: { prompt: "select_account" }')
     expect(read("supabase/functions/register-account/index.ts")).toContain("start_google_registration")
     expect(read("supabase/functions/register-account/index.ts")).toContain("complete_google_registration")
+    expect(read("supabase/functions/register-account/index.ts")).toContain("provision_google_registration")
+    expect(read("supabase/local/auth_phase10_google.sql")).toContain("Google account creation requires a trusted registration request.")
+    expect(read("src/lib/googleAuth.js")).toContain("requestGoogleAuthCode")
     expect(read("supabase/functions/register-account/index.ts")).toContain('PUBLIC_ROLES = new Set(["developer", "employer"])')
     expect(read("supabase/local/auth_phase10_google.sql")).toContain("profile_google_credential_is_ready")
     expect(read("supabase/local/auth_phase10_google.sql")).toContain("session_user")
