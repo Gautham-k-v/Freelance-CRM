@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
+import AccountReviewDialog from "../components/approval/AccountReviewDialog.jsx"
 import EmployerForm from "../components/employers/EmployerForm.jsx"
 import EmployerRoster from "../components/employers/EmployerRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
@@ -8,6 +9,9 @@ import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import StatCard from "../components/StatCard.jsx"
+import { IconEmployers } from "../components/icons.jsx"
+import { useAccountReadiness } from "../hooks/useAccountReadiness.js"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { ACCOUNT_STATUS_FILTERS, accountStatusNotice } from "../lib/accountStatus.js"
 import { createEmployerAccount, fetchEmployerProjectCounts, fetchEmployers, resendEmployerInvite, saveEmployerDetails, setEmployerStatus } from "../lib/employersApi.js"
@@ -30,11 +34,15 @@ export default function EmployersAdminPage() {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState("")
   const [confirming, setConfirming] = useState(null)
+  const [reviewing, setReviewing] = useState(null)
+  const [reviewNotice, setReviewNotice] = useState("")
   usePageTitle("Employers")
+  const readiness = useAccountReadiness(result.rows.map((row) => row.user_id), result.status === "ready")
 
   function reload() {
     setResult((current) => ({ ...current, status: "loading" }))
     fetchEmployers().then(setResult)
+    readiness.reload()
   }
 
   useEffect(() => {
@@ -126,17 +134,25 @@ export default function EmployersAdminPage() {
     reload()
   }
 
-  async function applyStatus() {
-    if (!confirming) return
+  async function applyStatus(employer, nextStatus, reason) {
+    if (!employer || saving) return
     setSaving(true)
-    const message = await setEmployerStatus(confirming.employer.user_id, confirming.action.status, confirming.employer.profile?.status)
+    const message = await setEmployerStatus(employer.user_id, nextStatus, employer.profile?.status, reason)
     setSaving(false)
     if (message) {
       setNotice(message)
+      setReviewNotice(message)
+      if (/status has changed/i.test(message)) {
+        setConfirming(null)
+        setReviewing(null)
+        reload()
+      }
       return
     }
-    setNotice(accountStatusNotice(confirming.employer.profile?.status, confirming.action.status, "Employer"))
+    setNotice(accountStatusNotice(employer.profile?.status, nextStatus, "Employer"))
     setConfirming(null)
+    setReviewing(null)
+    setReviewNotice("")
     reload()
   }
 
@@ -148,6 +164,15 @@ export default function EmployersAdminPage() {
         actions={<PrimaryButton onClick={openCreate}>Add employer</PrimaryButton>}
       />
       {notice ? <p className="form-banner">{notice}</p> : null}
+      <section className="stat-grid" aria-label="Employer summary">
+        <StatCard icon={<IconEmployers />} label="Pending approval" value={result.status === "ready" ? String(result.rows.filter((row) => row.profile?.status === "pending_approval").length) : result.status === "loading" ? "…" : "0"} hint={result.status === "ready" ? "Waiting for administrator review" : "Checking the database…"} />
+      </section>
+      {result.status === "ready" && readiness.status === "error" ? (
+        <p className="form-banner">
+          {readiness.message}{" "}
+          <button type="button" className="btn btn-ghost" onClick={() => readiness.reload()}>Retry readiness</button>
+        </p>
+      ) : null}
       <div className="toolbar">
         <SearchInput id="employer-search" label="Search employers" value={query} onChange={(value) => { setQuery(value); setPage(0) }} placeholder="Search by name, email, or company" />
         <div className="filter">
@@ -182,7 +207,14 @@ export default function EmployersAdminPage() {
         </div>
       ) : null}
       {result.status === "ready" && pageRows.length > 0 ? (
-        <EmployerRoster employers={pageRows} projectCounts={projectCounts} onEdit={openEdit} onResend={async (employer) => {
+        <EmployerRoster employers={pageRows} projectCounts={projectCounts} readinessState={readiness} onEdit={openEdit} onReview={(employer) => {
+          if (employer.user_id === profile?.id) {
+            setNotice("You cannot change your own role or status.")
+            return
+          }
+          setReviewNotice("")
+          setReviewing(employer)
+        }} onResend={async (employer) => {
           setSaving(true)
           const resent = await resendEmployerInvite(employer.user_id)
           setSaving(false)
@@ -222,7 +254,7 @@ export default function EmployersAdminPage() {
       {confirming ? (
         <Modal title={confirming.action.title} subtitle={confirming.action.subtitle} onClose={() => { if (!saving) setConfirming(null) }}>
           <div className="form-actions">
-            <PrimaryButton onClick={applyStatus} disabled={saving}>
+            <PrimaryButton onClick={() => applyStatus(confirming.employer, confirming.action.status)} disabled={saving}>
               {saving ? "Saving…" : confirming.action.label}
             </PrimaryButton>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setConfirming(null)}>
@@ -230,6 +262,26 @@ export default function EmployersAdminPage() {
             </button>
           </div>
         </Modal>
+      ) : null}
+      {reviewing ? (
+        <AccountReviewDialog
+          account={{
+            userId: reviewing.user_id,
+            fullName: reviewing.profile?.full_name,
+            email: reviewing.profile?.email,
+            role: "Employer",
+            origin: reviewing.profile?.account_origin,
+            registeredAt: readiness.byId[reviewing.user_id]?.registered_at || reviewing.profile?.created_at || reviewing.created_at,
+            status: reviewing.profile?.status,
+            detailPath: `/employers/${reviewing.id}`,
+          }}
+          readinessState={readiness}
+          saving={saving}
+          notice={reviewNotice}
+          onClose={() => { if (!saving) setReviewing(null) }}
+          onApprove={() => applyStatus(reviewing, "active")}
+          onReject={(reason) => applyStatus(reviewing, "rejected", reason)}
+        />
       ) : null}
     </div>
   )

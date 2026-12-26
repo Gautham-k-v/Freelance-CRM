@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
+import AccountAuditHistory from "../components/approval/AccountAuditHistory.jsx"
+import AccountReadinessIndicators, { AccountOriginText } from "../components/approval/AccountReadinessIndicators.jsx"
 import EmptyState from "../components/EmptyState.jsx"
 import Modal from "../components/Modal.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
+import { useAccountReadiness } from "../hooks/useAccountReadiness.js"
+import { originIsVerified } from "../lib/accountReadiness.js"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import {
   assignDeveloperToProject,
@@ -36,6 +40,7 @@ export default function DeveloperDetailPage() {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState("")
   const [removing, setRemoving] = useState(null)
+  const readiness = useAccountReadiness(developer?.user_id ? [developer.user_id] : [], Boolean(developer?.user_id))
   usePageTitle(developer?.profile?.full_name || "Employee")
 
   function loadRelated(userId) {
@@ -129,7 +134,22 @@ export default function DeveloperDetailPage() {
           <Info label="Status" value={status} />
           <Info label="Joined" value={developer.date_joined ? formatDate(developer.date_joined) : ""} />
           <Info label="Account created" value={developer.created_at ? formatDate(developer.created_at) : ""} />
+          <div>
+            <dt>Registration origin</dt>
+            <dd><AccountOriginText origin={profile.account_origin} verified={originIsVerified(profile)} /></dd>
+          </div>
         </dl>
+        {readiness.status === "error" ? (
+          <p className="form-banner">
+            {readiness.message}{" "}
+            <button type="button" className="btn btn-ghost" onClick={() => readiness.reload()}>Retry readiness</button>
+          </p>
+        ) : (
+          <AccountReadinessIndicators readiness={readiness.byId[developer.user_id]} readinessStatus={readiness.status} />
+        )}
+      </section>
+      <section className="card card-pad stack">
+        <AccountAuditHistory userId={developer.user_id} />
       </section>
       <section className="card card-pad stack">
         <h2>Professional information</h2>

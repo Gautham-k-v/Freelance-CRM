@@ -4,6 +4,7 @@ import { accountHoldForProfile } from "../lib/accountStatus.js"
 import { homeForRole } from "../lib/roles.js"
 import AuthScreen from "./AuthScreen.jsx"
 import PrimaryButton from "./PrimaryButton.jsx"
+import AccountDecisionNotice from "./approval/AccountDecisionNotice.jsx"
 
 export function AuthGate() {
   return (
@@ -36,6 +37,7 @@ export function RequireAuth() {
             <Link to={hold.setupPath}>{hold.setupPath === "/accept-invite" || hold.setupPath?.endsWith("/password") ? "Choose a password" : "Enter verification code"}</Link>
           </p>
         ) : null}
+        <AccountDecisionNotice status={profile.status} userId={profile.id} />
         <PrimaryButton onClick={() => signOut()}>Sign out</PrimaryButton>
       </AuthScreen>
     )

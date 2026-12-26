@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import { IconX } from "./icons.jsx"
 
-export default function Modal({ title, subtitle, onClose, children }) {
+export default function Modal({ title, subtitle, onClose, children, wide = false }) {
   const dialogRef = useRef(null)
   const onCloseRef = useRef(onClose)
 
@@ -33,7 +33,7 @@ export default function Modal({ title, subtitle, onClose, children }) {
   return createPortal(
     <div className="modal-backdrop" onClick={onClose}>
       <div
-        className="modal"
+        className={wide ? "modal modal-wide" : "modal"}
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
