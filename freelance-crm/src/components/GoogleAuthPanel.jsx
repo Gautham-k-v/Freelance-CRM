@@ -95,9 +95,12 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
       }
     }
 
-    promptOneTap()
+    const timer = window.setTimeout(() => {
+      promptOneTap()
+    }, 0)
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
       window.google?.accounts?.id?.cancel()
     }
   }, [mode, remember, registerWithGoogleCredential, role, session, signInWithGoogleIdToken])

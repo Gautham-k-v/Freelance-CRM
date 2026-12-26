@@ -136,6 +136,8 @@ describe("Google authentication UI and contracts", () => {
     expect(read("src/components/GoogleAuthPanel.jsx")).toContain("auto_select: false")
     expect(read("src/components/GoogleAuthPanel.jsx")).toContain("use_fedcm_for_prompt: true")
     expect(read("src/components/GoogleAuthPanel.jsx")).toContain("googleReturnError")
+    expect(read("src/components/GoogleAuthPanel.jsx")).toContain("googlePromptAlreadyShown")
+    expect(read("src/context/AuthContext.jsx")).toContain("clearGooglePromptShown")
     expect(read("src/context/AuthContext.jsx")).toContain("abandonGoogleSession")
     expect(read("src/context/AuthContext.jsx")).toContain("setGoogleReturnError(message)")
     expect(read("src/context/AuthContext.jsx")).toContain('queryParams: { prompt: "select_account" }')

@@ -4,6 +4,7 @@ import { clearAuthCallbackParams, readAuthCallbackError } from "../lib/authCallb
 import { getSupabaseConfigError, supabase } from "../lib/supabase.js"
 import {
   clearGoogleAttempt,
+  clearGooglePromptShown,
   completeGoogleRegistration,
   provisionGoogleRegistration,
   googleRedirectTo,
@@ -376,6 +377,7 @@ export function AuthProvider({ children }) {
 
     async function signOut() {
       if (!supabase) return
+      clearGooglePromptShown()
       await supabase.auth.signOut()
     }
 
