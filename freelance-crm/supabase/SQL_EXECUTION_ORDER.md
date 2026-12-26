@@ -245,6 +245,15 @@ These files are local working-database steps. Apply them only on working-local a
 
 `auth_phase10_architecture.md` records Google OAuth PKCE, One-Tap, identity linking, credential-readiness rules, and Google registration refusal visibility. Native email signup and Google self-signup stay closed through the Phase 10 Auth insert guard and the before-user-created hook. Apply the SQL file before enabling that hook.
 
+## Local Phase 11B administrative approval backend
+
+These files are local working-database steps. Apply them only on working-local and the approved comparator database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 9 and Phase 10 files already installed.
+2. `supabase/local/auth_phase11_admin_approval.sql`
+
+The file adds the administrator readiness RPC, compare-and-swap status RPC, lifecycle audit table, and in-app approval notifications. Rollback is `supabase/local/auth_phase11_admin_approval_rollback.sql`.
+
 ## Local atomic project save
 
 This file is not one of the 37 editor scripts above, and it is not one of the 12 migrations. After `supabase/local/project_client_eligibility_concurrency.sql` has been applied on the disposable database, `supabase/local/save_project_atomic.sql` may be run by hand as `postgres` only after a separate approval. The existing 37-script and 12-migration order stays unchanged.
