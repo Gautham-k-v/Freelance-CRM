@@ -49,6 +49,7 @@ begin
     or to_regprocedure('public.revoke_project_access(text,uuid,boolean)') is null
     or to_regprocedure('public.clear_project_client(text,uuid)') is null
     or to_regprocedure('public.reassign_project_client_expected(text,uuid,uuid)') is null
+    or to_regprocedure('public.create_project_atomic(text,integer,numeric,text,text,date,date,text,uuid,uuid)') is null
   then
     raise exception 'A table, helper, or existing RPC required by the eligibility test is missing.';
   end if;
@@ -98,8 +99,11 @@ begin
     raise exception 'projects_guard_client_eligibility() is not an invoker function owned by postgres with search_path public.';
   end if;
 
-  if not has_table_privilege('authenticated', 'public.projects', 'INSERT') then
-    raise exception 'authenticated cannot insert public.projects.';
+  if has_table_privilege('authenticated', 'public.projects', 'INSERT')
+    or not has_column_privilege('authenticated', 'public.projects', 'name', 'INSERT')
+    or has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'INSERT')
+  then
+    raise exception 'authenticated project INSERT privileges are not the approved column allowlist.';
   end if;
 
   if has_table_privilege('authenticated', 'public.projects', 'UPDATE')
@@ -256,13 +260,19 @@ begin
   execute 'set local role authenticated';
 
   begin
-    insert into public.projects (
-      lead_id, name, budget, status, client_user_id, employer_user_id, developer_user_id
-    )
-    values (
-      target_lead, project_name, 1, 'pending', client_id, employer_id, developer_id
-    )
-    returning projects.id into project_id;
+    if client_id is not null then
+      project_id := public.create_project_atomic(
+        project_name, target_lead, 1, null, 'pending', null, null, null, client_id, employer_id
+      );
+    else
+      insert into public.projects (
+        lead_id, name, budget, status, employer_user_id, developer_user_id
+      )
+      values (
+        target_lead, project_name, 1, 'pending', employer_id, developer_id
+      )
+      returning projects.id into project_id;
+    end if;
     err := null;
   exception
     when others then
@@ -900,16 +910,15 @@ begin
         where projects.id = new_id
           and projects.client_user_id = ids.client_b
           and projects.employer_user_id = ids.employer_id
-          and projects.developer_user_id = ids.developer_id
       )
-      and not exists (
+      and exists (
         select 1 from public.access_grants
         where user_id = ids.client_b
           and resource = 'projects'
           and btrim(record_id) = new_id::text
       ),
-    'The administrator insert stored the active client and did not create a grant.',
-    coalesce(err, 'The inserted client, employer, developer, or grant was unexpected.')
+    'Atomic project creation stored the active client and created the required grant.',
+    coalesce(err, 'The created client, employer, or grant was unexpected.')
   );
 
   select inserted.project_id, inserted.err

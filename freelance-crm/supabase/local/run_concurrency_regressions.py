@@ -329,6 +329,8 @@ def function_check_sql() -> str:
         "  'privileges', json_build_object(\n"
         "    'authenticated_table_update', has_table_privilege('authenticated', 'public.projects', 'UPDATE'),\n"
         "    'authenticated_insert', has_table_privilege('authenticated', 'public.projects', 'INSERT'),\n"
+        "    'authenticated_name_insert', has_column_privilege('authenticated', 'public.projects', 'name', 'INSERT'),\n"
+        "    'authenticated_client_insert', has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'INSERT'),\n"
         "    'authenticated_delete', has_table_privilege('authenticated', 'public.projects', 'DELETE'),\n"
         "    'anon_table_update', has_table_privilege('anon', 'public.projects', 'UPDATE'),\n"
         "    'service_role_table_update', has_table_privilege('service_role', 'public.projects', 'UPDATE'),\n"
@@ -467,8 +469,14 @@ def preflight() -> None:
     privileges = catalog.get("privileges") or {}
     if privileges.get("authenticated_table_update") is not False:
         raise RunnerError("authenticated still has table-level UPDATE on public.projects.")
-    if privileges.get("authenticated_insert") is not True or privileges.get("authenticated_delete") is not True:
-        raise RunnerError("authenticated lost project INSERT or DELETE.")
+    if privileges.get("authenticated_insert") is not False:
+        raise RunnerError("authenticated still has table-level INSERT on public.projects.")
+    if privileges.get("authenticated_name_insert") is not True:
+        raise RunnerError("authenticated lost ordinary project INSERT.")
+    if privileges.get("authenticated_client_insert") is not False:
+        raise RunnerError("authenticated can still INSERT public.projects.client_user_id.")
+    if privileges.get("authenticated_delete") is not True:
+        raise RunnerError("authenticated lost project DELETE.")
     if privileges.get("anon_table_update") is not False or privileges.get("service_role_table_update") is not False:
         raise RunnerError("anon or service_role can UPDATE public.projects.")
     approved = privileges.get("approved") or {}

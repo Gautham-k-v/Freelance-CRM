@@ -565,6 +565,245 @@ begin
 end
 $create_and_save$;
 
+do $acceptance_gaps$
+declare
+  ids phase12_ids%rowtype;
+  pending_admin uuid := gen_random_uuid();
+  rejected_admin uuid := gen_random_uuid();
+  extra_project integer;
+  linked integer;
+  grant_count integer;
+  err text;
+  created integer;
+  marker text := 'phase12c-' || substr(replace(gen_random_uuid()::text, '-', ''), 1, 8);
+begin
+  select * into ids from phase12_ids;
+
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, email_change, email_change_token_new, recovery_token
+  )
+  values
+    (
+      '00000000-0000-0000-0000-000000000000'::uuid, pending_admin, 'authenticated', 'authenticated',
+      marker || '-pending-admin@example.invalid', 'synthetic-phase12-not-a-credential', timezone('utc', now()),
+      '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, timezone('utc', now()), timezone('utc', now()),
+      '', '', '', ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000'::uuid, rejected_admin, 'authenticated', 'authenticated',
+      marker || '-rejected-admin@example.invalid', 'synthetic-phase12-not-a-credential', timezone('utc', now()),
+      '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, timezone('utc', now()), timezone('utc', now()),
+      '', '', '', ''
+    );
+
+  insert into public.profiles (id, email, full_name, role, status)
+  values
+    (pending_admin, marker || '-pending-admin@example.invalid', 'Phase 12 pending admin', 'admin', 'pending_approval'),
+    (rejected_admin, marker || '-rejected-admin@example.invalid', 'Phase 12 rejected admin', 'admin', 'rejected')
+  on conflict (id) do update
+    set role = excluded.role,
+        status = excluded.status;
+
+  begin
+    perform pg_temp.authenticate(pending_admin);
+    perform public.review_converted_lead_projects(ids.lead_id);
+    err := 'pending review succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(18, 'pending_admin_review_rejected', err like '%active admin%', 'A pending admin cannot review lead projects.', err);
+
+  begin
+    perform pg_temp.authenticate(rejected_admin);
+    perform public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, array[ids.unassigned_a]);
+    err := 'rejected link succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(19, 'rejected_admin_link_rejected', err like '%active admin%', 'A rejected admin cannot link lead projects.', err);
+
+  insert into public.projects (lead_id, name, budget, status)
+  values (ids.lead_id, marker || '-unlink', 1000, 'pending')
+  returning id into extra_project;
+
+  perform pg_temp.authenticate(ids.admin_id);
+  linked := public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, array[extra_project]);
+  perform pg_temp.restore_postgres();
+
+  update public.leads
+    set client_user_id = null,
+        converted_at = null
+    where id = ids.lead_id;
+
+  select count(*) into grant_count
+  from public.access_grants
+  where user_id = ids.client_id and resource = 'projects' and record_id = extra_project::text;
+
+  perform pg_temp.record_result(
+    20,
+    'lead_unlink_does_not_revoke_project_access',
+    linked = 1
+      and (select client_user_id from public.projects where id = extra_project) = ids.client_id
+      and grant_count = 1,
+    'Lead unlinking left the project client and grant in place.',
+    'Lead unlinking changed project access.'
+  );
+
+  update public.leads
+    set client_user_id = ids.client_id,
+        converted_at = timezone('utc', now()),
+        status = 'won'
+    where id = ids.lead_id;
+
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    perform public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, null);
+    err := 'null selection succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(21, 'null_selection_rejected', err like '%at least one%', 'A null project selection was rejected.', err);
+
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    perform public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, array[]::integer[]);
+    err := 'empty selection succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(22, 'empty_selection_rejected', err like '%at least one%', 'An empty project selection was rejected.', err);
+
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    perform public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, array[0]);
+    err := 'malformed selection succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(23, 'malformed_selection_rejected', err like '%project was not found%', 'A malformed project selection was rejected.', err);
+
+  insert into public.projects (lead_id, name, budget, status)
+  values (ids.lead_id, marker || '-dup-ids', 1000, 'pending')
+  returning id into extra_project;
+
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    perform public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, array[extra_project, extra_project]);
+    err := 'duplicate ids succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(
+    24,
+    'duplicate_project_ids_rejected',
+    err like '%only once%'
+      and (select client_user_id from public.projects where id = extra_project) is null
+      and not exists (select 1 from public.access_grants where record_id = extra_project::text),
+    'Duplicate project IDs were rejected without creating a grant.',
+    err
+  );
+
+  perform pg_temp.authenticate(ids.admin_id);
+  linked := public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, array[extra_project]);
+  perform pg_temp.restore_postgres();
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    perform public.link_lead_unassigned_projects(ids.lead_id, ids.client_id, array[extra_project]);
+    err := 'replay succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  select count(*) into grant_count
+  from public.access_grants
+  where record_id = extra_project::text;
+  perform pg_temp.record_result(
+    25,
+    'replayed_link_does_not_duplicate_grant',
+    linked = 1 and err like '%already has a client%' and grant_count = 1,
+    'A replayed link request did not create another grant.',
+    format('linked=%s err=%s grants=%s', linked, err, grant_count)
+  );
+
+  begin
+    perform pg_temp.authenticate(ids.developer_id);
+    perform public.create_project_atomic(
+      marker || '-dev-create', ids.lead_id, 1000, null, 'pending', null, null, null, ids.client_id, null
+    );
+    err := 'developer create succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(26, 'non_admin_create_rejected', err like '%active admin%', 'A developer cannot create a project through the atomic RPC.', err);
+
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    created := public.create_project_atomic(
+      marker || '-inactive-create', ids.lead_id, 1000, null, 'pending', null, null, null, ids.inactive_client_id, null
+    );
+    err := 'inactive create succeeded';
+  exception when others then
+    err := sqlerrm;
+    created := null;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(
+    27,
+    'ineligible_create_rolls_back',
+    created is null
+      and err like '%active client%'
+      and not exists (select 1 from public.projects where name = marker || '-inactive-create'),
+    'An ineligible client create rolled back the project insert.',
+    err
+  );
+
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    insert into public.projects (lead_id, name, budget, status, client_user_id)
+    values (ids.lead_id, marker || '-direct-insert', 1000, 'pending', ids.client_id);
+    err := 'direct insert succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(
+    28,
+    'direct_client_insert_rejected',
+    err not like '%direct insert succeeded%'
+      and not exists (select 1 from public.projects where name = marker || '-direct-insert'),
+    'Authenticated direct client INSERT was rejected.',
+    err
+  );
+
+  begin
+    perform pg_temp.authenticate(ids.admin_id);
+    update public.projects
+      set client_user_id = ids.other_client_id
+      where id = extra_project;
+    err := 'direct update succeeded';
+  exception when others then
+    err := sqlerrm;
+  end;
+  perform pg_temp.restore_postgres();
+  perform pg_temp.record_result(
+    29,
+    'direct_client_update_rejected',
+    (select client_user_id from public.projects where id = extra_project) = ids.client_id,
+    'Authenticated direct client UPDATE did not change the project client.',
+    err
+  );
+end
+$acceptance_gaps$;
+
 select sort, test_id, result, detail
 from phase12_results
 order by sort;

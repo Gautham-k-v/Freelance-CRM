@@ -39,6 +39,7 @@ begin
     or to_regprocedure('auth.uid()') is null
     or to_regprocedure('auth.role()') is null
     or to_regprocedure('public.apply_project_progress(integer)') is null
+    or to_regprocedure('public.create_project_atomic(text,integer,numeric,text,text,date,date,text,uuid,uuid)') is null
   then
     raise exception 'A table or helper required by this security test is missing.';
   end if;
@@ -473,11 +474,13 @@ begin
 
   perform pg_temp.record_result(
     7, '7 authenticated INSERT and DELETE remain',
-    has_table_privilege('authenticated', 'public.projects', 'INSERT')
+    not has_table_privilege('authenticated', 'public.projects', 'INSERT')
+      and has_column_privilege('authenticated', 'public.projects', 'name', 'INSERT')
+      and not has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'INSERT')
       and has_table_privilege('authenticated', 'public.projects', 'DELETE')
       and has_column_privilege('authenticated', 'public.projects', 'name', 'SELECT')
       and has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'SELECT'),
-    'authenticated still has project INSERT, DELETE, and SELECT privileges.',
+    'authenticated still has ordinary project INSERT, DELETE, and SELECT privileges.',
     'authenticated lost an existing INSERT, DELETE, or SELECT privilege.'
   );
 
@@ -707,9 +710,18 @@ begin
 
   perform pg_temp.as_role('authenticated', ids.admin_id, 'authenticated');
   begin
-    insert into public.projects (lead_id, name, budget, status, client_user_id, employer_user_id, developer_user_id)
-    values (ids.lead_id, marker || ' created eligible', 1, 'pending', ids.client_b, ids.employer_id, ids.developer_id)
-    returning id into new_id;
+    new_id := public.create_project_atomic(
+      marker || ' created eligible',
+      ids.lead_id,
+      1,
+      null,
+      'pending',
+      null,
+      null,
+      null,
+      ids.client_b,
+      ids.employer_id
+    );
     err := null;
     write_state := null;
   exception
@@ -727,24 +739,24 @@ begin
         where id = new_id and client_user_id = ids.client_b
       ),
     'The active admin created a project with an eligible client.',
-    coalesce(err, 'The eligible project insert failed.')
+    coalesce(err, 'The eligible project create failed.')
   );
 
   perform pg_temp.record_result(
-    24, '24 project creation does not create a grant',
+    24, '24 project creation creates the required client grant',
     new_id is not null
-      and not exists (
+      and exists (
         select 1 from public.access_grants
         where user_id = ids.client_b and resource = 'projects' and btrim(record_id) = new_id::text
       ),
-    'Project creation preserved the existing no-automatic-grant behavior.',
-    'Project creation created an automatic access grant.'
+    'Atomic project creation created the required client access grant.',
+    'Atomic project creation left the client without the required access grant.'
   );
 
   perform pg_temp.as_role('authenticated', ids.admin_id, 'authenticated');
   begin
-    insert into public.projects (lead_id, name, budget, status, client_user_id, employer_user_id, developer_user_id)
-    values (ids.lead_id, marker || ' created open', 1, 'pending', null, ids.employer_id, ids.developer_id)
+    insert into public.projects (lead_id, name, budget, status, employer_user_id, developer_user_id)
+    values (ids.lead_id, marker || ' created open', 1, 'pending', ids.employer_id, ids.developer_id)
     returning id into new_id;
     err := null;
   exception
@@ -766,8 +778,18 @@ begin
 
   perform pg_temp.as_role('authenticated', ids.admin_id, 'authenticated');
   begin
-    insert into public.projects (lead_id, name, budget, status, client_user_id, employer_user_id, developer_user_id)
-    values (ids.lead_id, marker || ' created inactive', 1, 'pending', ids.inactive_admin_id, ids.employer_id, ids.developer_id);
+    perform public.create_project_atomic(
+      marker || ' created inactive',
+      ids.lead_id,
+      1,
+      null,
+      'pending',
+      null,
+      null,
+      null,
+      ids.inactive_admin_id,
+      ids.employer_id
+    );
     err := null;
   exception
     when others then
@@ -780,7 +802,7 @@ begin
       and strpos(lower(err), 'choose a client account') > 0
       and not exists (select 1 from public.projects where name = marker || ' created inactive'),
     'Project creation with an ineligible client remained rejected by eligibility.',
-    coalesce(err, 'The ineligible client insert was accepted.')
+    coalesce(err, 'The ineligible client create was accepted.')
   );
 
   perform pg_temp.as_role('authenticated', ids.developer_id, 'authenticated');

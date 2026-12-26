@@ -28,6 +28,7 @@ begin
     or to_regprocedure('public.reassign_project_client_expected(text,uuid,uuid)') is null
     or to_regprocedure('public.revoke_project_access(text,uuid,boolean)') is null
     or to_regprocedure('public.can_read_record(text,text)') is null
+    or to_regprocedure('public.create_project_atomic(text,integer,numeric,text,text,date,date,text,uuid,uuid)') is null
   then
     raise exception 'A required eligibility or relationship function is missing.';
   end if;
@@ -182,13 +183,19 @@ as $function$
 begin
   perform pg_temp.authenticate(actor);
   begin
-    insert into public.projects (
-      lead_id, name, budget, status, client_user_id, employer_user_id, developer_user_id
-    )
-    values (
-      target_lead, project_name, 1, 'pending', client_id, employer_id, developer_id
-    )
-    returning projects.id into project_id;
+    if client_id is not null then
+      project_id := public.create_project_atomic(
+        project_name, target_lead, 1, null, 'pending', null, null, null, client_id, employer_id
+      );
+    else
+      insert into public.projects (
+        lead_id, name, budget, status, employer_user_id, developer_user_id
+      )
+      values (
+        target_lead, project_name, 1, 'pending', employer_id, developer_id
+      )
+      returning projects.id into project_id;
+    end if;
     err := null;
   exception
     when others then
@@ -476,8 +483,10 @@ begin
     7, '7 direct-write restrictions',
     not has_table_privilege('authenticated', 'public.projects', 'UPDATE')
       and not has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'UPDATE')
-      and has_table_privilege('authenticated', 'public.projects', 'INSERT'),
-    'Authenticated project INSERT remains available and client_user_id UPDATE remains revoked.',
+      and not has_table_privilege('authenticated', 'public.projects', 'INSERT')
+      and has_column_privilege('authenticated', 'public.projects', 'name', 'INSERT')
+      and not has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'INSERT'),
+    'Authenticated ordinary project INSERT remains available and client_user_id INSERT and UPDATE remain revoked.',
     'The hardened project write restrictions changed.'
   );
 
@@ -635,8 +644,8 @@ begin
     err is null
       and new_id is not null
       and exists (select 1 from public.projects where id = new_id and client_user_id = ids.client_b),
-    'An active admin inserted a project for an active client through the INVOKER trigger.',
-    coalesce(err, 'The active-client insert failed.')
+    'An active admin created a project for an active client through create_project_atomic.',
+    coalesce(err, 'The active-client create failed.')
   );
 
   perform pg_temp.record_result(
@@ -644,8 +653,8 @@ begin
     has_table_privilege('authenticated', 'public.profiles', 'SELECT')
       and has_table_privilege('authenticated', 'public.profiles', 'UPDATE')
       and err is null,
-    'The successful admin insert used the existing profile SELECT and UPDATE privileges.',
-    'The admin insert or the existing profile privileges were not available.'
+    'The successful admin create used the existing profile SELECT and UPDATE privileges.',
+    'The admin create or the existing profile privileges were not available.'
   );
 
   update public.profiles set status = 'inactive' where id = ids.client_b;
@@ -656,8 +665,8 @@ begin
     err is not null
       and strpos(lower(err), 'choose a client account') > 0
       and not exists (select 1 from public.projects where name = marker || ' inserted inactive'),
-    'The inactive-client insert was rejected and no project row was created.',
-    coalesce(err, 'The inactive-client insert was accepted.')
+    'The inactive-client create was rejected and no project row was created.',
+    coalesce(err, 'The inactive-client create was accepted.')
   );
   update public.profiles set status = 'active' where id = ids.client_b;
 

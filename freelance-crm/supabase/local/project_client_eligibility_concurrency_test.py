@@ -17,8 +17,9 @@ Pass --diagnostics-only to run preflight and the two deadlock probes without
 repeating the 23 ordinary scenarios.
 
 Role conversion runs as postgres with cleared JWT claims because authenticated
-has no DELETE privilege or policy on the satellite tables. Status changes and
-project writes that authenticated admins can perform run as authenticated.
+has no DELETE privilege or policy on the satellite tables. Status changes run
+as authenticated through admin_apply_account_status. Client-bearing project
+creation runs as authenticated through create_project_atomic.
 """
 
 from __future__ import annotations
@@ -734,11 +735,12 @@ def convert_role_sql(user_id: str, from_role: str, to_role: str, marker: str) ->
     )
 
 
-def status_sql(user_id: str, status: str) -> str:
+def status_sql(user_id: str, status: str, expected_status: str = "active") -> str:
     return (
-        "UPDATE public.profiles "
-        f"SET status = {sql_literal(status)} "
-        f"WHERE id = {sql_uuid(user_id)};"
+        "SELECT public.admin_apply_account_status("
+        f"{sql_uuid(user_id)}, {sql_literal(expected_status)}, {sql_literal(status)}, "
+        f"{sql_literal('eligibility concurrency fixture')}"
+        ");"
     )
 
 
@@ -768,17 +770,20 @@ def clear_sql(project_id: int, expected_client: str) -> str:
 
 def insert_project_sql(fixtures: FixtureSet) -> str:
     return (
-        "INSERT INTO public.projects ("
-        "lead_id, name, budget, status, client_user_id, employer_user_id, developer_user_id"
-        ") VALUES ("
-        f"{sql_int(fixtures.lead_id)}, {sql_literal(fixtures.marker + ' inserted')}, 1, 'pending', "
-        f"{sql_uuid(fixtures.client_b)}, {sql_uuid(fixtures.employer_id)}, {sql_uuid(fixtures.developer_id)}"
-        ") RETURNING id;"
+        "SELECT public.create_project_atomic("
+        f"{sql_literal(fixtures.marker + ' inserted')}, {sql_int(fixtures.lead_id)}, 1, "
+        "null, 'pending', null, null, null, "
+        f"{sql_uuid(fixtures.client_b)}, {sql_uuid(fixtures.employer_id)}"
+        ");"
     )
 
 
 def profile_delete_sql(user_id: str) -> str:
-    return f"DELETE FROM public.profiles WHERE id = {sql_uuid(user_id)};"
+    return (
+        "DELETE FROM public.account_lifecycle_audit "
+        f"WHERE target_user_id = {sql_uuid(user_id)} OR actor_user_id = {sql_uuid(user_id)}; "
+        f"DELETE FROM public.profiles WHERE id = {sql_uuid(user_id)};"
+    )
 
 
 def cleanup_sql(fixtures: FixtureSet, known_pids: tuple[int, ...], worker_pids: tuple[int, ...]) -> str:
@@ -917,7 +922,14 @@ def cleanup_sql(fixtures: FixtureSet, known_pids: tuple[int, ...], worker_pids: 
         else "ARRAY[]::integer[]"
     )
     dependent_checks = "\n    OR ".join(
-        f"(SELECT count(*) FROM {table}) IS DISTINCT FROM 0" for table in DEPENDENT_TABLES
+        (
+            "EXISTS (SELECT 1 FROM public.notifications "
+            f"WHERE recipient_user_id NOT IN ({user_list}) "
+            f"OR (actor_user_id IS NOT NULL AND actor_user_id NOT IN ({user_list})))"
+            if table == "public.notifications"
+            else f"(SELECT count(*) FROM {table}) IS DISTINCT FROM 0"
+        )
+        for table in DEPENDENT_TABLES
     )
     empty_checks = "\n    OR ".join(
         f"(SELECT count(*) FROM {table}) IS DISTINCT FROM 0" for table in INSPECTED_TABLES
@@ -1033,9 +1045,12 @@ BEGIN
 END
 $cleanup_guard$;
 {project_delete}{lead_delete}
+DELETE FROM public.notifications
+WHERE recipient_user_id IN ({user_list}) OR actor_user_id IN ({user_list});
 DELETE FROM public.clients WHERE user_id IN ({user_list});
 DELETE FROM public.employees WHERE user_id IN ({user_list});
 DELETE FROM public.employers WHERE user_id IN ({user_list});
+DELETE FROM public.account_lifecycle_audit WHERE target_user_id IN ({user_list}) OR actor_user_id IN ({user_list});
 DELETE FROM public.profiles WHERE id IN ({user_list});
 DELETE FROM auth.users
 WHERE (id, email) IN (
@@ -1699,6 +1714,8 @@ class Harness:
             "'authenticated_table_update', has_table_privilege('authenticated', 'public.projects', 'UPDATE'),"
             "'authenticated_client_update', has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'UPDATE'),"
             "'authenticated_insert', has_table_privilege('authenticated', 'public.projects', 'INSERT'),"
+            "'authenticated_name_insert', has_column_privilege('authenticated', 'public.projects', 'name', 'INSERT'),"
+            "'authenticated_client_insert', has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'INSERT'),"
             "'authenticated_profile_select', has_table_privilege('authenticated', 'public.profiles', 'SELECT'),"
             "'authenticated_profile_update', has_table_privilege('authenticated', 'public.profiles', 'UPDATE'),"
             "'approved', json_build_object("
@@ -1764,8 +1781,12 @@ class Harness:
             raise HarnessError("safety", "authenticated still has table-level UPDATE on public.projects.")
         if privileges.get("authenticated_client_update") is not False:
             raise HarnessError("safety", "authenticated can still UPDATE public.projects.client_user_id.")
-        if privileges.get("authenticated_insert") is not True:
-            raise HarnessError("safety", "authenticated lost project INSERT.")
+        if privileges.get("authenticated_insert") is not False:
+            raise HarnessError("safety", "authenticated still has table-level INSERT on public.projects.")
+        if privileges.get("authenticated_name_insert") is not True:
+            raise HarnessError("safety", "authenticated lost ordinary project INSERT.")
+        if privileges.get("authenticated_client_insert") is not False:
+            raise HarnessError("safety", "authenticated can still INSERT public.projects.client_user_id.")
         if privileges.get("authenticated_profile_select") is not True or privileges.get("authenticated_profile_update") is not True:
             raise HarnessError("safety", "authenticated lost a profile privilege required by INVOKER FOR SHARE.")
         missing_ordinary = [
@@ -2629,7 +2650,7 @@ SCENARIOS = (
         "number": 3,
         "description": "Pending-approval target rejection commits before reassignment eligibility evaluation",
         "target_status": "pending_approval",
-        "first_sql": lambda fixtures: status_sql(fixtures.client_b, "rejected"),
+        "first_sql": lambda fixtures: status_sql(fixtures.client_b, "rejected", "pending_approval"),
         "second_sql": lambda fixtures: guarded_sql(fixtures.project_id, fixtures.client_a, fixtures.client_b),
         "first_end": "commit",
         "second_end": "reject",
@@ -2679,7 +2700,7 @@ SCENARIOS = (
         "number": 8,
         "description": "Activation commits while reassignment waits; reassignment succeeds",
         "target_status": "inactive",
-        "first_sql": lambda fixtures: status_sql(fixtures.client_b, "active"),
+        "first_sql": lambda fixtures: status_sql(fixtures.client_b, "active", "inactive"),
         "second_sql": lambda fixtures: guarded_sql(fixtures.project_id, fixtures.client_a, fixtures.client_b),
         "first_end": "commit",
         "second_end": "commit",
@@ -2689,7 +2710,7 @@ SCENARIOS = (
         "number": 9,
         "description": "Activation rolls back while reassignment waits; reassignment rejects",
         "target_status": "inactive",
-        "first_sql": lambda fixtures: status_sql(fixtures.client_b, "active"),
+        "first_sql": lambda fixtures: status_sql(fixtures.client_b, "active", "inactive"),
         "second_sql": lambda fixtures: guarded_sql(fixtures.project_id, fixtures.client_a, fixtures.client_b),
         "first_end": "rollback",
         "second_end": "reject",
@@ -2697,7 +2718,7 @@ SCENARIOS = (
     },
     {
         "number": 10,
-        "description": "Deactivation first, authenticated admin INSERT waits and rejects",
+        "description": "Deactivation first, authenticated admin create waits and rejects",
         "first_sql": lambda fixtures: status_sql(fixtures.client_b, "inactive"),
         "second_sql": insert_project_sql,
         "first_end": "commit",
@@ -2706,7 +2727,7 @@ SCENARIOS = (
     },
     {
         "number": 11,
-        "description": "Authenticated admin INSERT first, deactivation waits and later succeeds",
+        "description": "Authenticated admin create first, deactivation waits and later succeeds",
         "first_sql": insert_project_sql,
         "second_sql": lambda fixtures: status_sql(fixtures.client_b, "inactive"),
         "first_end": "commit",
