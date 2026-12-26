@@ -45,4 +45,11 @@ describe("phase 11B administrative approval contracts", () => {
     expect(accountStatusError({ message: "The account status has changed. Reload and try again." }))
       .toBe("The account status has changed. Reload and try again.")
   })
+
+  it("loads readiness through the batched administrator RPC", () => {
+    const source = read("src/lib/accountReadiness.js")
+    expect(source).toContain('rpc("admin_list_account_readiness"')
+    expect(source).toContain("READINESS_BATCH_LIMIT = 200")
+    expect(source).not.toContain("registration_setup_state")
+  })
 })
