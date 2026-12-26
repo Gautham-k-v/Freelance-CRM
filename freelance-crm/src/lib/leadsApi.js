@@ -52,12 +52,42 @@ export async function convertLead(leadId) {
   })
   const message = await functionMessage(data, error)
   if (!error && data?.linked && data?.delivery === "uncertain") {
-    return { ok: true, tone: "warning", message: data.error || "The lead was linked, but the invitation email was not confirmed." }
+    return { ok: true, tone: "warning", leadId: id, message: data.error || "The lead was linked, but the invitation email was not confirmed." }
   }
   if (!error && data?.ok && data?.linked) {
-    return { ok: true, tone: "success", message: data.message || "Lead linked to a client." }
+    return { ok: true, tone: "success", leadId: id, message: data.message || "Lead linked to a client." }
   }
   return { ok: false, tone: "error", message: message || "The lead could not be converted." }
+}
+
+export async function reviewConvertedLeadProjects(leadId) {
+  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
+  const id = Number(leadId)
+  if (!Number.isInteger(id)) return { rows: [], status: "missing", message: "That lead could not be found." }
+  const { data, error } = await supabase.rpc("review_converted_lead_projects", { target_lead_id: id })
+  if (error) return { rows: [], status: "error", message: leadProjectProblem(error, "review") }
+  return { rows: data ?? [], status: "ready", message: "" }
+}
+
+export async function linkLeadUnassignedProjects(leadId, expectedClientId, projectIds) {
+  if (!supabase) return { ok: false, message: "Supabase is not connected." }
+  const id = Number(leadId)
+  const selected = [...new Set((projectIds ?? []).map((value) => Number(value)).filter((value) => Number.isInteger(value) && value > 0))]
+  if (!Number.isInteger(id) || !expectedClientId) {
+    return { ok: false, message: "The converted lead and client are required before linking projects." }
+  }
+  if (!selected.length) return { ok: false, message: "Select at least one unassigned project to link." }
+  const { data, error } = await supabase.rpc("link_lead_unassigned_projects", {
+    target_lead_id: id,
+    expected_client_id: expectedClientId,
+    target_project_ids: selected,
+  })
+  if (error) return { ok: false, message: leadProjectProblem(error, "link") }
+  const linked = Number(data)
+  if (!Number.isInteger(linked) || linked !== selected.length) {
+    return { ok: false, message: "The selected projects could not be linked." }
+  }
+  return { ok: true, linked, message: linked === 1 ? "1 project was linked." : `${linked} projects were linked.` }
 }
 
 export async function unlinkLead(leadId) {
@@ -100,6 +130,30 @@ async function functionMessage(data, error) {
     return "The create-client function is not deployed yet. No login or client row was saved. Deploy supabase/functions/create-client, then try again."
   }
   return ""
+}
+
+function leadProjectProblem(error, action) {
+  const message = String(error?.message || "")
+  if (/could not find the function|schema cache/i.test(message)) {
+    return action === "review"
+      ? "Lead project review is not installed yet."
+      : "Confirmed project linking is not installed yet."
+  }
+  if (/active admin/i.test(message)) return "An active admin is required to review or link lead projects."
+  if (/lead could not be found/i.test(message)) return "That lead could not be found."
+  if (/Convert this lead/i.test(message)) return "Convert this lead before reviewing associated projects."
+  if (/lead client association has changed/i.test(message)) {
+    return "The lead client association has changed. Refresh the lead and try again."
+  }
+  if (/already has a client/i.test(message)) {
+    return "A selected project already has a client. Refresh the review and try again."
+  }
+  if (/does not belong to this lead/i.test(message)) return "A selected project does not belong to this lead."
+  if (/active client/i.test(message)) return "Only an active client can receive project access."
+  if (/Select at least one/i.test(message)) return "Select at least one unassigned project to link."
+  return action === "review"
+    ? "Associated projects could not be loaded."
+    : "The selected projects could not be linked."
 }
 
 function leadProblem(error, action) {

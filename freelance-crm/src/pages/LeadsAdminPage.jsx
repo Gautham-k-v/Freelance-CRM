@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import LeadForm from "../components/leads/LeadForm.jsx"
+import LeadProjectReview from "../components/leads/LeadProjectReview.jsx"
 import EmptyState from "../components/EmptyState.jsx"
 import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
@@ -7,7 +8,17 @@ import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { convertLead, createLead, deleteLead, fetchLeads, unlinkLead, updateLead } from "../lib/leadsApi.js"
+import {
+  convertLead,
+  createLead,
+  deleteLead,
+  fetchLeadById,
+  fetchLeads,
+  linkLeadUnassignedProjects,
+  reviewConvertedLeadProjects,
+  unlinkLead,
+  updateLead,
+} from "../lib/leadsApi.js"
 import {
   LEAD_STATUSES,
   emptyLeadForm,
@@ -28,6 +39,11 @@ export default function LeadsAdminPage() {
   const [removing, setRemoving] = useState(null)
   const [pendingConvert, setPendingConvert] = useState(null)
   const [unlinking, setUnlinking] = useState(null)
+  const [reviewLead, setReviewLead] = useState(null)
+  const [review, setReview] = useState({ rows: [], status: "loading", message: "" })
+  const [selectedProjectIds, setSelectedProjectIds] = useState([])
+  const [confirmingLink, setConfirmingLink] = useState(false)
+  const [reviewError, setReviewError] = useState("")
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState({ tone: "", text: "" })
   const saveLock = useRef(false)
@@ -147,7 +163,8 @@ export default function LeadsAdminPage() {
     setSaving(true)
     setNotice({ tone: "", text: "" })
     try {
-      const result = await convertLead(pendingConvert.id)
+      const converted = pendingConvert
+      const result = await convertLead(converted.id)
       if (!result.ok) {
         setNotice({ tone: "error", text: result.message || "The lead could not be converted." })
         return
@@ -155,8 +172,86 @@ export default function LeadsAdminPage() {
       setPendingConvert(null)
       setNotice({ tone: result.tone === "warning" ? "warning" : "success", text: result.message })
       reload()
+      await openProjectReview(converted, result.message)
     } catch {
       setNotice({ tone: "error", text: "The lead could not be converted." })
+    } finally {
+      saveLock.current = false
+      setSaving(false)
+    }
+  }
+
+  async function openProjectReview(lead, conversionMessage = "") {
+    setReviewLead({ ...lead, conversionMessage })
+    setSelectedProjectIds([])
+    setConfirmingLink(false)
+    setReviewError("")
+    setReview({ rows: [], status: "loading", message: "" })
+    const latest = await fetchLeadById(lead.id)
+    if (latest.status === "ready") setReviewLead({ ...latest.row, conversionMessage })
+    const next = await reviewConvertedLeadProjects(lead.id)
+    setReview(next)
+    if (next.status === "ready") {
+      setSelectedProjectIds([])
+    }
+  }
+
+  function closeProjectReview() {
+    if (saveLock.current) return
+    setReviewLead(null)
+    setSelectedProjectIds([])
+    setConfirmingLink(false)
+    setReviewError("")
+  }
+
+  function toggleProject(projectId) {
+    setSelectedProjectIds((current) => (
+      current.includes(projectId) ? current.filter((id) => id !== projectId) : [...current, projectId]
+    ))
+  }
+
+  async function confirmProjectLink() {
+    if (saveLock.current || !reviewLead) return
+    saveLock.current = true
+    setSaving(true)
+    setReviewError("")
+    try {
+      const latest = await reviewConvertedLeadProjects(reviewLead.id)
+      setReview(latest)
+      if (latest.status !== "ready") {
+        setReviewError(latest.message || "Associated projects could not be loaded.")
+        setConfirmingLink(false)
+        return
+      }
+      const eligibleIds = new Set(latest.rows.filter((row) => row.eligible_for_linking).map((row) => row.project_id))
+      const selected = selectedProjectIds.filter((id) => eligibleIds.has(id))
+      setSelectedProjectIds(selected)
+      if (!selected.length) {
+        setReviewError("The selected projects are no longer eligible. Refresh the review and try again.")
+        setConfirmingLink(false)
+        return
+      }
+      const expectedClientId = latest.rows[0]?.lead_client_user_id
+      const result = await linkLeadUnassignedProjects(reviewLead.id, expectedClientId, selected)
+      if (!result.ok) {
+        setReviewError(result.message || "The selected projects could not be linked.")
+        setConfirmingLink(false)
+        const refreshed = await reviewConvertedLeadProjects(reviewLead.id)
+        setReview(refreshed)
+        return
+      }
+      setNotice({
+        tone: "success",
+        text: `${reviewLead.conversionMessage ? `${reviewLead.conversionMessage} ` : ""}${result.message}`.trim(),
+      })
+      setReviewLead(null)
+      setSelectedProjectIds([])
+      setConfirmingLink(false)
+      setReviewError("")
+      reload()
+    } catch {
+      setReviewError("The selected projects could not be linked.")
+      setConfirmingLink(false)
     } finally {
       saveLock.current = false
       setSaving(false)
@@ -192,7 +287,7 @@ export default function LeadsAdminPage() {
         subtitle="People and companies that can be chosen when a project is created."
         actions={<PrimaryButton onClick={openCreate}>Add lead</PrimaryButton>}
       />
-      {notice.text && !editor && !removing && !pendingConvert && !unlinking ? (
+      {notice.text && !editor && !removing && !pendingConvert && !unlinking && !reviewLead ? (
         <p className={notice.tone === "success" ? "save-note" : "form-banner"}>{notice.text}</p>
       ) : null}
       <div className="toolbar">
@@ -242,6 +337,7 @@ export default function LeadsAdminPage() {
           onDelete={(row) => { setNotice({ tone: "", text: "" }); setRemoving(row) }}
           onConvert={(row) => { setNotice({ tone: "", text: "" }); setPendingConvert(row) }}
           onUnlink={(row) => { setNotice({ tone: "", text: "" }); setUnlinking(row) }}
+          onReview={(row) => { setNotice({ tone: "", text: "" }); openProjectReview(row) }}
         />
       ) : null}
       {result.status === "ready" && result.truncated ? (
@@ -286,6 +382,34 @@ export default function LeadsAdminPage() {
           </div>
         </Modal>
       ) : null}
+      {reviewLead ? (
+        <Modal
+          title="Review associated projects"
+          subtitle="Lead conversion is complete. Project linking happens only after you confirm."
+          onClose={closeProjectReview}
+          wide
+        >
+          <LeadProjectReview
+            leadName={reviewLead.name}
+            review={review}
+            selectedIds={selectedProjectIds}
+            confirming={confirmingLink}
+            linking={saving}
+            error={reviewError}
+            onToggle={toggleProject}
+            onRequestLink={() => { setReviewError(""); setConfirmingLink(true) }}
+            onConfirmLink={confirmProjectLink}
+            onCancelConfirm={() => { if (!saving) setConfirmingLink(false) }}
+            onSkip={() => {
+              if (reviewLead.conversionMessage) {
+                setNotice({ tone: "success", text: `${reviewLead.conversionMessage} Projects were left unchanged.` })
+              }
+              closeProjectReview()
+            }}
+            onRetry={() => openProjectReview(reviewLead, reviewLead.conversionMessage)}
+          />
+        </Modal>
+      ) : null}
       {unlinking ? (
         <Modal
           title="Unlink lead"
@@ -303,7 +427,7 @@ export default function LeadsAdminPage() {
   )
 }
 
-function LeadList({ rows, busy, onEdit, onDelete, onConvert, onUnlink }) {
+function LeadList({ rows, busy, onEdit, onDelete, onConvert, onUnlink, onReview }) {
   return (
     <>
       <div className="only-cards">
@@ -320,7 +444,7 @@ function LeadList({ rows, busy, onEdit, onDelete, onConvert, onUnlink }) {
             <p>{row.budget == null ? "No budget stored" : formatInr(row.budget)}</p>
             <p>{linkedLabel(row)}</p>
             <p>{createdLabel(row.created_at)}</p>
-            <LeadActions row={row} busy={busy} onEdit={onEdit} onDelete={onDelete} onConvert={onConvert} onUnlink={onUnlink} />
+            <LeadActions row={row} busy={busy} onEdit={onEdit} onDelete={onDelete} onConvert={onConvert} onUnlink={onUnlink} onReview={onReview} />
           </article>
         ))}
       </div>
@@ -352,7 +476,7 @@ function LeadList({ rows, busy, onEdit, onDelete, onConvert, onUnlink }) {
                 <td><StatusBadge status={leadStatusLabel(row.status)} /></td>
                 <td>{linkedLabel(row)}</td>
                 <td>{createdLabel(row.created_at)}</td>
-                <td><LeadActions row={row} busy={busy} onEdit={onEdit} onDelete={onDelete} onConvert={onConvert} onUnlink={onUnlink} /></td>
+                <td><LeadActions row={row} busy={busy} onEdit={onEdit} onDelete={onDelete} onConvert={onConvert} onUnlink={onUnlink} onReview={onReview} /></td>
               </tr>
             ))}
           </tbody>
@@ -362,14 +486,17 @@ function LeadList({ rows, busy, onEdit, onDelete, onConvert, onUnlink }) {
   )
 }
 
-function LeadActions({ row, busy, onEdit, onDelete, onConvert, onUnlink }) {
+function LeadActions({ row, busy, onEdit, onDelete, onConvert, onUnlink, onReview }) {
   const linked = Boolean(row.client_user_id)
   const email = String(row.email || "").trim()
   return (
     <div className="card-actions">
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onEdit(row)}>Edit</button>
       {linked ? (
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => onUnlink(row)}>Unlink</button>
+        <>
+          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => onReview(row)}>Review projects</button>
+          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => onUnlink(row)}>Unlink</button>
+        </>
       ) : (
         <button
           type="button"
