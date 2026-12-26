@@ -1,14 +1,16 @@
 import { humanStatus } from "../../lib/projectFields.js"
-import { PROJECT_STATUSES, accountLabel, leadLabel } from "../../lib/projectValidation.js"
+import { PROJECT_STATUSES, accountLabel, leadLabel, suggestedLeadClientId } from "../../lib/projectValidation.js"
 import PrimaryButton from "../PrimaryButton.jsx"
 
-export default function ProjectForm({ form, errors, saving, choices, submitLabel, onChange, onSubmit, onCancel }) {
+export default function ProjectForm({ form, errors, saving, choices, mode = "create", submitLabel, onChange, onSubmit, onCancel }) {
   const statuses = PROJECT_STATUSES.some((item) => item[0] === form.status)
     ? PROJECT_STATUSES
     : [[form.status, humanStatus(form.status) || form.status], ...PROJECT_STATUSES]
   const selectedLead = choices.leads.find((lead) => String(lead.id) === String(form.leadId))
-  const linkedClientId = selectedLead?.client_user_id || ""
-  const clientDiffers = Boolean(linkedClientId) && form.clientUserId !== linkedClientId
+  const linkedClientId = suggestedLeadClientId(selectedLead)
+  const suggestedClient = choices.clients.find((client) => client.user_id === linkedClientId)
+  const clientDiffers = Boolean(linkedClientId) && Boolean(form.clientUserId) && form.clientUserId !== linkedClientId
+  const canSuggest = Boolean(linkedClientId) && form.clientUserId !== linkedClientId
 
   return (
     <form className="stack" onSubmit={onSubmit} noValidate>
@@ -57,11 +59,29 @@ export default function ProjectForm({ form, errors, saving, choices, submitLabel
             ))}
           </select>
         </Field>
-        {clientDiffers ? (
-          <p className="form-banner span-2">
-            The selected client differs from the client linked to this lead. The project will be associated with the manually selected client.
+        {linkedClientId ? (
+          <p className="stat-hint span-2">
+            Suggested client from the converted lead: {suggestedClient ? accountLabel(suggestedClient) : "the linked client"}.
+            {mode === "create" ? " Linking happens only after you save and confirm." : " Changing the lead does not change the project client."}
           </p>
         ) : null}
+        {canSuggest ? (
+          <div className="span-2">
+            <button type="button" className="btn btn-secondary" onClick={() => onChange("clientUserId", linkedClientId)}>
+              Use suggested client
+            </button>
+          </div>
+        ) : null}
+        {clientDiffers ? (
+          <p className="form-banner span-2">
+            The selected client differs from the client linked to this lead. Saving a new mismatch requires confirmation. Existing intentional differences can stay in place.
+          </p>
+        ) : null}
+        {form.clientUserId ? (
+          <p className="stat-hint span-2">Saving a linked client grants that client access to this project.</p>
+        ) : (
+          <p className="stat-hint span-2">This project can stay unlinked. No client access is granted until a client is saved.</p>
+        )}
         <Field id="project-employer" label="Employer" error={errors.employerUserId}>
           <select id="project-employer" value={form.employerUserId} onChange={(event) => onChange("employerUserId", event.target.value)}>
             <option value="">Not linked</option>
