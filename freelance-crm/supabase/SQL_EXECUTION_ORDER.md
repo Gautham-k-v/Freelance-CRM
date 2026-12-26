@@ -254,7 +254,27 @@ These files are local working-database steps. Apply them only on working-local a
 
 The file adds the administrator readiness RPC, compare-and-swap status RPC, lifecycle audit table, in-app approval notifications, and a guard that refuses authenticated `profiles.status` writes outside that RPC. Rollback is `supabase/local/auth_phase11_admin_approval_rollback.sql`.
 
+## Local Phase 12 lead-to-project client linking
+
+These files are local working-database steps. Apply them only on working-local. Do not run them on hosted Supabase from this phase.
+
+1. Keep the existing relationship RPCs, eligibility trigger, write-security hardening, and `save_project_atomic` installed.
+2. `supabase/local/lead_project_client_linking.sql`
+3. `supabase/local/create_project_atomic.sql`
+4. After the project editor calls `create_project_atomic`, `supabase/local/project_create_client_insert_privilege.sql`
+
+`review_converted_lead_projects(integer)` returns associated projects for a converted lead and does not grant access. `link_lead_unassigned_projects(integer, uuid, integer[])` links only selected unassigned projects in one transaction through `reassign_project_client_expected`. `create_project_atomic(...)` inserts a project with a null client, then assigns a supplied client through the same reassignment RPC so the access grant is created with the association. Lead conversion and lead unlinking stay unchanged. Existing project clients are never overwritten by these functions.
+
+Rollback files:
+
+- `supabase/local/lead_project_client_linking_rollback.sql`
+- `supabase/local/create_project_atomic_rollback.sql`
+- `supabase/local/project_create_client_insert_privilege_rollback.sql`
+
+The targeted runtime suite is `supabase/local/lead_project_client_linking_runtime_test.sql`. It ends with `ROLLBACK`. The read-only classification audit is `supabase/local/relationship_integrity_audit.sql`. Do not add these files to the 12-migration list.
+
 ## Local atomic project save
+
 
 This file is not one of the 37 editor scripts above, and it is not one of the 12 migrations. After `supabase/local/project_client_eligibility_concurrency.sql` has been applied on the disposable database, `supabase/local/save_project_atomic.sql` may be run by hand as `postgres` only after a separate approval. The existing 37-script and 12-migration order stays unchanged.
 

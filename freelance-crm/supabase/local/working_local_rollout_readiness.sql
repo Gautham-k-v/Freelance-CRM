@@ -510,6 +510,23 @@ SELECT pg_catalog.json_build_object(
         ON leads.id = projects.lead_id
       WHERE leads.client_user_id IS NOT NULL
         AND projects.client_user_id IS DISTINCT FROM leads.client_user_id
+    ),
+    'converted_lead_unassigned_projects', (
+      SELECT count(*)
+      FROM public.projects
+      JOIN public.leads
+        ON leads.id = projects.lead_id
+      WHERE leads.client_user_id IS NOT NULL
+        AND projects.client_user_id IS NULL
+    ),
+    'converted_lead_different_client_projects', (
+      SELECT count(*)
+      FROM public.projects
+      JOIN public.leads
+        ON leads.id = projects.lead_id
+      WHERE leads.client_user_id IS NOT NULL
+        AND projects.client_user_id IS NOT NULL
+        AND projects.client_user_id IS DISTINCT FROM leads.client_user_id
     )
   ),
   'storage', pg_catalog.json_build_object(
