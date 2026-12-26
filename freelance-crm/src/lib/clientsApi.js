@@ -5,7 +5,7 @@ import { supabase } from "./supabase.js"
 
 const CLIENT_COLUMNS = `
   id, user_id, company_name, website, address, notes, created_at, updated_at,
-  profile:profiles!clients_user_id_fkey (id, full_name, email, phone, status, avatar_url, created_at)
+  profile:profiles!clients_user_id_fkey (id, full_name, email, phone, status, avatar_url, created_at, account_origin)
 `
 
 export async function fetchClients() {
@@ -52,9 +52,12 @@ export async function saveClientDetails(client, form) {
     phone: form.phone.trim() || null,
   }
   const nextStatus = storedAccountStatus(client.profile?.status, form.status)
-  if (nextStatus) profileFields.status = nextStatus
   const profileUpdate = await supabase.from("profiles").update(profileFields).eq("id", client.user_id)
   if (profileUpdate.error) return accountStatusError(profileUpdate.error) || "The profile could not be saved."
+  if (nextStatus) {
+    const statusMessage = await applyAccountStatus(client.user_id, client.profile?.status, nextStatus)
+    if (statusMessage) return statusMessage
+  }
 
   const clientUpdate = await supabase
     .from("clients")
@@ -74,8 +77,8 @@ export async function saveClientDetails(client, form) {
   return ""
 }
 
-export async function setClientStatus(userId, nextStatus, currentStatus) {
-  return applyAccountStatus(userId, currentStatus, nextStatus)
+export async function setClientStatus(userId, nextStatus, currentStatus, reason) {
+  return applyAccountStatus(userId, currentStatus, nextStatus, reason)
 }
 
 export async function fetchProjectCounts() {

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom"
 import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
+import { canResendInvite } from "../../lib/accountReadiness.js"
 import StatusBadge from "../StatusBadge.jsx"
 import { formatDate } from "../../utils/format.js"
 
@@ -82,7 +83,7 @@ function ClientActions({ client, onEdit, onStatus, onResend }) {
       <button type="button" className="btn btn-secondary" onClick={() => onEdit(client)}>
         Edit
       </button>
-      {client.profile?.status === "pending_approval" && onResend ? (
+      {canResendInvite(client.profile) && onResend ? (
         <button type="button" className="btn btn-ghost" onClick={() => onResend(client)}>
           Resend invite
         </button>

@@ -134,6 +134,10 @@ export default function ClientsAdminPage() {
     setSaving(false)
     if (message) {
       setNotice(message)
+      if (/status has changed/i.test(message)) {
+        setConfirming(null)
+        reload()
+      }
       return
     }
     setNotice(accountStatusNotice(confirming.client.profile?.status, confirming.action.status, "Client"))

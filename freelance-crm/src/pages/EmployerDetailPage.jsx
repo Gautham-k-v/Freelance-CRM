@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
+import AccountAuditHistory from "../components/approval/AccountAuditHistory.jsx"
+import AccountReadinessIndicators, { AccountOriginText } from "../components/approval/AccountReadinessIndicators.jsx"
 import EmptyState from "../components/EmptyState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
+import { useAccountReadiness } from "../hooks/useAccountReadiness.js"
+import { originIsVerified } from "../lib/accountReadiness.js"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { accountStatusLabel } from "../lib/accountStatus.js"
 import { fetchEmployer, fetchEmployerPayments, fetchEmployerProjects } from "../lib/employersApi.js"
@@ -14,6 +18,7 @@ export default function EmployerDetailPage() {
   const [state, setState] = useState("loading")
   const [projects, setProjects] = useState(null)
   const [payments, setPayments] = useState(null)
+  const readiness = useAccountReadiness(employer?.user_id ? [employer.user_id] : [], Boolean(employer?.user_id))
   usePageTitle(employer?.profile?.full_name || "Employer")
 
   useEffect(() => {
@@ -70,7 +75,22 @@ export default function EmployerDetailPage() {
           <Info label="Address" value={employer.address} />
           <Info label="Status" value={status} />
           <Info label="Created" value={employer.created_at ? formatDate(employer.created_at) : ""} />
+          <div>
+            <dt>Registration origin</dt>
+            <dd><AccountOriginText origin={profile.account_origin} verified={originIsVerified(profile)} /></dd>
+          </div>
         </dl>
+        {readiness.status === "error" ? (
+          <p className="form-banner">
+            {readiness.message}{" "}
+            <button type="button" className="btn btn-ghost" onClick={() => readiness.reload()}>Retry readiness</button>
+          </p>
+        ) : (
+          <AccountReadinessIndicators readiness={readiness.byId[employer.user_id]} readinessStatus={readiness.status} />
+        )}
+      </section>
+      <section className="card card-pad stack">
+        <AccountAuditHistory userId={employer.user_id} />
         <h2>Company description</h2>
         <p>{employer.company_description || "No company description is stored."}</p>
         <h2>Notes</h2>

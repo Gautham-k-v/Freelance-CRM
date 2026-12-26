@@ -82,6 +82,10 @@ export function accountStatusError(error) {
   if (/last active administrator/i.test(text)) return "The last active administrator cannot be changed."
   if (/status change is not allowed/i.test(text)) return "That status change is not allowed."
   if (/role cannot change while/i.test(text)) return "The role cannot change while a client, employee, or employer record still belongs to this profile. Remove that record first."
+  if (/account status has changed/i.test(text)) return "The account status has changed. Reload and try again."
+  if (/password or verified Google credential/i.test(text)) return "A password or verified Google credential must be ready before this account can become active."
+  if (/email verification and credential setup/i.test(text)) return "Public registration must finish email verification and credential setup before approval."
+  if (/active administrator is required/i.test(text)) return "An active administrator is required."
   return ""
 }
 
@@ -134,13 +138,21 @@ export function accountHoldForProfile(profile) {
   return accountHold(profile?.status)
 }
 
-export async function applyAccountStatus(userId, fromStatus, toStatus) {
+export async function applyAccountStatus(userId, fromStatus, toStatus, reason) {
   const blocked = accountTransitionError(fromStatus, toStatus)
   if (blocked) return blocked
   if (!supabase) return "Supabase is not connected."
-  const { data, error } = await supabase.from("profiles").update({ status: toStatus }).eq("id", userId).select("id")
+  const { data, error } = await supabase.rpc("admin_apply_account_status", {
+    p_user_id: userId,
+    p_expected_status: fromStatus,
+    p_new_status: toStatus,
+    p_reason: reason || null,
+  })
   if (error) return accountStatusError(error) || "The status could not be changed."
-  if (!data?.length) return "The status could not be changed."
+  if (!data?.ok) {
+    if (data?.code === "conflict") return "The account status has changed. Reload and try again."
+    return data?.message || "The status could not be changed."
+  }
   return ""
 }
 

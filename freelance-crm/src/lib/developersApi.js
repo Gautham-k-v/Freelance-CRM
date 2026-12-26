@@ -7,7 +7,7 @@ import { supabase } from "./supabase.js"
 const DEVELOPER_COLUMNS = `
   id, user_id, employee_code, designation, department, employment_type, skills, experience,
   date_joined, pay_rate, pay_type, notes, created_at, updated_at,
-  profile:profiles!employees_user_id_fkey (id, full_name, email, phone, status, avatar_url, created_at)
+  profile:profiles!employees_user_id_fkey (id, full_name, email, phone, status, avatar_url, created_at, account_origin)
 `
 
 export async function fetchDevelopers() {
@@ -83,9 +83,12 @@ export async function saveDeveloperDetails(developer, form) {
     avatar_url: form.avatarUrl.trim() || null,
   }
   const nextStatus = storedAccountStatus(developer.profile?.status, form.status)
-  if (nextStatus) profileFields.status = nextStatus
   const profileUpdate = await supabase.from("profiles").update(profileFields).eq("id", developer.user_id)
   if (profileUpdate.error) return accountStatusError(profileUpdate.error) || "The profile could not be saved."
+  if (nextStatus) {
+    const statusMessage = await applyAccountStatus(developer.user_id, developer.profile?.status, nextStatus)
+    if (statusMessage) return statusMessage
+  }
 
   const employeeUpdate = await supabase
     .from("employees")
@@ -110,8 +113,8 @@ export async function saveDeveloperDetails(developer, form) {
   return ""
 }
 
-export async function setDeveloperStatus(userId, nextStatus, currentStatus) {
-  return applyAccountStatus(userId, currentStatus, nextStatus)
+export async function setDeveloperStatus(userId, nextStatus, currentStatus, reason) {
+  return applyAccountStatus(userId, currentStatus, nextStatus, reason)
 }
 
 export async function fetchAssignmentCounts() {

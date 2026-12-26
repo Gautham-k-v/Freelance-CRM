@@ -13,6 +13,12 @@ const OTP_SEND_LIMIT = 8
 const OTP_SEND_WINDOW = 3600
 const VERIFY_ATTEMPT_LIMIT = 5
 
+async function abandonCreatedUser(admin, userId) {
+  if (!userId) return
+  await admin.rpc("cleanup_unfinished_registration_records", { p_user_id: userId })
+  await admin.auth.admin.deleteUser(userId)
+}
+
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -131,7 +137,7 @@ async function handleRegister(admin, request, body) {
     account_origin: "public",
   }).eq("id", userId).select("id")
   if (profileWrite.error || !profileWrite.data?.length) {
-    await admin.auth.admin.deleteUser(userId)
+    await abandonCreatedUser(admin, userId)
     return json({ error: "The account profile could not be saved." }, 500)
   }
 
@@ -146,7 +152,7 @@ async function handleRegister(admin, request, body) {
       company_name: clean(body.companyName) || null,
     }).select("id")
   if (satellite.error || !satellite.data?.length) {
-    await admin.auth.admin.deleteUser(userId)
+    await abandonCreatedUser(admin, userId)
     return json({ error: "The account record could not be saved." }, 500)
   }
 
@@ -448,26 +454,26 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
     }
   }
 
-  async function abandonCreatedUser() {
-    if (createdNow && userId) await admin.auth.admin.deleteUser(userId)
+  async function abandonGoogleCreatedUser() {
+    if (createdNow && userId) await abandonCreatedUser(admin, userId)
   }
 
   const { data: profile } = await admin.from("profiles").select("id, role, status, account_origin, email, full_name").eq("id", userId).maybeSingle()
   if (!profile) {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "The account profile could not be loaded." }, 500)
   }
   if (profile.role === "admin" || profile.role === "client" || profile.account_origin === "invite") {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "This account cannot be claimed through public Google registration." }, 403)
   }
   if (profile.role && profile.role !== intent.role) {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "This Google identity already belongs to a different account role." }, 409)
   }
   const blocked = lifecycleRefusal(profile)
   if (blocked) {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return blocked
   }
 
@@ -478,27 +484,27 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
     p_user: userId,
   })
   if (consumed.error) {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "Google registration could not be completed." }, 500)
   }
   if (consumed.data === "proof" || consumed.data === "missing") {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "Google registration is missing its trusted start request." }, 400)
   }
   if (consumed.data === "role") {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "Public Google registration is available only for developer and employer accounts." }, 400)
   }
   if (consumed.data === "expired") {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "That Google registration request has expired. Start again." }, 400)
   }
   if (consumed.data === "consumed") {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "That Google registration request was already used." }, 409)
   }
   if (consumed.data !== "ok" && consumed.data !== "replay_same_user") {
-    await abandonCreatedUser()
+    await abandonGoogleCreatedUser()
     return json({ error: "Google registration could not be completed." }, 400)
   }
 
