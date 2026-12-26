@@ -265,11 +265,13 @@ These files are local working-database steps. Apply them only on working-local a
 
 `review_converted_lead_projects(integer)` returns associated projects for a converted lead and does not grant access. `link_lead_unassigned_projects(integer, uuid, integer[])` links only selected unassigned projects in one transaction through `reassign_project_client_expected`. `create_project_atomic(...)` inserts a project with a null client, then assigns a supplied client through the same reassignment RPC so the access grant is created with the association. Lead conversion and lead unlinking stay unchanged. Existing project clients are never overwritten by these functions.
 
-Rollback files:
+Rollback files, in reverse installation order:
 
-- `supabase/local/lead_project_client_linking_rollback.sql`
-- `supabase/local/create_project_atomic_rollback.sql`
-- `supabase/local/project_create_client_insert_privilege_rollback.sql`
+1. `supabase/local/project_create_client_insert_privilege_rollback.sql`
+2. `supabase/local/create_project_atomic_rollback.sql`
+3. `supabase/local/lead_project_client_linking_rollback.sql`
+
+Restore the previous project `INSERT` column list before dropping `create_project_atomic`. Dropping the creation RPC first would leave authenticated `INSERT` of `client_user_id` closed while the supported create path is gone. These rollback files drop only the Phase 12 functions and restore the previous insert allowlist. They do not delete leads, projects, grants, or assignments. Apply rollback only on a disposable database. Do not roll back working-local merely to demonstrate rollback.
 
 The targeted runtime suite is `supabase/local/lead_project_client_linking_runtime_test.sql`. It ends with `ROLLBACK`. The read-only classification audit is `supabase/local/relationship_integrity_audit.sql`. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed`. Do not add these files to the 12-migration list.
 
