@@ -1,9 +1,10 @@
 import { render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import LoginPage from "../pages/LoginPage.jsx"
 import SignupPage from "../pages/SignupPage.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
+import { rememberGoogleReturnError } from "../lib/googleAuth.js"
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 
@@ -27,6 +28,10 @@ function read(relativePath) {
 }
 
 describe("Google authentication UI and contracts", () => {
+  beforeEach(() => {
+    sessionStorage.clear()
+  })
+
   it("shows Continue with Google on a role login page", () => {
     useAuth.mockReturnValue({
       signIn: vi.fn(async () => ""),
@@ -34,6 +39,8 @@ describe("Google authentication UI and contracts", () => {
       signInWithGoogleIdToken: vi.fn(async () => ""),
       finishGoogleSession: vi.fn(async () => ""),
       session: null,
+      ready: true,
+      signingIn: false,
     })
     render(
       <MemoryRouter>
@@ -50,6 +57,8 @@ describe("Google authentication UI and contracts", () => {
       signInWithGoogleIdToken: vi.fn(async () => ""),
       finishGoogleSession: vi.fn(async () => ""),
       session: null,
+      ready: true,
+      signingIn: false,
     })
     render(
       <MemoryRouter>
@@ -58,6 +67,58 @@ describe("Google authentication UI and contracts", () => {
     )
     expect(screen.getByRole("button", { name: "Continue with Google" })).toBeInTheDocument()
     expect(screen.queryByLabelText(/^password/i)).not.toBeInTheDocument()
+  })
+
+  it("keeps the employer Google button from submitting the registration form", () => {
+    useAuth.mockReturnValue({
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: null,
+      ready: true,
+      signingIn: false,
+    })
+    render(
+      <MemoryRouter>
+        <SignupPage role="employer" />
+      </MemoryRouter>,
+    )
+    const googleButton = screen.getByRole("button", { name: "Continue with Google" })
+    expect(googleButton).toHaveAttribute("type", "button")
+    expect(googleButton.closest("form")).toBeNull()
+  })
+
+  it("shows a Google registration refusal after the callback finishes", () => {
+    useAuth.mockReturnValue({
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: { user: { id: "pending-google" } },
+      ready: true,
+      signingIn: true,
+      googleReturnError: "",
+    })
+    const view = render(
+      <MemoryRouter>
+        <SignupPage role="employer" />
+      </MemoryRouter>,
+    )
+    rememberGoogleReturnError("This account cannot be claimed through public Google registration.")
+    useAuth.mockReturnValue({
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: null,
+      ready: true,
+      signingIn: false,
+      googleReturnError: "This account cannot be claimed through public Google registration.",
+    })
+    view.rerender(
+      <MemoryRouter>
+        <SignupPage role="employer" />
+      </MemoryRouter>,
+    )
+    expect(screen.getByRole("alert")).toHaveTextContent("This account cannot be claimed through public Google registration.")
   })
 
   it("keeps nonce verification and trusted Google registration on the server", () => {
@@ -69,6 +130,10 @@ describe("Google authentication UI and contracts", () => {
     expect(read("src/context/AuthContext.jsx")).toContain("rememberGoogleReturnError")
     expect(read("src/components/GoogleAuthPanel.jsx")).toContain("auto_select: false")
     expect(read("src/components/GoogleAuthPanel.jsx")).toContain("use_fedcm_for_prompt: true")
+    expect(read("src/components/GoogleAuthPanel.jsx")).toContain("googleReturnError")
+    expect(read("src/context/AuthContext.jsx")).toContain("abandonGoogleSession")
+    expect(read("src/context/AuthContext.jsx")).toContain("setGoogleReturnError(message)")
+    expect(read("src/context/AuthContext.jsx")).toContain('queryParams: { prompt: "select_account" }')
     expect(read("supabase/functions/register-account/index.ts")).toContain("start_google_registration")
     expect(read("supabase/functions/register-account/index.ts")).toContain("complete_google_registration")
     expect(read("supabase/functions/register-account/index.ts")).toContain('PUBLIC_ROLES = new Set(["developer", "employer"])')

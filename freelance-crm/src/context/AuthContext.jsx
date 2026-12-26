@@ -5,6 +5,7 @@ import {
   clearGoogleAttempt,
   completeGoogleRegistration,
   googleRedirectTo,
+  consumeGoogleReturnError,
   rememberGoogleAttempt,
   rememberGoogleReturnError,
   storedGoogleAttempt,
@@ -32,6 +33,7 @@ export function AuthProvider({ children }) {
   )
   const [ready, setReady] = useState(() => !supabase)
   const [signingIn, setSigningIn] = useState(false)
+  const [googleReturnError, setGoogleReturnError] = useState(() => consumeGoogleReturnError())
 
   useEffect(() => {
     if (!supabase) return undefined
@@ -66,6 +68,18 @@ export function AuthProvider({ children }) {
         return
       }
       const pendingGoogle = sessionStorage.getItem("crm-google-role")
+      async function abandonGoogleSession(message) {
+        await supabase.auth.signOut()
+        clearGoogleAttempt()
+        rememberGoogleReturnError(message)
+        if (!active) return
+        setGoogleReturnError(message)
+        setSession(null)
+        setProfile(null)
+        setProfileIssue("")
+        setReady(true)
+        setSigningIn(false)
+      }
       if (pendingGoogle) {
         setSigningIn(true)
         try {
@@ -78,12 +92,7 @@ export function AuthProvider({ children }) {
               role: storedRole,
             })
             if (completed.error) {
-              await supabase.auth.signOut()
-              clearGoogleAttempt()
-              rememberGoogleReturnError(completed.error)
-              setProfileIssue("")
-              setReady(true)
-              setSigningIn(false)
+              await abandonGoogleSession(completed.error)
               return
             }
           }
@@ -93,19 +102,11 @@ export function AuthProvider({ children }) {
             .eq("id", data.session.user.id)
             .maybeSingle()
           if (!nextProfile?.role) {
-            await supabase.auth.signOut()
-            clearGoogleAttempt()
-            rememberGoogleReturnError("This Google account is not assigned to a CRM role yet. Use the developer or employer registration page.")
-            setReady(true)
-            setSigningIn(false)
+            await abandonGoogleSession("This Google account is not assigned to a CRM role yet. Use the developer or employer registration page.")
             return
           }
           if (nextProfile.role !== storedRole) {
-            await supabase.auth.signOut()
-            clearGoogleAttempt()
-            rememberGoogleReturnError(`This account cannot use the ${roleLabel(storedRole)} sign-in page. Choose the sign-in page for this account.`)
-            setReady(true)
-            setSigningIn(false)
+            await abandonGoogleSession(`This account cannot use the ${roleLabel(storedRole)} sign-in page. Choose the sign-in page for this account.`)
             return
           }
           clearGoogleAttempt()
@@ -113,7 +114,16 @@ export function AuthProvider({ children }) {
           if (active) setSigningIn(false)
         }
       }
-      loadProfile(data.session.user.id).finally(() => {
+      const { data: latest } = await supabase.auth.getSession()
+      if (!active) return
+      if (!latest.session) {
+        setSession(null)
+        setProfile(null)
+        setReady(true)
+        return
+      }
+      setSession(latest.session)
+      loadProfile(latest.session.user.id).finally(() => {
         if (active) setReady(true)
       })
     })
@@ -242,6 +252,7 @@ export function AuthProvider({ children }) {
         return "Choose a sign-in page for your account role."
       }
       setSigningIn(true)
+      setGoogleReturnError("")
       try {
         localStorage.setItem("crm-auth-remember", remember ? "1" : "0")
         rememberGoogleAttempt({ role: expectedRole, intentId, mode })
@@ -273,6 +284,7 @@ export function AuthProvider({ children }) {
         return "Choose a sign-in page for your account role."
       }
       setSigningIn(true)
+      setGoogleReturnError("")
       try {
         localStorage.setItem("crm-auth-remember", remember ? "1" : "0")
         rememberGoogleAttempt({ role: expectedRole, intentId, mode })
@@ -375,6 +387,7 @@ export function AuthProvider({ children }) {
       profile,
       profileIssue,
       signingIn,
+      googleReturnError,
       signIn,
       signInWithGoogle,
       signInWithGoogleIdToken,
@@ -386,7 +399,7 @@ export function AuthProvider({ children }) {
       refreshProfile,
       updateAccountName,
     }
-  }, [profile, profileIssue, ready, session, signingIn])
+  }, [googleReturnError, profile, profileIssue, ready, session, signingIn])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

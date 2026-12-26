@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useAuth } from "../context/AuthContext.jsx"
 import {
-  consumeGoogleReturnError,
   createGoogleNonce,
   googleAuthConfigured,
   googleClientId,
@@ -13,11 +12,12 @@ import {
 import { isPublicSignupRole } from "../lib/registerApi.js"
 
 export default function GoogleAuthPanel({ role, mode = "login", remember = true }) {
-  const { signInWithGoogle, signInWithGoogleIdToken, session } = useAuth()
-  const [error, setError] = useState(() => consumeGoogleReturnError())
+  const { signInWithGoogle, signInWithGoogleIdToken, session, googleReturnError } = useAuth()
+  const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [busy, setBusy] = useState(false)
   const nonceRef = useRef("")
+  const visibleError = error || googleReturnError || ""
 
   useEffect(() => {
     if (!googleAuthConfigured() || session) return undefined
@@ -127,9 +127,9 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
           {notice}
         </p>
       ) : null}
-      {error ? (
+      {visibleError ? (
         <p className="form-banner" role="alert">
-          {error}
+          {visibleError}
         </p>
       ) : null}
     </div>
