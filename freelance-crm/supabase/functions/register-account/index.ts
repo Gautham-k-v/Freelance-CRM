@@ -389,8 +389,9 @@ function lifecycleRefusal(profile) {
 async function findAuthUserIdByEmail(admin, email) {
   const listed = await admin.rpc("auth_login_exists", { p_email: email })
   if (listed.error || listed.data !== true) return ""
-  const { data } = await admin.from("profiles").select("id").ilike("email", email).maybeSingle()
-  return data?.id || ""
+  const { data } = await admin.from("profiles").select("id, email").eq("email", email).maybeSingle()
+  if (!data?.id || String(data.email || "").trim().toLowerCase() !== email) return ""
+  return data.id
 }
 
 async function handleProvisionGoogleRegistration(admin, request, body) {

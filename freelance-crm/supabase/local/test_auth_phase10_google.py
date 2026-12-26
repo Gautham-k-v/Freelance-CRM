@@ -79,6 +79,8 @@ class AuthPhase10GoogleContractTests(unittest.TestCase):
         self.assertIn("requestGoogleAuthCode", panel)
         self.assertIn("payload?.nonce !== hashed", self.read("supabase/functions/_shared/googleCredential.ts"))
         self.assertNotIn("payload?.nonce !== expectedNonce", self.read("supabase/functions/_shared/googleCredential.ts"))
+        self.assertIn('.eq("email", email)', self.read("supabase/functions/register-account/index.ts"))
+        self.assertNotIn('.ilike("email", email)', self.read("supabase/functions/register-account/index.ts"))
         self.assertIn("registerWithGoogleCredential", panel)
 
 
