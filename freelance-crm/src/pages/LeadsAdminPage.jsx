@@ -43,6 +43,7 @@ export default function LeadsAdminPage() {
   const [review, setReview] = useState({ rows: [], status: "loading", message: "" })
   const [selectedProjectIds, setSelectedProjectIds] = useState([])
   const [confirmingLink, setConfirmingLink] = useState(false)
+  const [confirmedLink, setConfirmedLink] = useState(null)
   const [reviewError, setReviewError] = useState("")
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState({ tone: "", text: "" })
@@ -185,6 +186,7 @@ export default function LeadsAdminPage() {
     setReviewLead({ ...lead, conversionMessage })
     setSelectedProjectIds([])
     setConfirmingLink(false)
+    setConfirmedLink(null)
     setReviewError("")
     setReview({ rows: [], status: "loading", message: "" })
     const latest = await fetchLeadById(lead.id)
@@ -201,7 +203,26 @@ export default function LeadsAdminPage() {
     setReviewLead(null)
     setSelectedProjectIds([])
     setConfirmingLink(false)
+    setConfirmedLink(null)
     setReviewError("")
+  }
+
+  function requestProjectLink() {
+    const clientId = review.rows[0]?.lead_client_user_id
+    if (!reviewLead || !clientId || selectedProjectIds.length === 0) return
+    setConfirmedLink({
+      leadId: reviewLead.id,
+      clientId,
+      projectIds: [...selectedProjectIds],
+    })
+    setReviewError("")
+    setConfirmingLink(true)
+  }
+
+  function cancelProjectLinkConfirm() {
+    if (saving) return
+    setConfirmingLink(false)
+    setConfirmedLink(null)
   }
 
   function toggleProject(projectId) {
@@ -211,32 +232,46 @@ export default function LeadsAdminPage() {
   }
 
   async function confirmProjectLink() {
-    if (saveLock.current || !reviewLead) return
+    if (saveLock.current || !reviewLead || !confirmedLink) return
     saveLock.current = true
     setSaving(true)
     setReviewError("")
     try {
-      const latest = await reviewConvertedLeadProjects(reviewLead.id)
+      const latest = await reviewConvertedLeadProjects(confirmedLink.leadId)
       setReview(latest)
       if (latest.status !== "ready") {
         setReviewError(latest.message || "Associated projects could not be loaded.")
         setConfirmingLink(false)
+        setConfirmedLink(null)
+        return
+      }
+      const latestClientId = latest.rows[0]?.lead_client_user_id
+      if (latestClientId !== confirmedLink.clientId) {
+        setConfirmingLink(false)
+        setConfirmedLink(null)
+        setSelectedProjectIds([])
+        setReviewError("The lead's client association changed. Review the projects and confirm again.")
         return
       }
       const eligibleIds = new Set(latest.rows.filter((row) => row.eligible_for_linking).map((row) => row.project_id))
-      const selected = selectedProjectIds.filter((id) => eligibleIds.has(id))
-      setSelectedProjectIds(selected)
-      if (!selected.length) {
-        setReviewError("The selected projects are no longer eligible. Refresh the review and try again.")
+      const staleSelection = confirmedLink.projectIds.some((id) => !eligibleIds.has(id))
+      if (staleSelection || confirmedLink.projectIds.length === 0) {
         setConfirmingLink(false)
+        setConfirmedLink(null)
+        setSelectedProjectIds([])
+        setReviewError("The selected projects are no longer eligible. Refresh the review and try again.")
         return
       }
-      const expectedClientId = latest.rows[0]?.lead_client_user_id
-      const result = await linkLeadUnassignedProjects(reviewLead.id, expectedClientId, selected)
+      const result = await linkLeadUnassignedProjects(
+        confirmedLink.leadId,
+        confirmedLink.clientId,
+        confirmedLink.projectIds,
+      )
       if (!result.ok) {
         setReviewError(result.message || "The selected projects could not be linked.")
         setConfirmingLink(false)
-        const refreshed = await reviewConvertedLeadProjects(reviewLead.id)
+        setConfirmedLink(null)
+        const refreshed = await reviewConvertedLeadProjects(confirmedLink.leadId)
         setReview(refreshed)
         return
       }
@@ -247,11 +282,13 @@ export default function LeadsAdminPage() {
       setReviewLead(null)
       setSelectedProjectIds([])
       setConfirmingLink(false)
+      setConfirmedLink(null)
       setReviewError("")
       reload()
     } catch {
       setReviewError("The selected projects could not be linked.")
       setConfirmingLink(false)
+      setConfirmedLink(null)
     } finally {
       saveLock.current = false
       setSaving(false)
@@ -397,9 +434,9 @@ export default function LeadsAdminPage() {
             linking={saving}
             error={reviewError}
             onToggle={toggleProject}
-            onRequestLink={() => { setReviewError(""); setConfirmingLink(true) }}
+            onRequestLink={requestProjectLink}
             onConfirmLink={confirmProjectLink}
-            onCancelConfirm={() => { if (!saving) setConfirmingLink(false) }}
+            onCancelConfirm={cancelProjectLinkConfirm}
             onSkip={() => {
               if (reviewLead.conversionMessage) {
                 setNotice({ tone: "success", text: `${reviewLead.conversionMessage} Projects were left unchanged.` })

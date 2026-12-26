@@ -37,6 +37,15 @@ describe("phase 12 lead-project linking contracts", () => {
     expect(sql).toContain("null,")
   })
 
+  it("submits the originally confirmed lead client instead of a refreshed association", () => {
+    const source = read("src/pages/LeadsAdminPage.jsx")
+    expect(source).toContain("confirmedLink.clientId")
+    expect(source).toContain("confirmedLink.leadId")
+    expect(source).toContain("confirmedLink.projectIds")
+    expect(source).toContain("The lead's client association changed.")
+    expect(source).toContain("linkLeadUnassignedProjects(\n        confirmedLink.leadId,\n        confirmedLink.clientId,\n        confirmedLink.projectIds,")
+  })
+
   it("keeps conversion from writing project clients", () => {
     const source = read("supabase/functions/create-client/index.ts")
     expect(source).toContain('.from("leads")')
