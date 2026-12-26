@@ -46,6 +46,8 @@ Only developer and employer registration pages can start Google registration. Th
 
 Google-verified email is treated as email-ownership evidence. The account moves to `pending_approval`. It is not activated.
 
+If Google returns a session and registration is refused, the app signs that session out and keeps the refusal on the signup or login panel. The refusal stays visible after the callback remounts the page.
+
 ## Credential readiness
 
 Password registrations still need Phase 9 email verification and password setup. `profile_password_is_ready` is unchanged.
@@ -65,3 +67,11 @@ On working-local and the comparator database only:
 3. Restart local Auth after the Google provider settings are present.
 
 Do not apply this file on hosted Supabase from this phase.
+
+## Working-local acceptance
+
+Genuine Chrome Google OAuth registered a public developer and a public employer. Both received a verified Google identity and `google_ready_at`, and both waited outside the workspace. A later genuine One-Tap `grant_type=id_token` login signed the existing public employer back in without creating a second account. Nonce verification stayed enabled.
+
+Public Google registration still refuses admin, client, invitation, and cross-role claims. Native email `/signup` stays closed. Password accounts still need password readiness. Administrative approval remains a separate step.
+
+Hosted Google callback URLs are not part of this phase. A Google sign-in that is not a public registration can leave an Auth user without a CRM role; that session is signed out.
