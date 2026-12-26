@@ -410,11 +410,6 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
   const limited = await consumeLimit(admin, "google_register", key, REGISTER_LIMIT, REGISTER_WINDOW)
   if (!limited.ok) return json({ error: limited.error }, limited.status)
 
-  const verified = authCode
-    ? await exchangeGoogleAuthCode(authCode)
-    : await verifyGoogleIdToken(idToken, nonce)
-  if (!verified.ok) return json({ error: "Google registration needs a verified Google email." }, 403)
-
   const intentRead = await admin.from("google_registration_intents").select("id, role, expires_at, consumed_at, consumed_by, secret_hash").eq("id", intentId).maybeSingle()
   const intent = intentRead.data
   if (intentRead.error || !intent) return json({ error: "Google registration is missing its trusted start request." }, 400)
@@ -429,6 +424,11 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
   if (intent.expires_at && Date.parse(intent.expires_at) <= Date.now() && !intent.consumed_at) {
     return json({ error: "That Google registration request has expired. Start again." }, 400)
   }
+
+  const verified = authCode
+    ? await exchangeGoogleAuthCode(authCode)
+    : await verifyGoogleIdToken(idToken, nonce)
+  if (!verified.ok) return json({ error: "Google registration needs a verified Google email." }, 403)
 
   let userId = await findAuthUserIdByEmail(admin, verified.email)
   if (!userId) {
