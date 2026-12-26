@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import AuthScreen from "../components/AuthScreen.jsx"
+import GoogleAuthPanel from "../components/GoogleAuthPanel.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
@@ -46,7 +47,7 @@ export default function LoginPage({ expectedRole }) {
   return (
     <AuthScreen
       title={`${roleName} sign in`}
-      subtitle={`Sign in with the email and password for your ${roleName.toLowerCase()} account.`}
+      subtitle={`Sign in with Google or the email and password for your ${roleName.toLowerCase()} account.`}
       footer={
         <p>
           Need a reset link? <Link to={forgotPasswordPath(expectedRole)}>Forgot password</Link>
@@ -118,6 +119,7 @@ export default function LoginPage({ expectedRole }) {
           {submitting ? "Signing in…" : "Sign in"}
         </PrimaryButton>
       </form>
+      <GoogleAuthPanel role={expectedRole} mode="login" remember={remember} />
       {isPublicSignupRole(expectedRole) ? (
         <p className="auth-footer">
           Need an account? <Link to={signupPathForRole(expectedRole)}>Create {expectedRole === "employer" ? "an" : "a"} {roleName.toLowerCase()} account</Link>

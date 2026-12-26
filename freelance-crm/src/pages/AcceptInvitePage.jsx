@@ -5,31 +5,60 @@ import PrimaryButton from "../components/PrimaryButton.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { accountHold } from "../lib/accountStatus.js"
+import { clearAuthCallbackParams, inviteHashSession, readInviteLinkError } from "../lib/authCallback.js"
 import { activateInvitedAccount } from "../lib/inviteActivation.js"
 import { homeForRole } from "../lib/roles.js"
+import { supabase } from "../lib/supabase.js"
 
 const INVITED_ROLES = ["client", "developer", "employer"]
-
-function readInviteLinkError() {
-  const params = new URLSearchParams(window.location.hash.replace(/^#/, ""))
-  if (params.get("access_token") || params.get("refresh_token")) return ""
-  const code = params.get("error_code") || ""
-  if (!code && !params.get("error")) return ""
-  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`)
-  if (code === "otp_expired") return "This invitation link has expired. Ask an administrator to send a new one."
-  return "This invitation link is invalid or has already been used."
-}
 
 export default function AcceptInvitePage() {
   const { ready, session, profile, profileIssue, updatePassword, refreshProfile, signOut } = useAuth()
   const navigate = useNavigate()
-  const [linkError] = useState(readInviteLinkError)
+  const [linkError, setLinkError] = useState(readInviteLinkError)
+  const [inviteReady, setInviteReady] = useState(() => !inviteHashSession())
   const [password, setPassword] = useState("")
   const [confirm, setConfirm] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   usePageTitle("Choose your password")
+
+  useEffect(() => {
+    const tokens = inviteHashSession()
+    if (!tokens || !supabase) return undefined
+    let active = true
+    supabase.auth.setSession(tokens).then(async ({ data, error: sessionError }) => {
+      if (!active) return
+      if (sessionError || !data.session?.user?.id) {
+        setLinkError("This invitation link is invalid or has already been used.")
+        setInviteReady(true)
+        return
+      }
+      const { data: inviteProfile } = await supabase
+        .from("profiles")
+        .select("role, status, account_origin")
+        .eq("id", data.session.user.id)
+        .maybeSingle()
+      const invitedProfile = Boolean(
+        inviteProfile?.status === "pending_approval"
+        && INVITED_ROLES.includes(inviteProfile.role)
+        && inviteProfile.account_origin !== "public",
+      )
+      if (!invitedProfile) {
+        await supabase.auth.signOut()
+        if (!active) return
+        setLinkError("This invitation link is invalid or has already been used.")
+        setInviteReady(true)
+        return
+      }
+      clearAuthCallbackParams()
+      setInviteReady(true)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const invited = Boolean(
     profile?.status === "pending_approval" && INVITED_ROLES.includes(profile.role) && profile.account_origin !== "public",
@@ -81,7 +110,7 @@ export default function AcceptInvitePage() {
     )
   }
 
-  if (!ready) {
+  if (!ready || !inviteReady) {
     return (
       <AuthScreen title="Checking your invitation" subtitle="The workspace stays closed until the invitation is confirmed.">
         <p className="auth-status" role="status">One moment…</p>

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import SignupPage from "../pages/SignupPage.jsx"
 import VerifyEmailPage from "../pages/VerifyEmailPage.jsx"
 import LoginPage from "../pages/LoginPage.jsx"
@@ -33,6 +33,18 @@ vi.mock("../lib/registerApi.js", async () => {
 })
 
 describe("registration UI", () => {
+  beforeEach(() => {
+    useAuth.mockReturnValue({
+      signIn: vi.fn(async () => ""),
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: null,
+      refreshProfile: vi.fn(),
+      profile: null,
+    })
+  })
+
   it("rejects empty developer registration fields", async () => {
     const user = userEvent.setup()
     render(

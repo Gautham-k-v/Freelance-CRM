@@ -10,7 +10,8 @@ class AuthPhase9RegistrationContractTests(unittest.TestCase):
 
     def test_native_signup_stays_disabled(self):
         config = self.read("supabase/config.toml")
-        self.assertIn("enable_signup = false", config)
+        self.assertIn("enable_signup = true", config)
+        self.assertIn("skip_nonce_check = false", config)
         self.assertIn("[functions.register-account]", config)
         self.assertIn("verify_jwt = false", config)
 

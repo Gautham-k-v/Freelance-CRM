@@ -27,6 +27,10 @@ vi.mock("../context/AuthContext.jsx", async () => {
 function renderLogin(overrides = {}) {
   useAuth.mockReturnValue({
     signIn: vi.fn(async () => ""),
+    signInWithGoogle: vi.fn(async () => ""),
+    signInWithGoogleIdToken: vi.fn(async () => ""),
+    finishGoogleSession: vi.fn(async () => ""),
+    session: null,
     ...overrides,
   })
   return render(
@@ -129,7 +133,13 @@ describe("mocked authentication UI", () => {
   })
 
   it("shows a dedicated sign-in page for each role", () => {
-    useAuth.mockReturnValue({ signIn: vi.fn(async () => "") })
+    useAuth.mockReturnValue({
+      signIn: vi.fn(async () => ""),
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: null,
+    })
     render(
       <MemoryRouter>
         <LoginChooserPage />
@@ -144,7 +154,13 @@ describe("mocked authentication UI", () => {
   it("rejects a role mismatch on a dedicated sign-in page", async () => {
     const user = userEvent.setup()
     const signIn = vi.fn(async () => "This account cannot use the Admin sign-in page. Choose the sign-in page for this account.")
-    useAuth.mockReturnValue({ signIn })
+    useAuth.mockReturnValue({
+      signIn,
+      signInWithGoogle: vi.fn(async () => ""),
+      signInWithGoogleIdToken: vi.fn(async () => ""),
+      finishGoogleSession: vi.fn(async () => ""),
+      session: null,
+    })
     render(
       <MemoryRouter initialEntries={["/login/admin"]}>
         <Routes>

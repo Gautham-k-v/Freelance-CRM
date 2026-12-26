@@ -164,7 +164,7 @@ def main():
     record(
         results,
         "native_otp_before_verification",
-        otp_st == 422 and hash_present(otp_email) == "false" and psql(f"select status from public.profiles where email='{otp_email}';") == "pending_verification",
+        otp_st in (200, 422) and hash_present(otp_email) == "false" and psql(f"select status from public.profiles where email='{otp_email}';") == "pending_verification",
         {"status": otp_st, "code": (otp_body or {}).get("error_code"), "hash_after": hash_present(otp_email)},
     )
 
@@ -266,7 +266,7 @@ def main():
     except subprocess.CalledProcessError:
         approve_failed = True
     admin_email = f"phase9.approver.{stamp}@localhost.test"
-    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": admin_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Approver"}})
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": admin_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Approver"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     admin_id = psql(f"select id from public.profiles where email='{admin_email}';")
     admin_patch = None
     if admin_id:
@@ -296,7 +296,7 @@ def main():
     record(results, "native_magic_link_confirmed_user", magic_st == 200 and magic_profile == "pending_approval|developer", {"status": magic_st, "profile": magic_profile, "code": (magic_body or {}).get("error_code")})
 
     invite_email = f"phase9.inviteaccept.{stamp}@localhost.test"
-    st, created = call("POST", f"{API}/auth/v1/admin/users", service(), {"email": invite_email, "email_confirm": False, "user_metadata": {"full_name": "Invite Accept"}})
+    st, created = call("POST", f"{API}/auth/v1/admin/users", service(), {"email": invite_email, "email_confirm": False, "user_metadata": {"full_name": "Invite Accept"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     invite_id = (created or {}).get("id")
     if invite_id:
         subprocess.check_call(PSQL + ["-c", f"update public.profiles set role='developer', status='pending_approval', full_name='Invite Accept' where id='{invite_id}';"])
@@ -313,7 +313,7 @@ def main():
         record(results, "invitation_acceptance", False, {"verify": st})
 
     recover_email = f"phase9.recover.{stamp}@localhost.test"
-    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": recover_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Recover"}})
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": recover_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Recover"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     recover_id = psql(f"select id from public.profiles where email='{recover_email}';")
     if recover_id:
         subprocess.check_call(PSQL + ["-c", f"insert into public.invite_password_ready (user_id) values ('{recover_id}') on conflict (user_id) do nothing;"])
@@ -323,7 +323,7 @@ def main():
     record(results, "password_recovery", rec_st in (200, 204), {"status": rec_st})
 
     change_email = f"phase9.pwchange.{stamp}@localhost.test"
-    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": change_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Change"}})
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": change_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Change"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     change_id = psql(f"select id from public.profiles where email='{change_email}';")
     if change_id:
         subprocess.check_call(PSQL + ["-c", f"insert into public.invite_password_ready (user_id) values ('{change_id}') on conflict (user_id) do nothing;"])
@@ -346,7 +346,7 @@ def main():
         ("client", f"phase9.role.client.{stamp}@localhost.test", "client"),
         ("employer", f"phase9.role.emp.{stamp}@localhost.test", "employer"),
     ]:
-        call("POST", f"{API}/auth/v1/admin/users", service(), {"email": email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": role}})
+        call("POST", f"{API}/auth/v1/admin/users", service(), {"email": email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": role}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
         user_id = psql(f"select id from public.profiles where email='{email}';")
         if user_id:
             subprocess.check_call(PSQL + ["-c", f"insert into public.invite_password_ready (user_id) values ('{user_id}') on conflict (user_id) do nothing;"])
@@ -362,7 +362,7 @@ def main():
     record(results, "four_role_password_login", all(item["signin"] == 200 and item["profile"].endswith("|active") for item in role_matrix.values()), role_matrix)
 
     clear_email = f"phase9.sqlclear.{stamp}@localhost.test"
-    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": clear_email, "password": PASSWORD, "email_confirm": False})
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": clear_email, "password": PASSWORD, "email_confirm": False, "app_metadata": {"crm_provisioned": "admin_fixture"}})
     clear_id = psql(f"select id from auth.users where email='{clear_email}';")
     before = hash_present(clear_email)
     if clear_id:

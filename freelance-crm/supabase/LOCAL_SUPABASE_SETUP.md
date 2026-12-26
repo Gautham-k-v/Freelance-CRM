@@ -31,7 +31,14 @@ Auth site URL is `http://127.0.0.1:5173`. Allowed redirect URLs are:
 
 `project_id` in `config.toml` is `freelance-crm-local`. That name is only for the local CLI. It is not the linked project reference.
 
-Public signup is disabled in `config.toml` with `[auth] enable_signup = false`. `[auth.email] enable_signup` stays `true` because that key enables the email provider, including existing password sign-in. Developer and employer registration uses the local `register-account` function. The registrant confirms a signup OTP, then chooses a password, then waits for administrator approval. Native magic-link authentication remains a GoTrue behavior and is not claimed disabled. Apply the Auth setting with a normal local `supabase stop` and `supabase start`. Do not reset the database. Apply the Phase 9 SQL files listed in `SQL_EXECUTION_ORDER.md` on working-local only. Do not install `auth_phase9_unconfirmed_password_guard.sql`.
+`[auth.email] enable_signup` stays `true` because that key enables the email provider, including existing password sign-in. Phase 10 sets `[auth] enable_signup = true` so Google can create Auth users. Native email `/signup` stays closed through `supabase/local/auth_phase10_google.sql` and `[auth.hook.before_user_created]`. Apply the SQL file before enabling the hook. If the hook function is missing, Auth refuses new user creation. Developer and employer email registration still uses the local `register-account` function. The registrant confirms a signup OTP, then chooses a password, then waits for administrator approval. Google registration verifies the Google credential on the trusted registration function, creates the Auth user only after the initiating intent is proven, and waits for approval without a fabricated password. Native magic-link authentication remains a GoTrue behavior and is not claimed disabled. Apply Auth settings with a normal local `supabase stop` and `supabase start`. Do not reset the database. Apply the Phase 9 and Phase 10 SQL files listed in `SQL_EXECUTION_ORDER.md` on working-local only. Do not install `auth_phase9_unconfirmed_password_guard.sql`.
+
+Google provider secrets stay in gitignored local files:
+
+- `VITE_GOOGLE_CLIENT_ID` in `.env` and `.env.local`
+- `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` in `.env`
+
+Do not commit those values. Keep `skip_nonce_check = false`.
 
 The local database major version is 17, the CLI 3.4.0 default. It was not read from the linked project.
 
