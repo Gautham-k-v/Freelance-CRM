@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom"
 import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
+import { canResendInvite, originIsVerified } from "../../lib/accountReadiness.js"
 import StatusBadge from "../StatusBadge.jsx"
+import AccountReadinessIndicators, { AccountOriginText } from "../approval/AccountReadinessIndicators.jsx"
 import { labelFor, EMPLOYMENT_TYPES } from "../../lib/developerValidation.js"
 import { emptyTaskCount } from "../../lib/tasksApi.js"
 import { formatDate } from "../../utils/format.js"
 
-export default function DeveloperRoster({ developers, assignmentCounts, taskCounts, onEdit, onStatus, onResend }) {
+export default function DeveloperRoster({ developers, assignmentCounts, taskCounts, readinessState, onEdit, onStatus, onResend, onReview }) {
   return (
     <>
       <div className="only-cards">
@@ -18,10 +20,18 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
               <StatusBadge status={statusLabel(developer)} />
             </div>
             <p>{developer.profile?.email || "No email stored"}</p>
+            <p>
+              <AccountOriginText origin={developer.profile?.account_origin} verified={originIsVerified(developer.profile)} />
+            </p>
+            <AccountReadinessIndicators
+              compact
+              readiness={readinessState?.byId?.[developer.user_id]}
+              readinessStatus={readinessState?.status}
+            />
             <p>{developer.designation || "No designation stored"} · {labelFor(EMPLOYMENT_TYPES, developer.employment_type)}</p>
             <p>{countLabel(assignmentCounts, developer.user_id)} assigned projects</p>
             <p>{taskLine(taskCounts, developer.user_id)}</p>
-            <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
+            <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
           </article>
         ))}
       </div>
@@ -31,12 +41,11 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
             <tr>
               <th>Employee</th>
               <th>Email</th>
-              <th>Phone</th>
-              <th>Designation</th>
-              <th>Type</th>
+              <th>Origin</th>
               <th>Status</th>
+              <th>Readiness</th>
+              <th>Designation</th>
               <th>Projects</th>
-              <th>Tasks</th>
               <th>Joined</th>
               <th>Actions</th>
             </tr>
@@ -50,17 +59,24 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
                   </Link>
                 </td>
                 <td>{developer.profile?.email || "—"}</td>
-                <td>{developer.profile?.phone || "—"}</td>
-                <td>{developer.designation || "—"}</td>
-                <td>{labelFor(EMPLOYMENT_TYPES, developer.employment_type)}</td>
+                <td>
+                  <AccountOriginText origin={developer.profile?.account_origin} verified={originIsVerified(developer.profile)} />
+                </td>
                 <td>
                   <StatusBadge status={statusLabel(developer)} />
                 </td>
+                <td>
+                  <AccountReadinessIndicators
+                    compact
+                    readiness={readinessState?.byId?.[developer.user_id]}
+                    readinessStatus={readinessState?.status}
+                  />
+                </td>
+                <td>{developer.designation || "—"}</td>
                 <td>{countLabel(assignmentCounts, developer.user_id)}</td>
-                <td>{taskLine(taskCounts, developer.user_id)}</td>
                 <td>{joinedLabel(developer)}</td>
                 <td>
-                  <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
+                  <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
                 </td>
               </tr>
             ))}
@@ -71,14 +87,20 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
   )
 }
 
-function DeveloperActions({ developer, onEdit, onStatus, onResend }) {
-  const actions = accountStatusActions(developer.profile?.status)
+function DeveloperActions({ developer, onEdit, onStatus, onResend, onReview }) {
+  const pending = developer.profile?.status === "pending_approval"
+  const actions = accountStatusActions(developer.profile?.status).filter((action) => !pending || (action.status !== "active" && action.status !== "rejected"))
   return (
     <div className="card-actions">
       <button type="button" className="btn btn-secondary" onClick={() => onEdit(developer)}>
         Edit
       </button>
-      {developer.profile?.status === "pending_approval" && onResend ? (
+      {pending && onReview ? (
+        <button type="button" className="btn btn-ghost" onClick={() => onReview(developer)}>
+          Review
+        </button>
+      ) : null}
+      {canResendInvite(developer.profile) && onResend ? (
         <button type="button" className="btn btn-ghost" onClick={() => onResend(developer)}>
           Resend invite
         </button>

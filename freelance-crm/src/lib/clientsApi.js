@@ -5,7 +5,7 @@ import { supabase } from "./supabase.js"
 
 const CLIENT_COLUMNS = `
   id, user_id, company_name, website, address, notes, created_at, updated_at,
-  profile:profiles!clients_user_id_fkey (id, full_name, email, phone, status, avatar_url, created_at)
+  profile:profiles!clients_user_id_fkey (id, full_name, email, phone, status, avatar_url, created_at, account_origin)
 `
 
 export async function fetchClients() {
@@ -77,8 +77,8 @@ export async function saveClientDetails(client, form) {
   return ""
 }
 
-export async function setClientStatus(userId, nextStatus, currentStatus) {
-  return applyAccountStatus(userId, currentStatus, nextStatus)
+export async function setClientStatus(userId, nextStatus, currentStatus, reason) {
+  return applyAccountStatus(userId, currentStatus, nextStatus, reason)
 }
 
 export async function fetchProjectCounts() {
