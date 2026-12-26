@@ -2,6 +2,8 @@
 -- Run this whole script once, as postgres, on freelance_crm_concurrency_test.
 -- It has no COMMIT. The last statement is ROLLBACK.
 -- Fixture writes run as postgres with cleared JWT claims.
+-- Disposable fixture audit rows are removed before privileged profile deletion
+-- so Phase 11 lifecycle recording does not block the referential-integrity checks.
 -- Do not run it against the working postgres database or a hosted project.
 
 begin;
@@ -21,6 +23,7 @@ begin
     or to_regclass('auth.users') is null
     or to_regclass('public.projects') is null
     or to_regclass('public.notifications') is null
+    or to_regclass('public.account_lifecycle_audit') is null
   then
     raise exception 'A required table is missing.';
   end if;
@@ -588,6 +591,9 @@ begin
     raise exception 'Privileged profile deletion must run as postgres with no user id.';
   end if;
 
+  delete from public.account_lifecycle_audit
+  where target_user_id in (ids.client_delete, ids.developer_delete, ids.employer_delete)
+     or actor_user_id in (ids.client_delete, ids.developer_delete, ids.employer_delete);
   delete from public.profiles where id = ids.client_delete;
   delete from public.profiles where id = ids.developer_delete;
   delete from public.profiles where id = ids.employer_delete;
@@ -899,6 +905,9 @@ begin
     'The legitimate grant was not created after profile creation.'
   );
 
+  delete from public.account_lifecycle_audit
+  where target_user_id = ids.auth_new_id
+     or actor_user_id = ids.auth_new_id;
   delete from auth.users where id = ids.auth_new_id;
 
   perform pg_temp.record_result(
@@ -999,6 +1008,9 @@ begin
     '', '', '', ''
   );
 
+  delete from public.account_lifecycle_audit
+  where target_user_id = ids.missing_profile_id
+     or actor_user_id = ids.missing_profile_id;
   delete from public.profiles where id = ids.missing_profile_id;
 
   select * into try_row from pg_temp.try_dml(
@@ -1138,6 +1150,9 @@ begin
     raise exception 'The recipient trigger was not restored before the legacy behavioral assertion.';
   end if;
 
+  delete from public.account_lifecycle_audit
+  where target_user_id = ids.legacy_id
+     or actor_user_id = ids.legacy_id;
   delete from public.profiles where id = ids.legacy_id;
 
   perform pg_temp.record_result(

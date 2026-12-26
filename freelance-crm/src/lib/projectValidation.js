@@ -136,6 +136,57 @@ export function atomicSaveArguments(projectId, form, snapshot) {
   }
 }
 
+export function suggestedLeadClientId(lead) {
+  return lead?.client_user_id || ""
+}
+
+export function projectClientDecision({ mode, originalClientUserId, originalLeadId, form, lead }) {
+  const selectedClient = normalizeAssociationId(form?.clientUserId)
+  const suggestedClient = normalizeAssociationId(suggestedLeadClientId(lead))
+  const originalClient = normalizeAssociationId(originalClientUserId)
+  const selectedLeadId = form?.leadId == null || form.leadId === "" ? null : String(form.leadId)
+  const previousLeadId = originalLeadId == null || originalLeadId === "" ? null : String(originalLeadId)
+  const leadChanged = mode === "edit" && selectedLeadId !== previousLeadId
+  const clientChanged = selectedClient !== originalClient
+  const introducesMismatch = Boolean(suggestedClient) && selectedClient !== suggestedClient
+  const previouslyMismatched = Boolean(suggestedClient) && originalClient !== suggestedClient && !leadChanged
+  const newlyIntroducedMismatch = introducesMismatch && (mode === "create" || clientChanged || leadChanged) && !previouslyMismatched
+
+  if (mode === "create" && selectedClient) {
+    return {
+      needsConfirmation: true,
+      kind: selectedClient === suggestedClient ? "link_suggested" : "link_selected",
+      suggestedClient,
+      selectedClient,
+    }
+  }
+
+  if (newlyIntroducedMismatch) {
+    return {
+      needsConfirmation: true,
+      kind: "mismatch",
+      suggestedClient,
+      selectedClient,
+    }
+  }
+
+  if (mode === "edit" && clientChanged && selectedClient) {
+    return {
+      needsConfirmation: true,
+      kind: "reassign",
+      suggestedClient,
+      selectedClient,
+    }
+  }
+
+  return {
+    needsConfirmation: false,
+    kind: selectedClient ? "unchanged_or_allowed" : "unlinked",
+    suggestedClient,
+    selectedClient,
+  }
+}
+
 export function leadLabel(lead) {
   return [lead?.name, lead?.company_name].filter(Boolean).join(" · ") || `Lead ${lead?.id}`
 }

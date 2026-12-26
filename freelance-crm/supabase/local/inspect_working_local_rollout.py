@@ -808,7 +808,17 @@ def evaluate_historical(catalog: dict, findings: list[dict]) -> str:
         (
             "project_lead_client_mismatches",
             "WARNING",
-            "A project client differs from the converted lead client link. Installation does not reassign it.",
+            "A converted lead and project client association need administrator review. This is not classified as confirmed corruption, and installation does not reassign it.",
+        ),
+        (
+            "converted_lead_unassigned_projects",
+            "WARNING",
+            "A converted lead has an unassigned project. Linking requires explicit administrator confirmation.",
+        ),
+        (
+            "converted_lead_different_client_projects",
+            "WARNING",
+            "A project is linked to a different client than its converted lead. No persisted intent record exists, so the difference requires review.",
         ),
     )
     status = "PASS"

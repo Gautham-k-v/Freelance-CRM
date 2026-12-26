@@ -62,7 +62,7 @@ class ParseModeTests(unittest.TestCase):
                     "--atomic-project-save",
                 ]
             ),
-            (True, True, True, True, False),
+            (True, True, True, True, False, False),
         )
 
     def test_02_postinstall_atomic_mode_is_accepted(self):
@@ -75,8 +75,33 @@ class ParseModeTests(unittest.TestCase):
                     "--atomic-project-save-installed",
                 ]
             ),
-            (True, True, True, False, True),
+            (True, True, True, False, True, False),
         )
+
+    def test_02b_relationship_integrity_installed_mode_is_accepted(self):
+        self.assertEqual(
+            COMPARE.parse_mode(
+                [
+                    "--hardened",
+                    "--profile-grant-integrity",
+                    "--profile-eligibility-concurrency",
+                    "--atomic-project-save-installed",
+                    "--relationship-integrity-installed",
+                ]
+            ),
+            (True, True, True, False, True, True),
+        )
+
+    def test_02c_relationship_mode_requires_installed_atomic_save(self):
+        with self.assertRaises(COMPARE.CatalogError):
+            COMPARE.parse_mode(
+                [
+                    "--hardened",
+                    "--profile-grant-integrity",
+                    "--profile-eligibility-concurrency",
+                    "--relationship-integrity-installed",
+                ]
+            )
 
     def test_03_combined_atomic_modes_are_rejected(self):
         with self.assertRaises(COMPARE.CatalogError):
@@ -200,6 +225,119 @@ class PostinstallAtomicSaveTests(unittest.TestCase):
         self.assertIn("reviewed_body", source)
         self.assertIn("atomic_save_row_issues", source)
         self.assertNotIn("return []", source.split("if not source_rows", 1)[0])
+
+
+REVIEWED_RELATIONSHIP_BODIES = COMPARE.reviewed_relationship_bodies()
+
+
+def approved_relationship_row(signature: str, **overrides) -> dict:
+    spec = COMPARE.relationship_row_spec(signature)
+    name = signature.split("(", 1)[0]
+    row = {
+        "name": name,
+        "signature": signature,
+        "owner": "postgres",
+        "security_definer": True,
+        "config": [COMPARE.HARDENED_SEARCH_PATH_CONFIG],
+        "volatility": spec["volatility"],
+        "definition": (
+            "CREATE FUNCTION "
+            + name
+            + "() LANGUAGE plpgsql AS $function$"
+            + REVIEWED_RELATIONSHIP_BODIES[signature]
+            + "$function$"
+        ),
+        "argument_names": list(spec["argument_names"]),
+        "return_type": spec["return_type"],
+        "execute": COMPARE.expected_hardened_execute(),
+    }
+    row.update(overrides)
+    return row
+
+
+def relationship_catalog(*signatures: str) -> dict:
+    chosen = signatures or COMPARE.RELATIONSHIP_SIGNATURES
+    return catalog_with(*[approved_relationship_row(signature) for signature in chosen])
+
+
+class RelationshipIntegrityCatalogTests(unittest.TestCase):
+    def test_15_unapproved_mode_rejects_working_relationship_functions(self):
+        source = relationship_catalog()
+        dest = catalog_with()
+        issues = COMPARE.reject_unapproved_relationship_integrity(source, dest)
+        self.assertIn(
+            "working database contains an unexpected Phase 12 relationship function",
+            issues,
+        )
+
+    def test_16_installed_mode_requires_working_relationship_functions(self):
+        source = catalog_with()
+        dest = relationship_catalog()
+        issues = COMPARE.validate_installed_relationship_integrity(
+            source, dest, REVIEWED_RELATIONSHIP_BODIES
+        )
+        self.assertIn(
+            f"working database is missing {COMPARE.REVIEW_PROJECTS_SIGNATURE}",
+            issues,
+        )
+
+    def test_17_installed_mode_accepts_approved_definitions(self):
+        catalog = relationship_catalog()
+        self.assertEqual(
+            COMPARE.validate_installed_relationship_integrity(
+                catalog, catalog, REVIEWED_RELATIONSHIP_BODIES
+            ),
+            [],
+        )
+
+    def test_18_installed_mode_rejects_working_execute_mismatch(self):
+        execute = COMPARE.expected_hardened_execute()
+        execute["anon"] = True
+        source = catalog_with(
+            approved_relationship_row(COMPARE.REVIEW_PROJECTS_SIGNATURE, execute=execute),
+            approved_relationship_row(COMPARE.LINK_PROJECTS_SIGNATURE),
+            approved_relationship_row(COMPARE.CREATE_PROJECT_SIGNATURE),
+        )
+        dest = relationship_catalog()
+        issues = COMPARE.validate_installed_relationship_integrity(
+            source, dest, REVIEWED_RELATIONSHIP_BODIES
+        )
+        self.assertTrue(
+            any(
+                "relationship working database EXECUTE differs: "
+                + COMPARE.REVIEW_PROJECTS_SIGNATURE
+                + " anon=True" in issue
+                for issue in issues
+            )
+        )
+
+    def test_19_installed_mode_rejects_body_mismatch(self):
+        source = catalog_with(
+            approved_relationship_row(
+                COMPARE.LINK_PROJECTS_SIGNATURE,
+                definition=(
+                    "CREATE FUNCTION public.link_lead_unassigned_projects() "
+                    "LANGUAGE plpgsql AS $function$BEGIN RETURN 0; END;$function$"
+                ),
+            ),
+            approved_relationship_row(COMPARE.REVIEW_PROJECTS_SIGNATURE),
+            approved_relationship_row(COMPARE.CREATE_PROJECT_SIGNATURE),
+        )
+        dest = relationship_catalog()
+        issues = COMPARE.validate_installed_relationship_integrity(
+            source, dest, REVIEWED_RELATIONSHIP_BODIES
+        )
+        self.assertIn(
+            "relationship working database body differs from the reviewed source: "
+            + COMPARE.LINK_PROJECTS_SIGNATURE,
+            issues,
+        )
+
+    def test_20_hardened_insert_expectation_changes_only_in_relationship_mode(self):
+        source = inspect.getsource(COMPARE.validate_hardened_destination)
+        self.assertIn('"insert": not relationship_integrity_installed', source)
+        self.assertIn("DENIED_INSERT_COLUMNS", source)
+        self.assertIn("APPROVED_INSERT_COLUMNS", source)
 
 
 if __name__ == "__main__":

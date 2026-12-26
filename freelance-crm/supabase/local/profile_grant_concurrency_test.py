@@ -861,6 +861,7 @@ $cleanup_guard$;
 DELETE FROM public.clients WHERE user_id IN ({user_list});
 DELETE FROM public.employees WHERE user_id IN ({user_list});
 DELETE FROM public.employers WHERE user_id IN ({user_list});
+DELETE FROM public.account_lifecycle_audit WHERE target_user_id IN ({user_list}) OR actor_user_id IN ({user_list});
 DELETE FROM public.profiles WHERE id IN ({user_list});
 DELETE FROM auth.users
 WHERE id IN ({user_list});
@@ -1011,11 +1012,19 @@ def grant_insert_sql(user_id: str, project_id: int) -> str:
 
 
 def profile_delete_sql(user_id: str) -> str:
-    return f"DELETE FROM public.profiles WHERE id = {sql_uuid(user_id)};"
+    return (
+        "DELETE FROM public.account_lifecycle_audit "
+        f"WHERE target_user_id = {sql_uuid(user_id)} OR actor_user_id = {sql_uuid(user_id)}; "
+        f"DELETE FROM public.profiles WHERE id = {sql_uuid(user_id)};"
+    )
 
 
 def auth_delete_sql(user_id: str) -> str:
-    return f"DELETE FROM auth.users WHERE id = {sql_uuid(user_id)};"
+    return (
+        "DELETE FROM public.account_lifecycle_audit "
+        f"WHERE target_user_id = {sql_uuid(user_id)} OR actor_user_id = {sql_uuid(user_id)}; "
+        f"DELETE FROM auth.users WHERE id = {sql_uuid(user_id)};"
+    )
 
 
 def guarded_sql(project_id: int, expected_client: str | None, target_client: str) -> str:
@@ -1157,6 +1166,8 @@ class Harness:
             "'authenticated_client_update', has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'UPDATE'),"
             "'authenticated_name_update', has_column_privilege('authenticated', 'public.projects', 'name', 'UPDATE'),"
             "'authenticated_insert', has_table_privilege('authenticated', 'public.projects', 'INSERT'),"
+            "'authenticated_name_insert', has_column_privilege('authenticated', 'public.projects', 'name', 'INSERT'),"
+            "'authenticated_client_insert', has_column_privilege('authenticated', 'public.projects', 'client_user_id', 'INSERT'),"
             "'approved', json_build_object("
             + ", ".join(
                 f"{sql_literal(column)}, has_column_privilege('authenticated', 'public.projects', {sql_literal(column)}, 'UPDATE')"
@@ -1222,8 +1233,10 @@ class Harness:
             raise HarnessError("safety", "authenticated still has table-level UPDATE on public.projects.")
         if privileges.get("authenticated_client_update") is not False:
             raise HarnessError("safety", "authenticated can still UPDATE public.projects.client_user_id.")
-        if privileges.get("authenticated_name_update") is not True or privileges.get("authenticated_insert") is not True:
+        if privileges.get("authenticated_name_update") is not True or privileges.get("authenticated_name_insert") is not True:
             raise HarnessError("safety", "authenticated lost ordinary project UPDATE or INSERT.")
+        if privileges.get("authenticated_insert") is not False or privileges.get("authenticated_client_insert") is not False:
+            raise HarnessError("safety", "authenticated can still INSERT public.projects.client_user_id.")
         missing_ordinary = [
             column
             for column in APPROVED_UPDATE_COLUMNS

@@ -72,9 +72,23 @@ export async function fetchLeadLabel(leadId) {
 
 export async function createProject(form) {
   if (!supabase) return { ok: false, message: "Supabase is not connected." }
-  const { data, error } = await supabase.from("projects").insert(projectPayload(form)).select("id").single()
-  if (error) return { ok: false, message: saveProblem(error) }
-  return { ok: true, id: data.id, message: "" }
+  const payload = projectPayload(form)
+  const { data, error } = await supabase.rpc("create_project_atomic", {
+    project_name: payload.name,
+    project_lead_id: payload.lead_id,
+    project_budget: payload.budget,
+    project_description: payload.description,
+    project_status: payload.status,
+    project_start_date: payload.start_date,
+    project_deadline: payload.deadline,
+    project_scope: payload.scope,
+    target_client_id: payload.client_user_id,
+    target_employer_id: payload.employer_user_id,
+  })
+  if (error) return { ok: false, message: createProblem(error) }
+  const createdId = Number(data)
+  if (!Number.isInteger(createdId)) return { ok: false, message: "The project could not be saved." }
+  return { ok: true, id: createdId, message: "" }
 }
 
 export async function updateProject(projectId, form, snapshot) {
@@ -103,6 +117,19 @@ function saveProblem(error) {
   if (error.code === "23514" || /progress/i.test(text)) return "Progress must be a whole number from 0 to 100."
   if (error.code === "42501") return "This admin account cannot save projects."
   return "The project could not be saved."
+}
+
+function createProblem(error) {
+  const message = String(error?.message || "")
+  if (/could not find the function|schema cache/i.test(message)) {
+    return "Atomic project creation is not installed yet."
+  }
+  if (/active admin|sign in before creating/i.test(message)) return "This admin account cannot save projects."
+  if (/Choose a client account|active client|client association/i.test(message)) {
+    return "The selected client cannot be linked to this project."
+  }
+  if (/employer account/i.test(message)) return message
+  return atomicSaveProblem(error)
 }
 
 function atomicSaveProblem(error) {
