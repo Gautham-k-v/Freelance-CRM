@@ -52,9 +52,12 @@ export async function saveEmployerDetails(employer, form) {
     phone: form.phone.trim() || null,
   }
   const nextStatus = storedAccountStatus(employer.profile?.status, form.status)
-  if (nextStatus) profileFields.status = nextStatus
   const profileUpdate = await supabase.from("profiles").update(profileFields).eq("id", employer.user_id)
   if (profileUpdate.error) return accountStatusError(profileUpdate.error) || "The profile could not be saved."
+  if (nextStatus) {
+    const statusMessage = await applyAccountStatus(employer.user_id, employer.profile?.status, nextStatus)
+    if (statusMessage) return statusMessage
+  }
 
   const employerUpdate = await supabase
     .from("employers")

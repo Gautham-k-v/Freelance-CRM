@@ -150,7 +150,7 @@ export async function resendPendingInvite(admin, caller, userId, expectedRole, d
 
   const profileRead = await caller
     .from("profiles")
-    .select("id, email, full_name, role, status")
+    .select("id, email, full_name, role, status, account_origin")
     .eq("id", userId)
     .maybeSingle()
   if (profileRead.error || !profileRead.data) {
@@ -158,6 +158,9 @@ export async function resendPendingInvite(admin, caller, userId, expectedRole, d
   }
   const profile = profileRead.data
   if (profile.role !== expectedRole) return { status: 403, error: deniedMessage }
+  if (profile.account_origin === "public") {
+    return { status: 409, error: "Public registrations cannot receive an invitation resend." }
+  }
   if (profile.status !== "pending_approval") {
     return { status: 409, error: "Only a pending invitation can be resent." }
   }
