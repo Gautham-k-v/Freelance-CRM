@@ -85,10 +85,12 @@ export function AuthProvider({ children }) {
         try {
           const storedRole = pendingGoogle
           const storedIntent = sessionStorage.getItem("crm-google-intent") || ""
+          const storedIntentSecret = sessionStorage.getItem("crm-google-intent-secret") || ""
           const storedMode = sessionStorage.getItem("crm-google-mode") === "register" ? "register" : "login"
           if (storedMode === "register") {
             const completed = await completeGoogleRegistration({
               intentId: storedIntent,
+              intentSecret: storedIntentSecret,
               role: storedRole,
             })
             if (completed.error) {
@@ -206,13 +208,14 @@ export function AuthProvider({ children }) {
       if (!userId) return "Google sign-in did not create a session."
 
       if (stored.mode === "register") {
-        if (!isPublicSignupRole(stored.role) || !stored.intentId) {
+        if (!isPublicSignupRole(stored.role) || !stored.intentId || !stored.intentSecret) {
           await supabase.auth.signOut()
           clearGoogleAttempt()
           return "Public Google registration is available only for developer and employer accounts."
         }
         const completed = await completeGoogleRegistration({
           intentId: stored.intentId,
+          intentSecret: stored.intentSecret,
           role: stored.role,
         })
         if (completed.error) {
@@ -242,10 +245,10 @@ export function AuthProvider({ children }) {
       return ""
     }
 
-    async function signInWithGoogle({ expectedRole, remember = true, mode = "login", intentId = "" }) {
+    async function signInWithGoogle({ expectedRole, remember = true, mode = "login", intentId = "", intentSecret = "" }) {
       if (!supabase) return getSupabaseConfigError() || "Supabase client was not created."
       if (mode === "register") {
-        if (!isPublicSignupRole(expectedRole) || !intentId) {
+        if (!isPublicSignupRole(expectedRole) || !intentId || !intentSecret) {
           return "Public Google registration is available only for developer and employer accounts."
         }
       } else if (!isLoginRole(expectedRole)) {
@@ -255,7 +258,7 @@ export function AuthProvider({ children }) {
       setGoogleReturnError("")
       try {
         localStorage.setItem("crm-auth-remember", remember ? "1" : "0")
-        rememberGoogleAttempt({ role: expectedRole, intentId, mode })
+        rememberGoogleAttempt({ role: expectedRole, intentId, intentSecret, mode })
         const { error } = await supabase.auth.signInWithOAuth({
           provider: "google",
           options: {
@@ -273,11 +276,11 @@ export function AuthProvider({ children }) {
       }
     }
 
-    async function signInWithGoogleIdToken({ credential, nonce, expectedRole, remember = true, mode = "login", intentId = "" }) {
+    async function signInWithGoogleIdToken({ credential, nonce, expectedRole, remember = true, mode = "login", intentId = "", intentSecret = "" }) {
       if (!supabase) return getSupabaseConfigError() || "Supabase client was not created."
       if (!credential) return "Google sign-in was cancelled."
       if (mode === "register") {
-        if (!isPublicSignupRole(expectedRole) || !intentId) {
+        if (!isPublicSignupRole(expectedRole) || !intentId || !intentSecret) {
           return "Public Google registration is available only for developer and employer accounts."
         }
       } else if (!isLoginRole(expectedRole)) {
@@ -287,7 +290,7 @@ export function AuthProvider({ children }) {
       setGoogleReturnError("")
       try {
         localStorage.setItem("crm-auth-remember", remember ? "1" : "0")
-        rememberGoogleAttempt({ role: expectedRole, intentId, mode })
+        rememberGoogleAttempt({ role: expectedRole, intentId, intentSecret, mode })
         const { error } = await supabase.auth.signInWithIdToken({
           provider: "google",
           token: credential,

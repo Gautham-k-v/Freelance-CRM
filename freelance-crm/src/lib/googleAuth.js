@@ -4,6 +4,7 @@ import { isPublicSignupRole } from "./registerApi.js"
 
 const GOOGLE_ROLE_KEY = "crm-google-role"
 const GOOGLE_INTENT_KEY = "crm-google-intent"
+const GOOGLE_INTENT_SECRET_KEY = "crm-google-intent-secret"
 const GOOGLE_MODE_KEY = "crm-google-mode"
 const GOOGLE_PROMPT_KEY = "crm-google-prompted"
 const GOOGLE_ERROR_KEY = "crm-google-error"
@@ -16,22 +17,25 @@ export function googleAuthConfigured() {
   return Boolean(googleClientId())
 }
 
-export function rememberGoogleAttempt({ role, intentId = "", mode = "login" }) {
+export function rememberGoogleAttempt({ role, intentId = "", intentSecret = "", mode = "login" }) {
   if (typeof sessionStorage === "undefined") return
   if (isLoginRole(role)) sessionStorage.setItem(GOOGLE_ROLE_KEY, role)
   else sessionStorage.removeItem(GOOGLE_ROLE_KEY)
   if (intentId) sessionStorage.setItem(GOOGLE_INTENT_KEY, intentId)
   else sessionStorage.removeItem(GOOGLE_INTENT_KEY)
+  if (intentSecret) sessionStorage.setItem(GOOGLE_INTENT_SECRET_KEY, intentSecret)
+  else sessionStorage.removeItem(GOOGLE_INTENT_SECRET_KEY)
   sessionStorage.setItem(GOOGLE_MODE_KEY, mode === "register" ? "register" : "login")
 }
 
 export function storedGoogleAttempt() {
   if (typeof sessionStorage === "undefined") {
-    return { role: "", intentId: "", mode: "login" }
+    return { role: "", intentId: "", intentSecret: "", mode: "login" }
   }
   return {
     role: sessionStorage.getItem(GOOGLE_ROLE_KEY) || "",
     intentId: sessionStorage.getItem(GOOGLE_INTENT_KEY) || "",
+    intentSecret: sessionStorage.getItem(GOOGLE_INTENT_SECRET_KEY) || "",
     mode: sessionStorage.getItem(GOOGLE_MODE_KEY) === "register" ? "register" : "login",
   }
 }
@@ -40,6 +44,7 @@ export function clearGoogleAttempt() {
   if (typeof sessionStorage === "undefined") return
   sessionStorage.removeItem(GOOGLE_ROLE_KEY)
   sessionStorage.removeItem(GOOGLE_INTENT_KEY)
+  sessionStorage.removeItem(GOOGLE_INTENT_SECRET_KEY)
   sessionStorage.removeItem(GOOGLE_MODE_KEY)
 }
 
@@ -111,10 +116,11 @@ export async function startGoogleRegistration(role) {
   return callRegisterAccount({ action: "start_google_registration", role })
 }
 
-export async function completeGoogleRegistration({ intentId, role, fullName, designation, companyName }) {
+export async function completeGoogleRegistration({ intentId, intentSecret, role, fullName, designation, companyName }) {
   return callRegisterAccount({
     action: "complete_google_registration",
     intentId,
+    intentSecret,
     role,
     fullName,
     designation,

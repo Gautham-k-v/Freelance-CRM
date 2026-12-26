@@ -43,6 +43,7 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
             setBusy(true)
             setError("")
             let intentId = ""
+            let intentSecret = ""
             if (mode === "register") {
               if (!isPublicSignupRole(role)) {
                 setBusy(false)
@@ -50,12 +51,13 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
                 return
               }
               const startedIntent = await startGoogleRegistration(role)
-              if (startedIntent.error) {
+              if (startedIntent.error || !startedIntent.intentId || !startedIntent.intentSecret) {
                 setBusy(false)
-                setError(startedIntent.error)
+                setError(startedIntent.error || "Google registration could not be started.")
                 return
               }
               intentId = startedIntent.intentId
+              intentSecret = startedIntent.intentSecret
             }
             const message = await signInWithGoogleIdToken({
               credential: response.credential,
@@ -64,6 +66,7 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
               remember,
               mode,
               intentId,
+              intentSecret,
             })
             setBusy(false)
             if (message) setError(message)
@@ -95,6 +98,7 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
     setError("")
     setNotice("")
     let intentId = ""
+    let intentSecret = ""
     if (mode === "register") {
       if (!isPublicSignupRole(role)) {
         setBusy(false)
@@ -102,14 +106,15 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
         return
       }
       const startedIntent = await startGoogleRegistration(role)
-      if (startedIntent.error) {
+      if (startedIntent.error || !startedIntent.intentId || !startedIntent.intentSecret) {
         setBusy(false)
-        setError(startedIntent.error)
+        setError(startedIntent.error || "Google registration could not be started.")
         return
       }
       intentId = startedIntent.intentId
+      intentSecret = startedIntent.intentSecret
     }
-    const message = await signInWithGoogle({ expectedRole: role, remember, mode, intentId })
+    const message = await signInWithGoogle({ expectedRole: role, remember, mode, intentId, intentSecret })
     setBusy(false)
     if (message) setError(message)
   }
