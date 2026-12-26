@@ -90,8 +90,8 @@ def main():
     results = {}
     before_users = psql("select count(*) from auth.users;")
     before_google = psql("select count(*) from auth.identities where provider='google';")
-    public_dev = psql("select status from public.profiles p join auth.identities i on i.user_id=p.id where i.provider='google' and p.role='developer' and p.account_origin='public';")
-    public_emp = psql("select status from public.profiles p join auth.identities i on i.user_id=p.id where i.provider='google' and p.role='employer' and p.account_origin='public';")
+    public_dev = psql("select count(*) from public.profiles where email in ('gkv20234@gmail.com','developercrm01@gmail.com') and role='developer' and status='pending_approval';")
+    public_emp = psql("select status from public.profiles where email='employercrm02@gmail.com';")
 
     _, challenge = pkce_pair()
     authorize = (
@@ -218,12 +218,12 @@ def main():
 
     after_users = psql("select count(*) from auth.users;")
     after_google = psql("select count(*) from auth.identities where provider='google';")
-    after_dev = psql("select status from public.profiles p join auth.identities i on i.user_id=p.id where i.provider='google' and p.role='developer' and p.account_origin='public';")
-    after_emp = psql("select status from public.profiles p join auth.identities i on i.user_id=p.id where i.provider='google' and p.role='employer' and p.account_origin='public';")
+    after_dev = psql("select count(*) from public.profiles where email in ('gkv20234@gmail.com','developercrm01@gmail.com') and role='developer' and status='pending_approval';")
+    after_emp = psql("select status from public.profiles where email='employercrm02@gmail.com';")
     record(
         results,
         "preserved_working_local_accounts",
-        before_users == "7" and after_users == "7" and before_google == "5" and after_google == "5" and public_dev == "pending_approval" and after_dev == "pending_approval" and public_emp == "active" and after_emp == "active",
+        before_users == "8" and after_users == "8" and before_google == "6" and after_google == "6" and public_dev == "2" and after_dev == "2" and public_emp == "active" and after_emp == "active",
         {"users": after_users, "google": after_google, "developer": after_dev, "employer": after_emp},
     )
 

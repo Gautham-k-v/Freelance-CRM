@@ -128,6 +128,16 @@ def cleanup(emails):
     if not emails:
         return
     listed = ",".join("'" + email.replace("'", "") + "'" for email in emails)
+    ids = psql(f"select coalesce(string_agg(quote_literal(id::text), ','), '') from auth.users where email in ({listed});")
+    if ids:
+        subprocess.check_call(PSQL + ["-c", f"delete from public.notifications where recipient_user_id in ({ids}) or actor_user_id in ({ids});"])
+        subprocess.check_call(PSQL + ["-c", f"delete from public.account_lifecycle_audit where target_user_id in ({ids}) or actor_user_id in ({ids});"])
+        subprocess.check_call(PSQL + ["-c", f"delete from public.registration_setup_state where user_id in ({ids});"])
+        subprocess.check_call(PSQL + ["-c", f"delete from public.registration_otp_state where user_id in ({ids});"])
+        subprocess.check_call(PSQL + ["-c", f"delete from public.employees where user_id in ({ids});"])
+        subprocess.check_call(PSQL + ["-c", f"delete from public.employers where user_id in ({ids});"])
+        subprocess.check_call(PSQL + ["-c", f"delete from public.clients where user_id in ({ids});"])
+        subprocess.check_call(PSQL + ["-c", f"delete from public.profiles where id in ({ids});"])
     subprocess.check_call(PSQL + ["-c", f"delete from auth.users where email in ({listed});"])
 
 
@@ -275,14 +285,23 @@ def run_checks(stamp, emails, results, before_business):
         ast, admin_session = call("POST", f"{API}/auth/v1/token?grant_type=password", {"apikey": ANON, "Content-Type": "application/json"}, {"email": admin_email, "password": PASSWORD})
         admin_token = (admin_session or {}).get("access_token")
         if admin_token:
-            pst, _ = call(
-                "PATCH",
-                f"{API}/rest/v1/profiles?id=eq.{google_id}",
+            pst, pbody = call(
+                "POST",
+                f"{API}/rest/v1/rpc/admin_apply_account_status",
                 {**anon(admin_token), "Prefer": "return=representation"},
-                {"status": "active"},
+                {
+                    "p_user_id": google_id,
+                    "p_expected_status": "pending_approval",
+                    "p_new_status": "active",
+                },
             )
             after = psql(f"select status from public.profiles where id='{google_id}';")
-            record(results, "google_ready_account_can_be_approved", pst in (200, 204) and after == "active", {"status": pst, "profile": after, "kind": "database_fixture"})
+            record(
+                results,
+                "google_ready_account_can_be_approved",
+                pst == 200 and (pbody or {}).get("ok") is True and after == "active",
+                {"status": pst, "profile": after, "kind": "database_fixture"},
+            )
         else:
             record(results, "google_ready_account_can_be_approved", False, {"admin_signin": ast})
 
