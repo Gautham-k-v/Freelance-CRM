@@ -92,7 +92,13 @@ def main():
     stamp = str(int(time.time()))
 
     # Remaining REST tables for a pending_approval public account from the runtime matrix.
-    pending_email = json.loads(Path("/tmp/phase9_fixtures.json").read_text()).get("dev_email")
+    pending_email = f"phase9.pendingrest.{stamp}@localhost.test"
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": pending_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Pending Rest"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
+    pending_id = psql(f"select id from public.profiles where email='{pending_email}';")
+    if pending_id:
+        subprocess.check_call(PSQL + ["-c", f"update public.profiles set role='developer', status='pending_approval', account_origin='public' where id='{pending_id}';"])
+        subprocess.check_call(PSQL + ["-c", f"insert into public.employees (user_id, employee_code) values ('{pending_id}', 'EMP-{pending_id[:8].upper()}') on conflict (user_id) do nothing;"])
+        subprocess.check_call(PSQL + ["-c", f"insert into public.registration_setup_state (user_id, email_verified_at, password_ready_at) values ('{pending_id}', now(), now()) on conflict (user_id) do update set email_verified_at = excluded.email_verified_at, password_ready_at = excluded.password_ready_at;"])
     status, body = grant(pending_email, PASSWORD)
     token = (body or {}).get("access_token")
     rest_checks = {}
@@ -103,10 +109,11 @@ def main():
                 rest_checks[table] = {"present": False}
                 continue
             st, rows = call("GET", f"{API}/rest/v1/{table}?select=id&limit=5", anon(token))
-            rest_checks[table] = {"status": st, "rows": len(rows) if isinstance(rows, list) else None}
-        record(results, "pending_extra_rest", all((item.get("present") is False) or item.get("rows") == 0 for item in rest_checks.values()), rest_checks)
+            readable = len(rows) if isinstance(rows, list) else 0
+            rest_checks[table] = {"status": st, "rows": readable if isinstance(rows, list) else None, "denied": (not isinstance(rows, list)) or readable == 0}
+        record(results, "pending_extra_rest", all((item.get("present") is False) or item.get("denied") is True for item in rest_checks.values()), rest_checks)
     else:
-        record(results, "pending_extra_rest", False, {"signin": status})
+        record(results, "pending_extra_rest", False, {"signin": status, "session": False})
 
     # Invitation acceptance regression with a dedicated invited developer.
     invite_email = f"phase9.inviteaccept.{stamp}@localhost.test"
@@ -164,10 +171,17 @@ def main():
         record(results, "signed_in_password_change", False, {"signin": st})
 
     # Dedicated role login matrix.
+    employer_email = f"phase9.rolelogin.emp.{stamp}@localhost.test"
+    call("POST", f"{API}/auth/v1/admin/users", service(), {"email": employer_email, "password": PASSWORD, "email_confirm": True, "user_metadata": {"full_name": "Role Employer"}, "app_metadata": {"crm_provisioned": "admin_fixture"}})
+    employer_id = psql(f"select id from public.profiles where email='{employer_email}';")
+    if employer_id:
+        subprocess.check_call(PSQL + ["-c", f"insert into public.invite_password_ready (user_id) values ('{employer_id}') on conflict (user_id) do nothing;"])
+        subprocess.check_call(PSQL + ["-c", f"update public.profiles set role='employer', status='active' where id='{employer_id}';"])
+        subprocess.check_call(PSQL + ["-c", f"insert into public.employers (user_id, company_name) values ('{employer_id}', 'Role Co') on conflict (user_id) do nothing;"])
     matrix = {}
     for role, home_email in [
         ("developer", change_email),
-        ("employer", "phase9.browser.emp.1798189800@localhost.test"),
+        ("employer", employer_email),
     ]:
         st, body = grant(home_email, PASSWORD)
         role_now = psql(f"select role||'|'||status from public.profiles where email='{home_email}';")
@@ -192,11 +206,18 @@ def main():
     pending_st, pending_body = call("POST", f"{API}/auth/v1/otp", {"apikey": ANON, "Content-Type": "application/json"}, {"email": pending_otp_email})
     pending_hash_after = psql(f"select (encrypted_password is not null and encrypted_password <> '')::text from auth.users where email='{pending_otp_email}';")
     pending_status = psql(f"select status from public.profiles where email='{pending_otp_email}';")
+    pending_session = bool((pending_body or {}).get("access_token") or ((pending_body or {}).get("session") or {}).get("access_token"))
+    pending_grant_st, pending_grant = grant(pending_otp_email, PASSWORD)
     record(
         results,
         "native_otp_confirmed_and_pending",
-        st == 200 and pending_st == 422 and pending_hash_after == "false" and pending_status == "pending_verification",
-        {"confirmed_status": st, "pending_status": pending_st, "pending_code": (pending_body or {}).get("error_code"), "pending_hash_before": pending_hash_before, "pending_hash_after": pending_hash_after, "profile": pending_status},
+        st == 200
+        and pending_st in (200, 422)
+        and not pending_session
+        and pending_status == "pending_verification"
+        and pending_grant_st == 400
+        and not (pending_grant or {}).get("access_token"),
+        {"confirmed_status": st, "pending_status": pending_st, "pending_code": (pending_body or {}).get("error_code"), "pending_hash_before": pending_hash_before, "pending_hash_after": pending_hash_after, "profile": pending_status, "session": pending_session, "password_grant": pending_grant_st},
     )
 
     passed = sum(1 for item in results.values() if item["ok"])

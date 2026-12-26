@@ -24,6 +24,31 @@ class AuthPhase10GoogleContractTests(unittest.TestCase):
         self.assertIn("session_user", sql)
         self.assertIn("crm_provisioned", sql)
         self.assertIn("invited_at", sql)
+        self.assertIn("[auth.hook.before_user_created]", config)
+        self.assertIn("hook_guard_auth_user_created", sql)
+        self.assertIn("pg-functions://postgres/public/hook_guard_auth_user_created", config)
+        rollback = self.read("supabase/local/auth_phase10_google_rollback.sql")
+        self.assertIn("Native email registration is closed.", rollback)
+        self.assertIn("enable_signup = false", rollback)
+
+    def test_google_email_verification_requires_provider_claim(self):
+        sql = self.read("supabase/local/auth_phase10_google.sql")
+        fn = self.read("supabase/functions/register-account/index.ts")
+        self.assertIn("identities.identity_data -> 'email_verified' = 'true'::jsonb", sql)
+        self.assertNotIn("or users.email_confirmed_at is not null", sql.split("google_identity_is_verified")[1].split("alter function public.google_identity_is_verified")[0])
+        self.assertIn("identity?.identity_data?.email_verified === true", fn)
+        self.assertNotIn("verified_email", fn)
+        self.assertNotIn("return Boolean(user?.email_confirmed_at)", fn)
+
+    def test_google_registration_intents_require_transaction_proof(self):
+        sql = self.read("supabase/local/auth_phase10_google.sql")
+        fn = self.read("supabase/functions/register-account/index.ts")
+        self.assertIn("secret_hash", sql)
+        self.assertIn("consume_google_registration_intent", sql)
+        self.assertIn("intentSecret", fn)
+        self.assertIn("replay_same_user", sql)
+        self.assertIn("This account was rejected and cannot be reopened through Google registration.", fn)
+        self.assertIn("This account is inactive and cannot be reopened through Google registration.", fn)
 
     def test_google_only_readiness_does_not_fabricate_passwords(self):
         sql = self.read("supabase/local/auth_phase10_google.sql")

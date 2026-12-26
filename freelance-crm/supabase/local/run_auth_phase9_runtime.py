@@ -35,7 +35,8 @@ def env_value(path, key):
 
 ANON = env_value(APP / ".env.local", "VITE_SUPABASE_ANON_KEY")
 SERVICE = env_value(APP / "supabase/functions/.env.local", "SUPABASE_SERVICE_ROLE_KEY")
-FIXTURES = json.loads(Path("/tmp/phase9_fixtures.json").read_text())
+FIXTURE_PATH = Path("/tmp/phase9_fixtures.json")
+FIXTURES = json.loads(FIXTURE_PATH.read_text()) if FIXTURE_PATH.exists() else {}
 
 
 def psql(sql):
@@ -131,7 +132,11 @@ def record(results, name, ok, detail=None):
 def main():
     results = {}
     stamp = str(int(time.time()))
-    exp_email = FIXTURES["exp_email"]
+    exp_email = f"phase9.exp.{stamp}@localhost.test"
+    exp_status, exp_body = register({"action": "register", "role": "employer", "fullName": "Phase9 Exp", "email": exp_email, "companyName": "Phase9 Exp Co"})
+    if exp_status != 200 or (exp_body or {}).get("needsVerification") is not True:
+        raise SystemExit("expiry fixture registration failed")
+    FIXTURES.update({"exp_email": exp_email})
     dev_email = f"phase9.dev.{stamp}@localhost.test"
     emp_email = f"phase9.emp.{stamp}@localhost.test"
     status, body = register({"action": "register", "role": "developer", "fullName": "Phase9 Dev", "email": dev_email, "designation": "Engineer"})
@@ -330,8 +335,15 @@ def main():
     # pending verification sign-in and REST
     grant_status, grant = password_grant(exp_email, PASSWORD)
     vtoken = (grant or {}).get("access_token")
-    record(results, "signin_pending_verification", grant_status == 400 and ((grant or {}).get("error_code") == "email_not_confirmed" or "confirm" in str((grant or {}).get("msg") or "").lower()), {"status": grant_status, "error": (grant or {}).get("error_code") or (grant or {}).get("msg")})
+    refresh = (grant or {}).get("refresh_token")
+    error_code = (grant or {}).get("error_code") or (grant or {}).get("error") or (grant or {}).get("msg")
     still = psql(f"select status from public.profiles where email='{exp_email}';")
+    record(
+        results,
+        "signin_pending_verification",
+        grant_status == 400 and not vtoken and not refresh and error_code == "invalid_credentials" and still == "pending_verification",
+        {"status": grant_status, "error": error_code, "session": bool(vtoken), "account_status": still},
+    )
     if vtoken:
         st, body = rest(vtoken, "/rest/v1/projects?select=id&limit=5")
         rows = body if isinstance(body, list) else []
@@ -346,7 +358,8 @@ def main():
 
     # native signup still disabled
     st, body = call("POST", f"{API}/auth/v1/signup", {"apikey": ANON, "Content-Type": "application/json"}, {"email": f"phase9.native.{stamp}@localhost.test", "password": PASSWORD})
-    record(results, "native_signup_disabled", st in (400, 422, 500), {"status": st, "code": (body or {}).get("error_code") or (body or {}).get("msg")})
+    native_rows = psql(f"select count(*) from auth.users where email='phase9.native.{stamp}@localhost.test';")
+    record(results, "native_signup_disabled", st in (400, 403, 422, 500) and native_rows == "0", {"status": st, "code": (body or {}).get("error_code") or (body or {}).get("msg"), "rows": native_rows})
 
     # direct RPC without auth
     st, body = rest(None, "/rest/v1/rpc/complete_public_email_verification", method="POST", body={})
