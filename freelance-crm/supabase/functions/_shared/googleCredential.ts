@@ -73,9 +73,7 @@ export async function verifyGoogleIdToken(idToken, expectedNonce = "") {
 
   if (expectedNonce) {
     const hashed = await sha256Hex(expectedNonce)
-    if (payload?.nonce !== expectedNonce && payload?.nonce !== hashed) return { ok: false }
-  } else if (payload?.nonce) {
-    return { ok: false }
+    if (payload?.nonce !== hashed) return { ok: false }
   }
 
   return {

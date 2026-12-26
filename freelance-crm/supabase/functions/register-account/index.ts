@@ -405,6 +405,7 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
   }
   if (!intentId || !intentSecret) return json({ error: "Google registration is missing its trusted start request." }, 400)
   if (!idToken && !authCode) return json({ error: "Google registration needs a verified Google credential." }, 400)
+  if (idToken && !nonce) return json({ error: "Google registration needs a verified Google credential." }, 400)
 
   const key = await actorKey(request, `google-provision|${requestedRole}`)
   const limited = await consumeLimit(admin, "google_register", key, REGISTER_LIMIT, REGISTER_WINDOW)
@@ -431,6 +432,7 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
   if (!verified.ok) return json({ error: "Google registration needs a verified Google email." }, 403)
 
   let userId = await findAuthUserIdByEmail(admin, verified.email)
+  let createdNow = false
   if (!userId) {
     const created = await admin.auth.admin.createUser({
       email: verified.email,
@@ -439,21 +441,34 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
       app_metadata: { crm_provisioned: "google_registration", provider: "google", providers: ["google"] },
     })
     userId = created.data?.user?.id || ""
+    createdNow = Boolean(userId)
     if (created.error || !userId) {
       return json({ error: "Google registration could not create the account." }, 500)
     }
   }
 
+  async function abandonCreatedUser() {
+    if (createdNow && userId) await admin.auth.admin.deleteUser(userId)
+  }
+
   const { data: profile } = await admin.from("profiles").select("id, role, status, account_origin, email, full_name").eq("id", userId).maybeSingle()
-  if (!profile) return json({ error: "The account profile could not be loaded." }, 500)
+  if (!profile) {
+    await abandonCreatedUser()
+    return json({ error: "The account profile could not be loaded." }, 500)
+  }
   if (profile.role === "admin" || profile.role === "client" || profile.account_origin === "invite") {
+    await abandonCreatedUser()
     return json({ error: "This account cannot be claimed through public Google registration." }, 403)
   }
   if (profile.role && profile.role !== intent.role) {
+    await abandonCreatedUser()
     return json({ error: "This Google identity already belongs to a different account role." }, 409)
   }
   const blocked = lifecycleRefusal(profile)
-  if (blocked) return blocked
+  if (blocked) {
+    await abandonCreatedUser()
+    return blocked
+  }
 
   const consumed = await admin.rpc("consume_google_registration_intent", {
     p_id: intentId,
@@ -461,20 +476,28 @@ async function handleProvisionGoogleRegistration(admin, request, body) {
     p_role: intent.role,
     p_user: userId,
   })
-  if (consumed.error) return json({ error: "Google registration could not be completed." }, 500)
+  if (consumed.error) {
+    await abandonCreatedUser()
+    return json({ error: "Google registration could not be completed." }, 500)
+  }
   if (consumed.data === "proof" || consumed.data === "missing") {
+    await abandonCreatedUser()
     return json({ error: "Google registration is missing its trusted start request." }, 400)
   }
   if (consumed.data === "role") {
+    await abandonCreatedUser()
     return json({ error: "Public Google registration is available only for developer and employer accounts." }, 400)
   }
   if (consumed.data === "expired") {
+    await abandonCreatedUser()
     return json({ error: "That Google registration request has expired. Start again." }, 400)
   }
   if (consumed.data === "consumed") {
+    await abandonCreatedUser()
     return json({ error: "That Google registration request was already used." }, 409)
   }
   if (consumed.data !== "ok" && consumed.data !== "replay_same_user") {
+    await abandonCreatedUser()
     return json({ error: "Google registration could not be completed." }, 400)
   }
 
@@ -563,8 +586,11 @@ async function handleCompleteGoogleRegistration(admin, request, body) {
   if (latest.role && latest.role !== intent.role) {
     return json({ error: "This Google identity already belongs to a different account role." }, 409)
   }
-  if (latest.account_origin === "public" && latest.role === intent.role && (latest.status === "pending_approval" || latest.status === "pending_verification" || latest.status === "active")) {
-    return json({ ok: true, role: latest.role, status: latest.status, alreadyComplete: latest.status !== "pending_verification" })
+  if (latest.account_origin === "public" && latest.role === intent.role && latest.status === "pending_verification") {
+    return json({ error: "This email already has a password registration in progress." }, 409)
+  }
+  if (latest.account_origin === "public" && latest.role === intent.role && (latest.status === "pending_approval" || latest.status === "active")) {
+    return json({ ok: true, role: latest.role, status: latest.status, alreadyComplete: true })
   }
   if (latest.status === "active") {
     return json({ error: "This account is already active and cannot be changed through Google registration." }, 403)

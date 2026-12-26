@@ -59,8 +59,8 @@ function chosenStore() {
   return localStorage.getItem("crm-auth-remember") === "0" ? sessionStorage : localStorage
 }
 
-function shouldDetectPkceCallback(_url, params) {
-  return Boolean(params?.code)
+function shouldDetectImplicitCallback() {
+  return false
 }
 
 function createSupabaseClient() {
@@ -74,7 +74,7 @@ function createSupabaseClient() {
         persistSession: true,
         autoRefreshToken: true,
         flowType: "pkce",
-        detectSessionInUrl: shouldDetectPkceCallback,
+        detectSessionInUrl: shouldDetectImplicitCallback,
       },
     })
   } catch {

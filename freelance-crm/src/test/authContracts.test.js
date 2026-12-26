@@ -65,8 +65,8 @@ describe("authentication source contracts", () => {
     expect(client).toContain("persistSession: true")
     expect(client).toContain("autoRefreshToken: true")
     expect(client).toContain('flowType: "pkce"')
-    expect(client).toContain("detectSessionInUrl: shouldDetectPkceCallback")
-    expect(client).toContain("params?.code")
+    expect(client).toContain("detectSessionInUrl: shouldDetectImplicitCallback")
+    expect(client).toContain("return false")
     expect(client).toContain('localStorage.getItem("crm-auth-remember") === "0" ? sessionStorage : localStorage')
   })
 

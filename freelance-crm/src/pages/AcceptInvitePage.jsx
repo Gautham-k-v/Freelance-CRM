@@ -28,9 +28,26 @@ export default function AcceptInvitePage() {
     const tokens = inviteHashSession()
     if (!tokens || !supabase) return undefined
     let active = true
-    supabase.auth.setSession(tokens).then(({ error: sessionError }) => {
+    supabase.auth.setSession(tokens).then(async ({ data, error: sessionError }) => {
       if (!active) return
-      if (sessionError) {
+      if (sessionError || !data.session?.user?.id) {
+        setLinkError("This invitation link is invalid or has already been used.")
+        setInviteReady(true)
+        return
+      }
+      const { data: inviteProfile } = await supabase
+        .from("profiles")
+        .select("role, status, account_origin")
+        .eq("id", data.session.user.id)
+        .maybeSingle()
+      const invitedProfile = Boolean(
+        inviteProfile?.status === "pending_approval"
+        && INVITED_ROLES.includes(inviteProfile.role)
+        && inviteProfile.account_origin !== "public",
+      )
+      if (!invitedProfile) {
+        await supabase.auth.signOut()
+        if (!active) return
         setLinkError("This invitation link is invalid or has already been used.")
         setInviteReady(true)
         return
