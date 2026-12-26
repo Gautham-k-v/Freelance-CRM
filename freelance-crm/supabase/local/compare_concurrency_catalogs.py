@@ -7,7 +7,10 @@ the environment, and it never connects to a hosted project.
 --atomic-project-save remains the pre-install mode: the working database must
 not contain save_project_atomic. --atomic-project-save-installed is the
 explicit post-install mode: the working database must contain the approved
-save_project_atomic definition.
+save_project_atomic definition. --relationship-integrity-installed is the
+explicit Phase 12 post-install mode: both databases must contain the approved
+lead-project linking RPCs, atomic project creation, and the project INSERT
+column restrictions.
 """
 
 from __future__ import annotations
@@ -29,6 +32,8 @@ HARDENING_SQL = SCRIPT_DIR / "project_client_write_security.sql"
 ELIGIBILITY_SQL = SCRIPT_DIR / "project_client_eligibility.sql"
 CONCURRENCY_SQL = SCRIPT_DIR / "project_client_eligibility_concurrency.sql"
 ATOMIC_SAVE_SQL = SCRIPT_DIR / "save_project_atomic.sql"
+LEAD_PROJECT_LINKING_SQL = SCRIPT_DIR / "lead_project_client_linking.sql"
+CREATE_PROJECT_ATOMIC_SQL = SCRIPT_DIR / "create_project_atomic.sql"
 HARDENED_SEARCH_PATH = "pg_catalog, public, pg_temp"
 HARDENED_SEARCH_PATH_CONFIG = "search_path=" + HARDENED_SEARCH_PATH
 ELIGIBILITY_SIGNATURE = "public.projects_guard_client_eligibility()"
@@ -102,6 +107,87 @@ APPROVED_SELECT_COLUMNS = (
 DENIED_SELECT_COLUMNS = (
     "budget",
     "lead_id",
+)
+
+APPROVED_INSERT_COLUMNS = (
+    "lead_id",
+    "name",
+    "description",
+    "budget",
+    "status",
+    "start_date",
+    "deadline",
+    "assigned_to",
+    "employer_user_id",
+    "developer_user_id",
+    "scope",
+)
+
+DENIED_INSERT_COLUMNS = (
+    "client_user_id",
+    "progress",
+    "id",
+    "created_at",
+    "updated_at",
+)
+
+REVIEW_PROJECTS_NAME = "public.review_converted_lead_projects"
+LINK_PROJECTS_NAME = "public.link_lead_unassigned_projects"
+CREATE_PROJECT_NAME = "public.create_project_atomic"
+REVIEW_PROJECTS_SIGNATURE = "public.review_converted_lead_projects(integer)"
+LINK_PROJECTS_SIGNATURE = (
+    "public.link_lead_unassigned_projects(integer,uuid,integer[])"
+)
+CREATE_PROJECT_SIGNATURE = (
+    "public.create_project_atomic(text,integer,numeric,text,text,date,date,text,uuid,uuid)"
+)
+RELATIONSHIP_FUNCTION_NAMES = (
+    REVIEW_PROJECTS_NAME,
+    LINK_PROJECTS_NAME,
+    CREATE_PROJECT_NAME,
+)
+RELATIONSHIP_SIGNATURES = (
+    REVIEW_PROJECTS_SIGNATURE,
+    LINK_PROJECTS_SIGNATURE,
+    CREATE_PROJECT_SIGNATURE,
+)
+REVIEW_PROJECTS_ARGUMENT_NAMES = (
+    "target_lead_id",
+    "lead_id",
+    "lead_name",
+    "lead_client_user_id",
+    "client_full_name",
+    "client_status",
+    "client_eligible",
+    "project_id",
+    "project_name",
+    "project_status",
+    "project_client_user_id",
+    "link_state",
+    "eligible_for_linking",
+)
+LINK_PROJECTS_ARGUMENT_NAMES = (
+    "target_lead_id",
+    "expected_client_id",
+    "target_project_ids",
+)
+CREATE_PROJECT_ARGUMENT_NAMES = (
+    "project_name",
+    "project_lead_id",
+    "project_budget",
+    "project_description",
+    "project_status",
+    "project_start_date",
+    "project_deadline",
+    "project_scope",
+    "target_client_id",
+    "target_employer_id",
+)
+REVIEW_PROJECTS_RETURN_TYPE = (
+    "TABLE(lead_id integer, lead_name text, lead_client_user_id uuid, "
+    "client_full_name text, client_status text, client_eligible boolean, "
+    "project_id integer, project_name text, project_status text, "
+    "project_client_user_id uuid, link_state text, eligible_for_linking boolean)"
 )
 
 RPC_NAMES = (
@@ -200,7 +286,7 @@ SENSITIVE_SETTING_MARKERS = (
 
 TABLE_LIST_SQL = ", ".join(f"('{schema}', '{table}')" for schema, table in COMPARED_TABLES)
 POLICY_TABLE_LIST_SQL = ", ".join(f"('{schema}', '{table}')" for schema, table in POLICY_TABLES)
-CATALOG_FUNCTION_NAMES = REQUIRED_FUNCTIONS + (ATOMIC_SAVE_NAME,)
+CATALOG_FUNCTION_NAMES = REQUIRED_FUNCTIONS + (ATOMIC_SAVE_NAME,) + RELATIONSHIP_FUNCTION_NAMES
 FUNCTION_LIST_SQL = ", ".join(f"'{name}'" for name in CATALOG_FUNCTION_NAMES)
 
 PUBLIC_TABLE_PRIVILEGE_SQL = """
@@ -1001,6 +1087,179 @@ def without_atomic_save_functions(functions: dict) -> dict:
     }
 
 
+def without_relationship_functions(functions: dict) -> dict:
+    prefixes = tuple(name + "(" for name in RELATIONSHIP_FUNCTION_NAMES)
+    return {
+        key: value
+        for key, value in functions.items()
+        if not key.startswith(prefixes)
+    }
+
+
+def relationship_functions(catalog: dict) -> list[dict]:
+    names = set(RELATIONSHIP_FUNCTION_NAMES)
+    return [
+        row
+        for row in catalog.get("functions") or []
+        if row.get("name") in names
+    ]
+
+
+def reviewed_relationship_bodies() -> dict[str, str]:
+    try:
+        linking_sql = LEAD_PROJECT_LINKING_SQL.read_text(encoding="utf-8")
+        create_sql = CREATE_PROJECT_ATOMIC_SQL.read_text(encoding="utf-8")
+    except OSError as error:
+        raise CatalogError("A reviewed Phase 12 SQL file could not be read.") from error
+    return {
+        REVIEW_PROJECTS_SIGNATURE: extract_named_function_body(
+            linking_sql,
+            r"create or replace function public\.review_converted_lead_projects\(",
+            REVIEW_PROJECTS_SIGNATURE,
+        ),
+        LINK_PROJECTS_SIGNATURE: extract_named_function_body(
+            linking_sql,
+            r"create or replace function public\.link_lead_unassigned_projects\(",
+            LINK_PROJECTS_SIGNATURE,
+        ),
+        CREATE_PROJECT_SIGNATURE: extract_named_function_body(
+            create_sql,
+            r"create or replace function public\.create_project_atomic\(",
+            CREATE_PROJECT_SIGNATURE,
+        ),
+    }
+
+
+def relationship_row_spec(signature: str) -> dict:
+    if signature == REVIEW_PROJECTS_SIGNATURE:
+        return {
+            "argument_names": list(REVIEW_PROJECTS_ARGUMENT_NAMES),
+            "return_type": REVIEW_PROJECTS_RETURN_TYPE,
+            "volatility": "s",
+        }
+    if signature == LINK_PROJECTS_SIGNATURE:
+        return {
+            "argument_names": list(LINK_PROJECTS_ARGUMENT_NAMES),
+            "return_type": "integer",
+            "volatility": "v",
+        }
+    return {
+        "argument_names": list(CREATE_PROJECT_ARGUMENT_NAMES),
+        "return_type": "integer",
+        "volatility": "v",
+    }
+
+
+def relationship_row_issues(row: dict, signature: str, reviewed_body: str, location: str) -> list[str]:
+    details = []
+    spec = relationship_row_spec(signature)
+    actual_signature = normalized_signature(row.get("signature") or "")
+    if actual_signature != signature:
+        details.append(f"relationship {location} signature differs: {actual_signature}")
+    if row.get("argument_names") != spec["argument_names"]:
+        details.append(f"relationship {location} argument names differ: {signature}")
+    if row.get("return_type") != spec["return_type"]:
+        details.append(
+            f"relationship {location} return type differs: {signature} {row.get('return_type')!r}"
+        )
+    if row.get("owner") != "postgres":
+        details.append(f"relationship {location} owner differs: {signature}")
+    if row.get("security_definer") is not True:
+        details.append(f"relationship {location} is not SECURITY DEFINER: {signature}")
+    if search_path_setting(row.get("config")) != HARDENED_SEARCH_PATH:
+        details.append(f"relationship {location} search_path differs: {signature}")
+    if row.get("volatility") != spec["volatility"]:
+        details.append(f"relationship {location} volatility differs: {signature}")
+    if extract_function_body(row.get("definition") or "") != reviewed_body:
+        details.append(f"relationship {location} body differs from the reviewed source: {signature}")
+    execute = row.get("execute") or {}
+    expected_execute = expected_hardened_execute()
+    for role_name, expected in expected_execute.items():
+        if execute.get(role_name) is not expected:
+            details.append(
+                f"relationship {location} EXECUTE differs: {signature} {role_name}={execute.get(role_name)!r}"
+            )
+    return details
+
+
+def reject_unapproved_relationship_integrity(source: dict, dest: dict) -> list[str]:
+    details = []
+    if relationship_functions(source):
+        details.append(
+            "working database contains an unexpected Phase 12 relationship function"
+        )
+    if relationship_functions(dest):
+        details.append(
+            "destination contains a Phase 12 relationship function that requires "
+            "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
+            "--atomic-project-save-installed --relationship-integrity-installed"
+        )
+    return details
+
+
+def validate_installed_relationship_integrity(
+    source: dict,
+    dest: dict,
+    reviewed_bodies: dict[str, str],
+) -> list[str]:
+    details = []
+    source_rows = {
+        normalized_signature(row.get("signature") or ""): row
+        for row in relationship_functions(source)
+    }
+    dest_rows = {
+        normalized_signature(row.get("signature") or ""): row
+        for row in relationship_functions(dest)
+    }
+    if len(relationship_functions(source)) != len(RELATIONSHIP_SIGNATURES):
+        details.append(
+            "working database has an unexpected Phase 12 relationship overload count: "
+            + str(len(relationship_functions(source)))
+        )
+    if len(relationship_functions(dest)) != len(RELATIONSHIP_SIGNATURES):
+        details.append(
+            "destination has an unexpected Phase 12 relationship overload count: "
+            + str(len(relationship_functions(dest)))
+        )
+    for signature in RELATIONSHIP_SIGNATURES:
+        reviewed_body = reviewed_bodies.get(signature) or ""
+        source_row = source_rows.get(signature)
+        dest_row = dest_rows.get(signature)
+        if source_row is None:
+            details.append(f"working database is missing {signature}")
+        else:
+            details.extend(
+                relationship_row_issues(source_row, signature, reviewed_body, "working database")
+            )
+        if dest_row is None:
+            details.append(f"destination is missing {signature}")
+        else:
+            details.extend(
+                relationship_row_issues(dest_row, signature, reviewed_body, "destination")
+            )
+        if source_row is not None and dest_row is not None:
+            source_body = extract_function_body(source_row.get("definition") or "")
+            dest_body = extract_function_body(dest_row.get("definition") or "")
+            if source_body != dest_body:
+                details.append(
+                    f"working database {signature} body differs from the destination"
+                )
+            for field in (
+                "owner",
+                "security_definer",
+                "config",
+                "volatility",
+                "return_type",
+                "argument_names",
+                "execute",
+            ):
+                if source_row.get(field) != dest_row.get(field):
+                    details.append(
+                        f"working database {signature} {field} differs from the destination"
+                    )
+    return details
+
+
 def function_body_contains_for_share(row: dict | None) -> bool:
     if not row:
         return False
@@ -1151,7 +1410,12 @@ def privilege_issue(role_name: str, table_name: str, privilege: str, expected, a
     )
 
 
-def validate_hardened_destination(source: dict, dest: dict, reviewed_bodies: dict[str, str]) -> list[str]:
+def validate_hardened_destination(
+    source: dict,
+    dest: dict,
+    reviewed_bodies: dict[str, str],
+    relationship_integrity_installed: bool = False,
+) -> list[str]:
     details = []
     dest_functions = {
         normalized_signature(row["signature"]): row for row in dest.get("functions") or []
@@ -1187,7 +1451,7 @@ def validate_hardened_destination(source: dict, dest: dict, reviewed_bodies: dic
     else:
         expected_table = {
             "select": False,
-            "insert": True,
+            "insert": not relationship_integrity_installed,
             "delete": True,
             "update": False,
         }
@@ -1316,6 +1580,45 @@ def validate_hardened_destination(source: dict, dest: dict, reviewed_bodies: dic
                         column_name,
                     )
                 )
+        if relationship_integrity_installed:
+            expected_insert = column_name in APPROVED_INSERT_COLUMNS
+            if authenticated.get("insert") is not expected_insert:
+                details.append(
+                    privilege_issue(
+                        "authenticated",
+                        "public.projects",
+                        "insert",
+                        expected_insert,
+                        authenticated.get("insert"),
+                        column_name,
+                    )
+                )
+            if column_name in DENIED_INSERT_COLUMNS and authenticated.get("insert") is not False:
+                details.append(
+                    privilege_issue(
+                        "authenticated",
+                        "public.projects",
+                        "insert",
+                        False,
+                        authenticated.get("insert"),
+                        column_name,
+                    )
+                )
+            for role_name in ("anon", "service_role", "PUBLIC"):
+                row = column_rows.get(("public", "projects", column_name, role_name))
+                if row is None:
+                    continue
+                if row.get("insert") is not False:
+                    details.append(
+                        privilege_issue(
+                            role_name,
+                            "public.projects",
+                            "insert",
+                            False,
+                            row.get("insert"),
+                            column_name,
+                        )
+                    )
     return details
 
 
@@ -1601,39 +1904,49 @@ def compare_constraints_profile_grant_integrity(source: dict, dest: dict) -> lis
     return details
 
 
-def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, bool]:
+def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, bool, bool]:
     if args is None:
         args = sys.argv[1:]
     if not args:
-        return False, False, False, False, False
+        return False, False, False, False, False, False
     if args == ["--hardened"]:
-        return True, False, False, False, False
+        return True, False, False, False, False, False
     if args == ["--hardened", "--profile-grant-integrity"]:
-        return True, True, False, False, False
+        return True, True, False, False, False, False
     if args == ["--hardened", "--profile-grant-integrity", "--profile-eligibility-concurrency"]:
-        return True, True, True, False, False
+        return True, True, True, False, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
         "--profile-eligibility-concurrency",
         "--atomic-project-save",
     ]:
-        return True, True, True, True, False
+        return True, True, True, True, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
         "--profile-eligibility-concurrency",
         "--atomic-project-save-installed",
     ]:
-        return True, True, True, False, True
+        return True, True, True, False, True, False
+    if args == [
+        "--hardened",
+        "--profile-grant-integrity",
+        "--profile-eligibility-concurrency",
+        "--atomic-project-save-installed",
+        "--relationship-integrity-installed",
+    ]:
+        return True, True, True, False, True, True
     raise CatalogError(
         "This script accepts only an optional --hardened flag, "
         "--hardened --profile-grant-integrity, "
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency, "
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
-        "--atomic-project-save, or "
+        "--atomic-project-save, "
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
-        "--atomic-project-save-installed."
+        "--atomic-project-save-installed, or "
+        "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
+        "--atomic-project-save-installed --relationship-integrity-installed."
     )
 
 
@@ -1645,6 +1958,7 @@ def main() -> int:
             eligibility_concurrency,
             atomic_project_save,
             atomic_project_save_installed,
+            relationship_integrity_installed,
         ) = parse_mode()
         source = run_catalog(SOURCE_DB)
         dest = run_catalog(DEST_DB)
@@ -1673,6 +1987,7 @@ def main() -> int:
     reviewed_bodies = {}
     reviewed_eligibility_bodies = {}
     reviewed_atomic_body = ""
+    reviewed_relationship_bodies_map = {}
     if hardened:
         try:
             reviewed_bodies = reviewed_rpc_bodies()
@@ -1680,11 +1995,18 @@ def main() -> int:
                 reviewed_eligibility_bodies = reviewed_eligibility_concurrency_bodies()
             if atomic_project_save or atomic_project_save_installed:
                 reviewed_atomic_body = reviewed_atomic_save_body()
+            if relationship_integrity_installed:
+                reviewed_relationship_bodies_map = reviewed_relationship_bodies()
         except CatalogError as error:
             print(f"{'execution':<36} {'-':>8} {'-':>12} {'ERROR':<12} {error}")
             print("CATALOG EQUIVALENCE FAILED")
             return 2
-        destination_issues = validate_hardened_destination(source, dest, reviewed_bodies)
+        destination_issues = validate_hardened_destination(
+            source,
+            dest,
+            reviewed_bodies,
+            relationship_integrity_installed,
+        )
         add_row(rows, "hardened destination", 0, len(RPC_SIGNATURES), destination_issues)
         if eligibility_concurrency:
             eligibility_issues = validate_eligibility_concurrency_destination(
@@ -1733,6 +2055,25 @@ def main() -> int:
                 1,
                 reject_unapproved_atomic_project_save(source, dest),
             )
+        if relationship_integrity_installed:
+            relationship_issues = validate_installed_relationship_integrity(
+                source, dest, reviewed_relationship_bodies_map
+            )
+            add_row(
+                rows,
+                "installed relationship integrity",
+                3,
+                3,
+                relationship_issues,
+            )
+        else:
+            add_row(
+                rows,
+                "unapproved relationship integrity",
+                0,
+                3,
+                reject_unapproved_relationship_integrity(source, dest),
+            )
 
     if not hardened:
         add_row(
@@ -1748,6 +2089,13 @@ def main() -> int:
             0,
             1,
             reject_unapproved_atomic_project_save(source, dest),
+        )
+        add_row(
+            rows,
+            "unapproved relationship integrity",
+            0,
+            3,
+            reject_unapproved_relationship_integrity(source, dest),
         )
 
     source_rpcs = functions_named(source, RPC_NAMES)
@@ -1895,6 +2243,9 @@ def main() -> int:
     if atomic_project_save or atomic_project_save_installed:
         source_functions = without_atomic_save_functions(source_functions)
         dest_functions = without_atomic_save_functions(dest_functions)
+    if relationship_integrity_installed:
+        source_functions = without_relationship_functions(source_functions)
+        dest_functions = without_relationship_functions(dest_functions)
     if hardened:
         expected, unexpected = compare_function_security_hardened(source_functions, dest_functions)
         add_hardened_row(

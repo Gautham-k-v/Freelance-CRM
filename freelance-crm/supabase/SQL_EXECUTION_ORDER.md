@@ -256,7 +256,7 @@ The file adds the administrator readiness RPC, compare-and-swap status RPC, life
 
 ## Local Phase 12 lead-to-project client linking
 
-These files are local working-database steps. Apply them only on working-local. Do not run them on hosted Supabase from this phase.
+These files are local working-database steps. Apply them only on working-local and the approved comparator database. Do not run them on hosted Supabase from this phase.
 
 1. Keep the existing relationship RPCs, eligibility trigger, write-security hardening, and `save_project_atomic` installed.
 2. `supabase/local/lead_project_client_linking.sql`
@@ -271,7 +271,7 @@ Rollback files:
 - `supabase/local/create_project_atomic_rollback.sql`
 - `supabase/local/project_create_client_insert_privilege_rollback.sql`
 
-The targeted runtime suite is `supabase/local/lead_project_client_linking_runtime_test.sql`. It ends with `ROLLBACK`. The read-only classification audit is `supabase/local/relationship_integrity_audit.sql`. Do not add these files to the 12-migration list.
+The targeted runtime suite is `supabase/local/lead_project_client_linking_runtime_test.sql`. It ends with `ROLLBACK`. The read-only classification audit is `supabase/local/relationship_integrity_audit.sql`. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed`. Do not add these files to the 12-migration list.
 
 ## Local atomic project save
 
