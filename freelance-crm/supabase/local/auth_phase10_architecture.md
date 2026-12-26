@@ -23,7 +23,9 @@ Hosted callback URLs are a later deployment step. This phase does not change hos
 
 ## Sign-in paths
 
-Role login pages keep password sign-in and add Continue with Google. One-Tap uses Google Identity Services and `signInWithIdToken`.
+The shared browser client uses authorization-code flow with PKCE. Google OAuth returns an authorization code, not access or refresh tokens in the URL fragment. Invitation links still arrive as Auth verify redirects; the invitation page establishes that session explicitly because the PKCE client no longer accepts implicit fragments.
+
+Role login pages keep password sign-in and add Continue with Google. Existing-account Google login still uses Supabase OAuth or One-Tap. One-Tap uses Google Identity Services and `signInWithIdToken`.
 
 One-Tap generates a raw nonce, sends the SHA-256 hex digest to Google, and sends the raw nonce to Supabase. `auto_select` stays off. A cancelled or unavailable prompt leaves password and standard Google OAuth available.
 
@@ -38,10 +40,11 @@ Installed GoTrue `v2.198.0` refuses new Google users while `GOTRUE_DISABLE_SIGNU
 
 Apply `supabase/local/auth_phase10_google.sql` before enabling the hook. If the hook is enabled and the function is missing, Auth refuses new user creation. The hook and trigger allow:
 
-- Google provider users only while a live registration intent with a stored proof hash exists
 - invited users after the CRM claims the email in `invitation_email_claims`
 - Auth users created with `app_metadata.crm_provisioned`
 - direct `postgres` maintenance inserts
+
+Google self-signup is closed. A live registration intent in another browser does not authorize Auth to create a Google user.
 
 Admin `createUser` does not run the before-user-created hook on this Auth version. The deferred insert trigger remains the defense for flagged Phase 9 registration. Invite `generateLink` does run the hook, and the hook payload does not include `invited_at`, so the hook allows a recently claimed invitation email.
 
@@ -51,7 +54,9 @@ Rollback restores closed native signup. Disable the hook, set `[auth] enable_sig
 
 ## Public Google registration
 
-Only developer and employer registration pages can start Google registration. The server stores a short-lived, single-use intent with the allowlisted role and a SHA-256 hash of a high-entropy transaction secret. The browser keeps that secret in `sessionStorage` for the initiating tab. After Google sign-in, `complete_google_registration` requires the session, the intent ID, and the transaction secret. It binds the verified Google identity, requires the provider `email_verified` claim to be boolean `true`, and assigns the trusted role. Auth `email_confirmed_at` is not accepted as a substitute for a missing or false Google claim. Admin and client accounts cannot be created or claimed through this path. An existing role is not overwritten. Rejected and inactive accounts stay rejected or inactive. Active accounts are not downgraded.
+Only developer and employer registration pages can start Google registration. The server stores a short-lived, single-use intent with the allowlisted role and a SHA-256 hash of a high-entropy transaction secret. The browser keeps that secret in `sessionStorage` for the initiating tab.
+
+Installed GoTrue `v2.198.0` before-user-created hook payloads contain the pending user, provider, and request IP. They do not contain OAuth state, the PKCE verifier, or the registration secret. Google self-signup therefore cannot be bound to the initiating browser at Auth insert time. Public Google registration now verifies the Google ID token or authorization code on the trusted registration function, checks the intent secret, and only then creates the Auth user with `crm_provisioned`. The browser then signs in with the verified ID token. `complete_google_registration` still requires the session, the intent ID, and the transaction secret. It binds the verified Google identity, requires the provider `email_verified` claim to be boolean `true`, and assigns the trusted role. Auth `email_confirmed_at` is not accepted as a substitute for a missing or false Google claim. Admin and client accounts cannot be created or claimed through this path. An existing role is not overwritten. Rejected and inactive accounts stay rejected or inactive. Active accounts are not downgraded.
 
 Google-verified email is treated as email-ownership evidence. The account moves to `pending_approval`. It is not activated.
 
@@ -84,4 +89,4 @@ Genuine Chrome Google OAuth registered a public developer and a public employer.
 
 Public Google registration still refuses admin, client, invitation, and cross-role claims. Native email `/signup` stays closed. Password accounts still need password readiness. Administrative approval remains a separate step.
 
-Hosted Google callback URLs are not part of this phase. Login of an unknown Google account no longer creates a new Auth user unless a live registration intent exists. An incomplete Google identity without a CRM role cannot enter the workspace. Existing role-less Google identities are preserved. An administrator may later remove an unused incomplete identity after confirming it has no CRM role, satellite record, or business data.
+Hosted Google callback URLs are not part of this phase. Login of an unknown Google account cannot create a new Auth user. An incomplete Google identity without a CRM role cannot enter the workspace. Existing role-less Google identities are preserved. An administrator may later remove an unused incomplete identity after confirming it has no CRM role, satellite record, or business data.

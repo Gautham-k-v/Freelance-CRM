@@ -116,6 +116,18 @@ export async function startGoogleRegistration(role) {
   return callRegisterAccount({ action: "start_google_registration", role })
 }
 
+export async function provisionGoogleRegistration({ intentId, intentSecret, role, idToken = "", authCode = "", nonce = "" }) {
+  return callRegisterAccount({
+    action: "provision_google_registration",
+    intentId,
+    intentSecret,
+    role,
+    idToken,
+    authCode,
+    nonce,
+  })
+}
+
 export async function completeGoogleRegistration({ intentId, intentSecret, role, fullName, designation, companyName }) {
   return callRegisterAccount({
     action: "complete_google_registration",
@@ -125,6 +137,28 @@ export async function completeGoogleRegistration({ intentId, intentSecret, role,
     fullName,
     designation,
     companyName,
+  })
+}
+
+export async function requestGoogleAuthCode() {
+  const google = await loadGoogleIdentityScript()
+  if (!google?.accounts?.oauth2?.initCodeClient) {
+    throw new Error("Google sign-in could not be started.")
+  }
+  return new Promise((resolve, reject) => {
+    const client = google.accounts.oauth2.initCodeClient({
+      client_id: googleClientId(),
+      scope: "openid email profile",
+      ux_mode: "popup",
+      callback: (response) => {
+        if (response?.error || !response?.code) {
+          reject(new Error("Google sign-in was cancelled."))
+          return
+        }
+        resolve(response.code)
+      },
+    })
+    client.requestCode()
   })
 }
 

@@ -57,12 +57,12 @@ begin
   signup_email := lower(btrim(coalesce(event -> 'user' ->> 'email', '')));
 
   if provider_name = 'google' then
-    if public.google_registration_intent_is_open() then
+    if provisioned <> '' then
       return '{}'::jsonb;
     end if;
     return jsonb_build_object(
       'error', jsonb_build_object(
-        'message', 'Google account creation requires a registration request.',
+        'message', 'Google account creation requires a trusted registration request.',
         'http_code', 403
       )
     );
@@ -123,10 +123,10 @@ begin
   provider_name := coalesce(current_user_row.raw_app_meta_data ->> 'provider', '');
 
   if provider_name = 'google' then
-    if public.google_registration_intent_is_open() then
+    if coalesce(current_user_row.raw_app_meta_data ->> 'crm_provisioned', '') <> '' then
       return new;
     end if;
-    raise exception 'Google account creation requires a registration request.';
+    raise exception 'Google account creation requires a trusted registration request.';
   end if;
 
   if current_user_row.invited_at is not null then

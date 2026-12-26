@@ -7,12 +7,13 @@ import {
   googlePromptAlreadyShown,
   loadGoogleIdentityScript,
   markGooglePromptShown,
+  requestGoogleAuthCode,
   startGoogleRegistration,
 } from "../lib/googleAuth.js"
 import { isPublicSignupRole } from "../lib/registerApi.js"
 
 export default function GoogleAuthPanel({ role, mode = "login", remember = true }) {
-  const { signInWithGoogle, signInWithGoogleIdToken, session, googleReturnError } = useAuth()
+  const { signInWithGoogle, signInWithGoogleIdToken, registerWithGoogleCredential, session, googleReturnError } = useAuth()
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
   const [busy, setBusy] = useState(false)
@@ -59,15 +60,24 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
               intentId = startedIntent.intentId
               intentSecret = startedIntent.intentSecret
             }
-            const message = await signInWithGoogleIdToken({
-              credential: response.credential,
-              nonce: nonceRef.current,
-              expectedRole: role,
-              remember,
-              mode,
-              intentId,
-              intentSecret,
-            })
+            const message = mode === "register"
+              ? await registerWithGoogleCredential({
+                expectedRole: role,
+                remember,
+                intentId,
+                intentSecret,
+                credential: response.credential,
+                nonce: nonceRef.current,
+              })
+              : await signInWithGoogleIdToken({
+                credential: response.credential,
+                nonce: nonceRef.current,
+                expectedRole: role,
+                remember,
+                mode,
+                intentId,
+                intentSecret,
+              })
             setBusy(false)
             if (message) setError(message)
           },
@@ -90,7 +100,7 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
       cancelled = true
       window.google?.accounts?.id?.cancel()
     }
-  }, [mode, remember, role, session, signInWithGoogleIdToken])
+  }, [mode, remember, registerWithGoogleCredential, role, session, signInWithGoogleIdToken])
 
   async function onGoogleClick() {
     if (busy) return
@@ -113,6 +123,24 @@ export default function GoogleAuthPanel({ role, mode = "login", remember = true 
       }
       intentId = startedIntent.intentId
       intentSecret = startedIntent.intentSecret
+    }
+    if (mode === "register") {
+      try {
+        const authCode = await requestGoogleAuthCode()
+        const message = await registerWithGoogleCredential({
+          expectedRole: role,
+          remember,
+          intentId,
+          intentSecret,
+          authCode,
+        })
+        setBusy(false)
+        if (message) setError(message)
+      } catch (caught) {
+        setBusy(false)
+        setError(caught?.message || "Google sign-in could not be started.")
+      }
+      return
     }
     const message = await signInWithGoogle({ expectedRole: role, remember, mode, intentId, intentSecret })
     setBusy(false)

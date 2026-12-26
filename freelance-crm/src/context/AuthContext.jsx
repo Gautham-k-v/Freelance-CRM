@@ -5,6 +5,7 @@ import { getSupabaseConfigError, supabase } from "../lib/supabase.js"
 import {
   clearGoogleAttempt,
   completeGoogleRegistration,
+  provisionGoogleRegistration,
   googleRedirectTo,
   consumeGoogleReturnError,
   rememberGoogleAttempt,
@@ -303,6 +304,45 @@ export function AuthProvider({ children }) {
       }
     }
 
+    async function registerWithGoogleCredential({ expectedRole, remember = true, intentId = "", intentSecret = "", credential = "", authCode = "", nonce = "" }) {
+      if (!supabase) return getSupabaseConfigError() || "Supabase client was not created."
+      if (!isPublicSignupRole(expectedRole) || !intentId || !intentSecret) {
+        return "Public Google registration is available only for developer and employer accounts."
+      }
+      if (!credential && !authCode) return "Google sign-in was cancelled."
+      setSigningIn(true)
+      setGoogleReturnError("")
+      try {
+        localStorage.setItem("crm-auth-remember", remember ? "1" : "0")
+        rememberGoogleAttempt({ role: expectedRole, intentId, intentSecret, mode: "register" })
+        const provisioned = await provisionGoogleRegistration({
+          intentId,
+          intentSecret,
+          role: expectedRole,
+          idToken: credential,
+          authCode,
+          nonce,
+        })
+        if (provisioned.error || !provisioned.idToken) {
+          clearGoogleAttempt()
+          return provisioned.error || "Google registration could not be completed."
+        }
+        const { error } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: provisioned.idToken,
+          nonce: nonce || undefined,
+        })
+        if (error) {
+          clearGoogleAttempt()
+          if (/nonce/i.test(error.message || "")) return "Google sign-in could not be verified. Try again."
+          return "Google sign-in failed. Try again or use email and password."
+        }
+        return finishGoogleSession(expectedRole)
+      } finally {
+        setSigningIn(false)
+      }
+    }
+
     async function signInWithGoogleIdToken({ credential, nonce, expectedRole, remember = true, mode = "login", intentId = "", intentSecret = "" }) {
       if (!supabase) return getSupabaseConfigError() || "Supabase client was not created."
       if (!credential) return "Google sign-in was cancelled."
@@ -421,6 +461,7 @@ export function AuthProvider({ children }) {
       signIn,
       signInWithGoogle,
       signInWithGoogleIdToken,
+      registerWithGoogleCredential,
       finishGoogleSession,
       signOut,
       requestPasswordReset,

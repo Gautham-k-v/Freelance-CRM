@@ -4,10 +4,11 @@
 --
 -- Native email signup stays closed by a deferred Auth insert guard and by the
 -- Auth before-user-created hook. If the hook is enabled and the function is
--- missing, Auth refuses new user creation. Google may create an Auth user only
--- while a live registration intent exists. CRM role assignment stays on the
--- trusted registration function. Google-only accounts do not receive a
--- fabricated password.
+-- missing, Auth refuses new user creation. Google self-signup is closed.
+-- A new Google Auth user may be created only by the trusted registration
+-- function after it verifies the initiating intent and the Google credential.
+-- CRM role assignment stays on that function. Google-only accounts do not
+-- receive a fabricated password.
 
 begin;
 
@@ -148,10 +149,10 @@ begin
   provider_name := coalesce(current_user_row.raw_app_meta_data ->> 'provider', '');
 
   if provider_name = 'google' then
-    if public.google_registration_intent_is_open() then
+    if coalesce(current_user_row.raw_app_meta_data ->> 'crm_provisioned', '') <> '' then
       return new;
     end if;
-    raise exception 'Google account creation requires a registration request.';
+    raise exception 'Google account creation requires a trusted registration request.';
   end if;
 
   if current_user_row.invited_at is not null then
@@ -331,12 +332,12 @@ begin
   signup_email := lower(btrim(coalesce(event -> 'user' ->> 'email', '')));
 
   if provider_name = 'google' then
-    if public.google_registration_intent_is_open() then
+    if provisioned <> '' then
       return '{}'::jsonb;
     end if;
     return jsonb_build_object(
       'error', jsonb_build_object(
-        'message', 'Google account creation requires a registration request.',
+        'message', 'Google account creation requires a trusted registration request.',
         'http_code', 403
       )
     );

@@ -42,6 +42,10 @@ begin
     return new;
   end if;
 
+  if coalesce(current_user_row.raw_app_meta_data ->> 'provider', '') = 'google' then
+    raise exception 'Google account creation requires a trusted registration request.';
+  end if;
+
   raise exception 'Native email registration is closed.';
 end;
 $function$;

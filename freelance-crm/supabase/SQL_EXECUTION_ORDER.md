@@ -243,7 +243,7 @@ These files are local working-database steps. Apply them only on working-local a
 1. Keep the Phase 9 files already installed.
 2. `supabase/local/auth_phase10_google.sql`
 
-`auth_phase10_architecture.md` records Google OAuth, One-Tap, identity linking, credential-readiness rules, and Google registration refusal visibility. Native email signup stays closed through the Phase 10 Auth insert guard and the before-user-created hook. Apply the SQL file before enabling that hook.
+`auth_phase10_architecture.md` records Google OAuth PKCE, One-Tap, identity linking, credential-readiness rules, and Google registration refusal visibility. Native email signup and Google self-signup stay closed through the Phase 10 Auth insert guard and the before-user-created hook. Apply the SQL file before enabling that hook.
 
 ## Local atomic project save
 
