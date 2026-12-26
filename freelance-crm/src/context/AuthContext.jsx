@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { isLoginRole, roleLabel } from "../lib/roles.js"
+import { clearAuthCallbackParams, readAuthCallbackError } from "../lib/authCallback.js"
 import { getSupabaseConfigError, supabase } from "../lib/supabase.js"
 import {
   clearGoogleAttempt,
@@ -13,6 +14,7 @@ import {
 import { isPublicSignupRole } from "../lib/registerApi.js"
 
 const AuthContext = createContext(null)
+let googleFinishInFlight = null
 
 function profileProblem(error) {
   if (!error) return ""
@@ -60,8 +62,18 @@ export function AuthProvider({ children }) {
       setProfile(data)
     }
 
-    supabase.auth.getSession().then(async ({ data }) => {
+    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
       if (!active) return
+      const callbackError = readAuthCallbackError()
+      if (callbackError || sessionError) {
+        const message = callbackError || "Google sign-in could not be completed. Try again."
+        clearAuthCallbackParams()
+        if (sessionStorage.getItem("crm-google-role")) {
+          rememberGoogleReturnError(message)
+          setGoogleReturnError(message)
+          clearGoogleAttempt()
+        }
+      }
       setSession(data.session)
       if (!data.session) {
         setReady(true)
@@ -83,35 +95,43 @@ export function AuthProvider({ children }) {
       if (pendingGoogle) {
         setSigningIn(true)
         try {
-          const storedRole = pendingGoogle
-          const storedIntent = sessionStorage.getItem("crm-google-intent") || ""
-          const storedIntentSecret = sessionStorage.getItem("crm-google-intent-secret") || ""
-          const storedMode = sessionStorage.getItem("crm-google-mode") === "register" ? "register" : "login"
-          if (storedMode === "register") {
-            const completed = await completeGoogleRegistration({
-              intentId: storedIntent,
-              intentSecret: storedIntentSecret,
-              role: storedRole,
+          if (!googleFinishInFlight) {
+            googleFinishInFlight = (async () => {
+              const storedRole = pendingGoogle
+              const storedIntent = sessionStorage.getItem("crm-google-intent") || ""
+              const storedIntentSecret = sessionStorage.getItem("crm-google-intent-secret") || ""
+              const storedMode = sessionStorage.getItem("crm-google-mode") === "register" ? "register" : "login"
+              if (storedMode === "register") {
+                const completed = await completeGoogleRegistration({
+                  intentId: storedIntent,
+                  intentSecret: storedIntentSecret,
+                  role: storedRole,
+                })
+                if (completed.error) return completed.error
+              }
+              const { data: nextProfile } = await supabase
+                .from("profiles")
+                .select("role, status, account_origin")
+                .eq("id", data.session.user.id)
+                .maybeSingle()
+              if (!nextProfile?.role) {
+                return "This Google account is not assigned to a CRM role yet. Use the developer or employer registration page."
+              }
+              if (nextProfile.role !== storedRole) {
+                return `This account cannot use the ${roleLabel(storedRole)} sign-in page. Choose the sign-in page for this account.`
+              }
+              clearGoogleAttempt()
+              clearAuthCallbackParams()
+              return ""
+            })().finally(() => {
+              googleFinishInFlight = null
             })
-            if (completed.error) {
-              await abandonGoogleSession(completed.error)
-              return
-            }
           }
-          const { data: nextProfile } = await supabase
-            .from("profiles")
-            .select("role, status, account_origin")
-            .eq("id", data.session.user.id)
-            .maybeSingle()
-          if (!nextProfile?.role) {
-            await abandonGoogleSession("This Google account is not assigned to a CRM role yet. Use the developer or employer registration page.")
+          const finishError = await googleFinishInFlight
+          if (finishError) {
+            await abandonGoogleSession(finishError)
             return
           }
-          if (nextProfile.role !== storedRole) {
-            await abandonGoogleSession(`This account cannot use the ${roleLabel(storedRole)} sign-in page. Choose the sign-in page for this account.`)
-            return
-          }
-          clearGoogleAttempt()
         } finally {
           if (active) setSigningIn(false)
         }
@@ -201,48 +221,55 @@ export function AuthProvider({ children }) {
     }
 
     async function finishGoogleSession(expectedRole) {
-      const stored = storedGoogleAttempt()
-      const role = expectedRole || stored.role
-      const { data: sessionData } = await supabase.auth.getSession()
-      const userId = sessionData.session?.user?.id
-      if (!userId) return "Google sign-in did not create a session."
+      if (googleFinishInFlight) return googleFinishInFlight
+      googleFinishInFlight = (async () => {
+        const stored = storedGoogleAttempt()
+        const role = expectedRole || stored.role
+        const { data: sessionData } = await supabase.auth.getSession()
+        const userId = sessionData.session?.user?.id
+        if (!userId) return "Google sign-in did not create a session."
 
-      if (stored.mode === "register") {
-        if (!isPublicSignupRole(stored.role) || !stored.intentId || !stored.intentSecret) {
+        if (stored.mode === "register") {
+          if (!isPublicSignupRole(stored.role) || !stored.intentId || !stored.intentSecret) {
+            await supabase.auth.signOut()
+            clearGoogleAttempt()
+            return "Public Google registration is available only for developer and employer accounts."
+          }
+          const completed = await completeGoogleRegistration({
+            intentId: stored.intentId,
+            intentSecret: stored.intentSecret,
+            role: stored.role,
+          })
+          if (completed.error) {
+            await supabase.auth.signOut()
+            clearGoogleAttempt()
+            return completed.error
+          }
+        }
+
+        const { data: nextProfile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role, status, account_origin")
+          .eq("id", userId)
+          .maybeSingle()
+        if (profileError || !nextProfile?.role) {
           await supabase.auth.signOut()
           clearGoogleAttempt()
-          return "Public Google registration is available only for developer and employer accounts."
+          return "This Google account is not assigned to a CRM role yet. Use the developer or employer registration page."
         }
-        const completed = await completeGoogleRegistration({
-          intentId: stored.intentId,
-          intentSecret: stored.intentSecret,
-          role: stored.role,
-        })
-        if (completed.error) {
+        if (role && nextProfile.role !== role) {
           await supabase.auth.signOut()
           clearGoogleAttempt()
-          return completed.error
+          return `This account cannot use the ${roleLabel(role)} sign-in page. Choose the sign-in page for this account.`
         }
-      }
-
-      const { data: nextProfile, error: profileError } = await supabase
-        .from("profiles")
-        .select("role, status, account_origin")
-        .eq("id", userId)
-        .maybeSingle()
-      if (profileError || !nextProfile?.role) {
-        await supabase.auth.signOut()
         clearGoogleAttempt()
-        return "This Google account is not assigned to a CRM role yet. Use the developer or employer registration page."
-      }
-      if (role && nextProfile.role !== role) {
-        await supabase.auth.signOut()
-        clearGoogleAttempt()
-        return `This account cannot use the ${roleLabel(role)} sign-in page. Choose the sign-in page for this account.`
-      }
-      clearGoogleAttempt()
-      await refreshProfile()
-      return ""
+        clearAuthCallbackParams()
+        await refreshProfile()
+        return ""
+      })().finally(() => {
+        googleFinishInFlight = null
+      })
+      return googleFinishInFlight
     }
 
     async function signInWithGoogle({ expectedRole, remember = true, mode = "login", intentId = "", intentSecret = "" }) {

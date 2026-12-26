@@ -64,6 +64,9 @@ describe("authentication source contracts", () => {
     expect(auth).toContain('localStorage.setItem("crm-auth-remember"')
     expect(client).toContain("persistSession: true")
     expect(client).toContain("autoRefreshToken: true")
+    expect(client).toContain('flowType: "pkce"')
+    expect(client).toContain("detectSessionInUrl: shouldDetectPkceCallback")
+    expect(client).toContain("params?.code")
     expect(client).toContain('localStorage.getItem("crm-auth-remember") === "0" ? sessionStorage : localStorage')
   })
 
@@ -75,6 +78,8 @@ describe("authentication source contracts", () => {
     expect(read("src/pages/ResetPasswordPage.jsx")).toContain("verifyOtp")
     expect(read("src/pages/ResetPasswordPage.jsx")).toContain("This reset link has expired. Request a new one.")
     expect(read("src/pages/AcceptInvitePage.jsx")).toContain("activateInvitedAccount")
+    expect(read("src/pages/AcceptInvitePage.jsx")).toContain("inviteHashSession")
+    expect(read("src/pages/AcceptInvitePage.jsx")).toContain("setSession")
     expect(read("src/lib/inviteActivation.js")).toContain("activate_invited_account")
   })
 

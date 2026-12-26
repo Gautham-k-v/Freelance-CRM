@@ -143,6 +143,7 @@ describe("Google authentication UI and contracts", () => {
     expect(read("supabase/config.toml")).toContain("[auth.hook.before_user_created]")
     expect(read("supabase/functions/register-account/index.ts")).toContain("identity?.identity_data?.email_verified === true")
     expect(read("supabase/functions/register-account/index.ts")).not.toContain("user?.email_confirmed_at")
+    expect(read("src/lib/supabase.js")).toContain('flowType: "pkce"')
     expect(read("src/lib/googleAuth.js")).toContain("crm-google-intent-secret")
     expect(read("src/context/AuthContext.jsx")).toContain("intentSecret")
     expect(read("src/App.jsx")).not.toContain('path="/signup/admin"')
