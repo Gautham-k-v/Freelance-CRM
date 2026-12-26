@@ -27,7 +27,9 @@ describe("phase 11B administrative approval contracts", () => {
 
   it("keeps readiness review on a security-definer administrator RPC", () => {
     const sql = read("supabase/local/auth_phase11_admin_approval.sql")
+    const rollback = read("supabase/local/auth_phase11_admin_approval_rollback.sql")
     expect(sql).toContain("admin_list_account_readiness")
+    expect(rollback).toContain("profiles_guard_status_cas")
     expect(sql).toContain("An active administrator is required.")
     expect(sql).toContain("security definer")
     expect(sql).toContain("set search_path = public")
@@ -39,6 +41,11 @@ describe("phase 11B administrative approval contracts", () => {
     expect(sql).not.toContain("enqueue_notification_email")
     expect(sql).not.toContain("public.create_notification")
     expect(sql).toContain("These inserts do not call create_notification()")
+    expect(sql).toContain("profiles_guard_status_cas")
+    expect(sql).toContain("Account status changes must use the administrator approval contract.")
+    expect(sql).toContain("crm.account_status_cas")
+    expect(sql).toContain("cleanup_unfinished_registration_records")
+    expect(read("supabase/functions/register-account/index.ts")).toContain("cleanup_unfinished_registration_records")
   })
 
   it("maps stale status conflicts to a reload message", () => {

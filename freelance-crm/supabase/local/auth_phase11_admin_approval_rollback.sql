@@ -6,7 +6,10 @@
 begin;
 
 drop trigger if exists record_account_lifecycle_change on public.profiles;
+drop trigger if exists profiles_guard_status_cas on public.profiles;
 drop function if exists public.record_account_lifecycle_change();
+drop function if exists public.profiles_guard_status_cas();
+drop function if exists public.cleanup_unfinished_registration_records(uuid);
 drop function if exists public.admin_apply_account_status(uuid, text, text, text);
 drop function if exists public.admin_list_account_readiness(uuid[]);
 drop function if exists public.account_approval_ineligible_reason(uuid);

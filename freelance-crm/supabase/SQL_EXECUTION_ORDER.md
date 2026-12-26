@@ -252,7 +252,7 @@ These files are local working-database steps. Apply them only on working-local a
 1. Keep the Phase 9 and Phase 10 files already installed.
 2. `supabase/local/auth_phase11_admin_approval.sql`
 
-The file adds the administrator readiness RPC, compare-and-swap status RPC, lifecycle audit table, and in-app approval notifications. Rollback is `supabase/local/auth_phase11_admin_approval_rollback.sql`.
+The file adds the administrator readiness RPC, compare-and-swap status RPC, lifecycle audit table, in-app approval notifications, and a guard that refuses authenticated `profiles.status` writes outside that RPC. Rollback is `supabase/local/auth_phase11_admin_approval_rollback.sql`.
 
 ## Local atomic project save
 

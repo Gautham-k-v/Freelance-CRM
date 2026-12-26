@@ -221,6 +221,26 @@ def main():
         client_token = sign_in(client_email, PASSWORD)
         inactive_token = sign_in(inactive_email, PASSWORD)
 
+        patch_headers = user_headers(admin_token)
+        patch_headers["Prefer"] = "return=representation"
+        st, body = call(
+            "PATCH",
+            f"{API}/rest/v1/profiles?id=eq.{public_id}",
+            patch_headers,
+            {"status": "rejected"},
+        )
+        public_status = psql(f"select status from public.profiles where id='{public_id}'")
+        record(
+            results,
+            "http_direct_status_write_denied",
+            st in (400, 401, 403, 409) and public_status == "pending_approval" and (
+                isinstance(body, dict) and "approval contract" in str(body).lower()
+                or st in (401, 403)
+            ),
+            f"status={st} account={public_status}",
+        )
+        record(results, "http_direct_status_write_unchanged", public_status == "pending_approval", public_status)
+
         st, body = rpc(admin_token, "admin_list_account_readiness", {"p_user_ids": [public_id, invited_id]})
         record(
             results,

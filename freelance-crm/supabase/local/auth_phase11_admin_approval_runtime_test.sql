@@ -400,6 +400,35 @@ begin
   );
 end $$;
 
+-- Authenticated administrators cannot bypass compare-and-swap with a direct status write
+do $$
+declare
+  denied boolean := false;
+  before_status text;
+  after_status text;
+begin
+  select status into before_status from public.profiles where id = (select incomplete_id from phase11_ids);
+  perform set_config('request.jwt.claim.sub', (select admin_id::text from phase11_ids), true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', (select admin_id from phase11_ids), 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    update public.profiles
+    set status = 'rejected'
+    where id = (select incomplete_id from phase11_ids);
+  exception
+    when others then
+      denied := sqlerrm ilike '%administrator approval contract%';
+  end;
+  reset role;
+  select status into after_status from public.profiles where id = (select incomplete_id from phase11_ids);
+  insert into phase11_results values (
+    'direct_status_write_denied',
+    denied and before_status = 'pending_approval' and after_status = 'pending_approval',
+    'denied=' || denied::text || ' status=' || coalesce(after_status, '')
+  );
+end $$;
+
 -- Developer cannot read audit history
 select set_config('request.jwt.claim.sub', (select developer_id::text from phase11_ids), true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
