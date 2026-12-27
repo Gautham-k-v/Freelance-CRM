@@ -118,6 +118,62 @@ select link_id from public.admin_generate_project_tracking_link({project_id}, 30
     after = psql(f"select public.read_public_project_tracking(decode('{token_hash}', 'hex')) is null;")
     results.append(("read_revoke_race_subsequent_denied", after == "t"))
 
+    psql(auth(admin, f"""
+select public.admin_set_project_public_sharing({project_id}, true);
+"""))
+    psql(f"delete from public.project_tracking_links where project_id={project_id};")
+    generate_disable = []
+
+    def generate_during_disable():
+        try:
+            psql(auth(admin, f"select link_id from public.admin_generate_project_tracking_link({project_id}, 30, null);"))
+            generate_disable.append("generate-ok")
+        except RuntimeError:
+            generate_disable.append("generate-denied")
+
+    def disable_during_generate():
+        try:
+            psql(auth(admin, f"select public.admin_set_project_public_sharing({project_id}, false);"))
+            generate_disable.append("disable-ok")
+        except RuntimeError:
+            generate_disable.append("disable-denied")
+
+    threads = [threading.Thread(target=generate_during_disable), threading.Thread(target=disable_during_generate)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    sharing = psql(f"select sharing_enabled from public.project_public_profiles where project_id={project_id};")
+    usable = psql(f"select count(*) from public.project_tracking_links where project_id={project_id} and revoked_at is null;")
+    results.append(("generate_disable_race", sharing == "f" and usable == "0" and "disable-ok" in generate_disable))
+
+    psql(auth(admin, f"""
+select public.admin_set_project_public_sharing({project_id}, true);
+select link_id from public.admin_generate_project_tracking_link({project_id}, 30, null);
+"""))
+    token_hash = psql(f"select encode(token_hash, 'hex') from public.project_tracking_links where project_id={project_id} and revoked_at is null;")
+    delete_reads = []
+
+    def read_before_delete():
+        value = psql(f"select public.read_public_project_tracking(decode('{token_hash}', 'hex')) is not null;")
+        delete_reads.append(value)
+
+    def delete_project():
+        psql(f"delete from public.projects where id={project_id};")
+
+    threads = [threading.Thread(target=read_before_delete), threading.Thread(target=delete_project)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    remaining_project = psql(f"select count(*) from public.projects where id={project_id};")
+    remaining_links = psql(f"select count(*) from public.project_tracking_links where project_id={project_id};")
+    after_delete = psql(f"select public.read_public_project_tracking(decode('{token_hash}', 'hex')) is null;")
+    results.append((
+        "read_delete_race_subsequent_denied",
+        remaining_project == "0" and remaining_links == "0" and after_delete == "t",
+    ))
+
     psql("delete from public.project_tracking_rate_limits where bucket='track_read' and actor_key='global-read';")
     limit_hits = []
 
@@ -156,6 +212,7 @@ commit;
     for name, passed in results:
         print(f"{name}: {'PASS' if passed else 'FAIL'}")
     print("READ_DURING_RACE", ",".join(read_results))
+    print("READ_DURING_DELETE", ",".join(delete_reads))
     return 1 if failed else 0
 
 
