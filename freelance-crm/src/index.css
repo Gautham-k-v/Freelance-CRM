@@ -2545,3 +2545,54 @@ a.record-card {
     page-break-inside: auto;
   }
 }
+
+.public-track-page {
+  min-height: 100vh;
+  padding: 24px 16px 40px;
+  background: var(--bg);
+}
+
+.public-track-brand,
+.public-track-main {
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+
+.public-track-brand {
+  margin-bottom: 20px;
+}
+
+.public-track-kicker {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.public-track-main {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  min-width: 0;
+}
+
+.public-track-main h1,
+.public-track-main h2,
+.public-tracking-view h1,
+.public-tracking-view h2,
+.public-tracking-view p,
+.public-tracking-view li {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .public-track-page {
+    padding: 16px 12px 28px;
+  }
+
+  .public-track-main {
+    padding: 16px;
+  }
+}

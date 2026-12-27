@@ -16,8 +16,9 @@ function formatPublicDate(value) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(date)
 }
 
-export default function PublicProjectTrackingView({ projection }) {
+export default function PublicProjectTrackingView({ projection, titleAs = "h2" }) {
   const data = publicTrackingProjection(projection)
+  const TitleTag = titleAs === "h1" ? "h1" : "h2"
   if (!data) {
     return <p>Public tracking information is not available.</p>
   }
@@ -25,7 +26,7 @@ export default function PublicProjectTrackingView({ projection }) {
   return (
     <article className="public-tracking-view stack">
       <header>
-        <h2>{data.public_title || "Untitled public project"}</h2>
+        <TitleTag>{data.public_title || "Untitled public project"}</TitleTag>
         <p>{data.public_status ? (STATUS_LABELS[data.public_status] || data.public_status) : "Public status not set"}</p>
       </header>
       <dl className="meta-grid">
