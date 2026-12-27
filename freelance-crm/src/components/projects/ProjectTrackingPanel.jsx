@@ -104,6 +104,14 @@ export default function ProjectTrackingPanel({ projectId }) {
   const busy = saving || sharingBusy || linkBusy
   const visibleIssuedUrl = authorized && issuedUrl && String(issuedProjectId) === String(projectId) ? issuedUrl : ""
 
+  if (!authorized && (issuedUrl || issuedProjectId || issuedExpiresAt || copyNotice || copyFallback)) {
+    setIssuedUrl("")
+    setIssuedProjectId(null)
+    setIssuedExpiresAt("")
+    setCopyNotice("")
+    setCopyFallback(false)
+  }
+
   function clearIssuedUrl() {
     issuedRequest.current += 1
     setIssuedUrl("")
@@ -137,6 +145,7 @@ export default function ProjectTrackingPanel({ projectId }) {
   useEffect(() => {
     projectIdRef.current = projectId
     authorizedRef.current = authorized
+    if (!authorized) issuedRequest.current += 1
   }, [projectId, authorized])
 
   useEffect(() => {

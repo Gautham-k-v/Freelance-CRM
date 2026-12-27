@@ -174,6 +174,12 @@ describe("administrator tracking link management", () => {
     view.rerender(<ProjectTrackingPanel projectId={9} />)
     expect(await screen.findByText("An active administrator is required.")).toBeInTheDocument()
     expect(screen.queryByLabelText("One-time tracking URL")).not.toBeInTheDocument()
+    authState.session = { user: { id: "admin-1" } }
+    authState.profile = { role: "admin", status: "active" }
+    view.rerender(<ProjectTrackingPanel projectId={9} />)
+    expect(await screen.findByRole("heading", { name: "Public project tracking" })).toBeInTheDocument()
+    expect(screen.queryByLabelText("One-time tracking URL")).not.toBeInTheDocument()
+    expect(screen.queryByDisplayValue(new RegExp(TOKEN))).not.toBeInTheDocument()
   })
 
   it("ignores a late generate response after the project changes", async () => {
