@@ -1171,6 +1171,61 @@ img {
   font-weight: 600;
 }
 
+.tracking-panel,
+.tracking-section,
+.public-tracking-view {
+  min-width: 0;
+}
+
+.tracking-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tracking-section {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.tracking-section summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tracking-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.tracking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tracking-url {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.public-tracking-view p,
+.public-tracking-view li {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 800px) {
+  .tracking-heading {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+}
+
 .settings-layout,
 .form-page {
   max-width: 720px;
