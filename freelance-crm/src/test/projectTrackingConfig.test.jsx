@@ -7,6 +7,7 @@ const readProjectPublicProfile = vi.fn()
 const saveProjectPublicProfile = vi.fn()
 const setProjectPublicSharing = vi.fn()
 const readProjectTrackingLinkStatus = vi.fn()
+const readProjectPublicContent = vi.fn()
 
 vi.mock("../context/AuthContext.jsx", () => ({
   useAuth: () => ({
@@ -23,6 +24,7 @@ vi.mock("../lib/projectTrackingApi.js", async () => {
     saveProjectPublicProfile: (...args) => saveProjectPublicProfile(...args),
     setProjectPublicSharing: (...args) => setProjectPublicSharing(...args),
     readProjectTrackingLinkStatus: (...args) => readProjectTrackingLinkStatus(...args),
+    readProjectPublicContent: (...args) => readProjectPublicContent(...args),
   }
 })
 
@@ -52,6 +54,7 @@ describe("administrator public tracking configuration", () => {
     saveProjectPublicProfile.mockResolvedValue({ ok: true })
     setProjectPublicSharing.mockResolvedValue({ ok: true })
     readProjectTrackingLinkStatus.mockResolvedValue({ ok: true, links: [] })
+    readProjectPublicContent.mockResolvedValue({ ok: true, milestones: [], updates: [] })
   })
 
   it("loads a missing public profile as disabled sharing", async () => {

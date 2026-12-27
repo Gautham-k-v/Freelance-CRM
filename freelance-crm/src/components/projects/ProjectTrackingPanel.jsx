@@ -20,6 +20,7 @@ import {
 import { currentTrackingUrl } from "../../lib/projectTrackingUrl.js"
 import { formatDateTime } from "../../utils/format.js"
 import Modal from "../Modal.jsx"
+import ProjectTrackingContent from "./ProjectTrackingContent.jsx"
 
 const STATUS_LABELS = {
   planning: "Planning",
@@ -698,6 +699,8 @@ export default function ProjectTrackingPanel({ projectId }) {
           </div>
         ) : null}
       </details>
+
+      <ProjectTrackingContent key={projectId} projectId={projectId} disabled={busy} />
 
       {confirmDisable ? (
         <Modal

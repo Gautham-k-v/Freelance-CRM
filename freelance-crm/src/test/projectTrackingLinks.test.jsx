@@ -9,6 +9,7 @@ const readProjectTrackingLinkStatus = vi.fn()
 const generateProjectTrackingLink = vi.fn()
 const rotateProjectTrackingLink = vi.fn()
 const revokeProjectTrackingLink = vi.fn()
+const readProjectPublicContent = vi.fn()
 const copyText = vi.fn()
 const authState = {
   session: { user: { id: "admin-1" } },
@@ -32,6 +33,7 @@ vi.mock("../lib/projectTrackingApi.js", async () => {
     generateProjectTrackingLink: (...args) => generateProjectTrackingLink(...args),
     rotateProjectTrackingLink: (...args) => rotateProjectTrackingLink(...args),
     revokeProjectTrackingLink: (...args) => revokeProjectTrackingLink(...args),
+    readProjectPublicContent: (...args) => readProjectPublicContent(...args),
   }
 })
 
@@ -75,6 +77,7 @@ describe("administrator tracking link management", () => {
     copyText.mockReset()
     readProjectPublicProfile.mockResolvedValue(profile())
     readProjectTrackingLinkStatus.mockResolvedValue({ ok: true, links: [] })
+    readProjectPublicContent.mockResolvedValue({ ok: true, milestones: [], updates: [] })
     generateProjectTrackingLink.mockResolvedValue({
       ok: true,
       linkId: "11111111-1111-1111-1111-111111111111",
