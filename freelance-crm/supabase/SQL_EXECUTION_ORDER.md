@@ -275,6 +275,33 @@ Restore the previous project `INSERT` column list before dropping `create_projec
 
 The targeted runtime suite is `supabase/local/lead_project_client_linking_runtime_test.sql`. It ends with `ROLLBACK`. The read-only classification audit is `supabase/local/relationship_integrity_audit.sql`. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed`. Do not add these files to the 12-migration list.
 
+## Local Phase 13B public project tracking backend
+
+These files are local working-database steps. Apply them only on working-local and the approved comparator database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 12 relationship integrity files installed.
+2. `supabase/local/project_public_visibility.sql`
+3. `supabase/local/project_tracking_links.sql`
+4. `supabase/local/project_public_tracking_reader.sql`
+5. `supabase/local/project_tracking_abuse.sql`
+
+`pgcrypto` must already be installed in the `extensions` schema. Token generation uses `extensions.gen_random_bytes(integer)` and `extensions.digest(bytea, text)`. Raw tokens are returned once to an active administrator and are never stored.
+
+The public reader Edge Function is `supabase/functions/read-project-tracking/`. Working-local serves it with `supabase functions serve --env-file supabase/functions/.env.local`. `[functions.read-project-tracking] verify_jwt = false` applies only to this function. `ALLOWED_ORIGINS` must include `http://127.0.0.1:5173` and `http://localhost:5173`. Production GitHub Pages origin configuration is deferred.
+
+Recommended tracking URL for later interface work: `/track#<token>`. The fragment stays in the browser and is sent only in the approved POST body. Path tokens remain a documented alternative. Fragments do not protect browser history, extensions, or malicious scripts.
+
+Rollback files, in reverse installation order:
+
+1. `supabase/local/project_tracking_abuse_rollback.sql`
+2. `supabase/local/project_public_tracking_reader_rollback.sql`
+3. `supabase/local/project_tracking_links_rollback.sql`
+4. `supabase/local/project_public_visibility_rollback.sql`
+
+Rollback removes tracking configuration, public text, hashes, and limiter rows. It preserves internal projects, milestones, and updates. Apply rollback only on a disposable database. Do not roll back working-local merely to demonstrate rollback.
+
+After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed --public-tracking-installed`. Do not add these files to the 12-migration list. Hosted installation and production deployment remain deferred.
+
 ## Local atomic project save
 
 

@@ -62,7 +62,7 @@ class ParseModeTests(unittest.TestCase):
                     "--atomic-project-save",
                 ]
             ),
-            (True, True, True, True, False, False),
+            (True, True, True, True, False, False, False),
         )
 
     def test_02_postinstall_atomic_mode_is_accepted(self):
@@ -75,7 +75,7 @@ class ParseModeTests(unittest.TestCase):
                     "--atomic-project-save-installed",
                 ]
             ),
-            (True, True, True, False, True, False),
+            (True, True, True, False, True, False, False),
         )
 
     def test_02b_relationship_integrity_installed_mode_is_accepted(self):
@@ -89,8 +89,35 @@ class ParseModeTests(unittest.TestCase):
                     "--relationship-integrity-installed",
                 ]
             ),
-            (True, True, True, False, True, True),
+            (True, True, True, False, True, True, False),
         )
+
+    def test_02d_public_tracking_installed_mode_is_accepted(self):
+        self.assertEqual(
+            COMPARE.parse_mode(
+                [
+                    "--hardened",
+                    "--profile-grant-integrity",
+                    "--profile-eligibility-concurrency",
+                    "--atomic-project-save-installed",
+                    "--relationship-integrity-installed",
+                    "--public-tracking-installed",
+                ]
+            ),
+            (True, True, True, False, True, True, True),
+        )
+
+    def test_02e_public_tracking_mode_requires_relationship_integrity(self):
+        with self.assertRaises(COMPARE.CatalogError):
+            COMPARE.parse_mode(
+                [
+                    "--hardened",
+                    "--profile-grant-integrity",
+                    "--profile-eligibility-concurrency",
+                    "--atomic-project-save-installed",
+                    "--public-tracking-installed",
+                ]
+            )
 
     def test_02c_relationship_mode_requires_installed_atomic_save(self):
         with self.assertRaises(COMPARE.CatalogError):
@@ -338,6 +365,47 @@ class RelationshipIntegrityCatalogTests(unittest.TestCase):
         self.assertIn('"insert": not relationship_integrity_installed', source)
         self.assertIn("DENIED_INSERT_COLUMNS", source)
         self.assertIn("APPROVED_INSERT_COLUMNS", source)
+
+    def test_21_unapproved_mode_rejects_public_tracking_objects(self):
+        catalog = {
+            "functions": [{"name": "public.read_public_project_tracking"}],
+            "columns": [{"schema": "public", "table": "project_tracking_links", "column": "id"}],
+        }
+        issues = COMPARE.reject_unapproved_public_tracking(catalog, catalog)
+        self.assertIn(
+            "working database contains unexpected Phase 13 public tracking objects",
+            issues,
+        )
+
+    def test_22_installed_mode_rejects_broad_reader_execute(self):
+        reader = {
+            "name": "public.read_public_project_tracking",
+            "owner": "postgres",
+            "security_definer": True,
+            "config": [COMPARE.HARDENED_SEARCH_PATH_CONFIG],
+            "execute": {
+                "anon": True,
+                "authenticated": False,
+                "service_role": True,
+                "public": False,
+            },
+        }
+        catalog = {
+            "functions": [reader],
+            "columns": [
+                {"schema": "public", "table": "project_public_profiles", "column": "project_id"},
+                {"schema": "public", "table": "project_tracking_links", "column": "id"},
+                {"schema": "public", "table": "project_tracking_rate_limits", "column": "bucket"},
+                {"schema": "public", "table": "project_milestones", "column": "is_public"},
+                {"schema": "public", "table": "project_milestones", "column": "public_title"},
+                {"schema": "public", "table": "project_updates", "column": "is_public"},
+                {"schema": "public", "table": "project_updates", "column": "public_body"},
+            ],
+            "rls": [],
+            "table_privileges": [],
+        }
+        issues = COMPARE.validate_installed_public_tracking(catalog, catalog)
+        self.assertIn("working database public reader EXECUTE is too broad", issues)
 
 
 if __name__ == "__main__":

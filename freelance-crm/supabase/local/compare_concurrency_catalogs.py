@@ -10,7 +10,9 @@ explicit post-install mode: the working database must contain the approved
 save_project_atomic definition. --relationship-integrity-installed is the
 explicit Phase 12 post-install mode: both databases must contain the approved
 lead-project linking RPCs, atomic project creation, and the project INSERT
-column restrictions.
+column restrictions. --public-tracking-installed is the explicit Phase 13B
+post-install mode: both databases must contain the approved public visibility
+contract, hash-only tracking links, restricted reader, and abuse limiter.
 """
 
 from __future__ import annotations
@@ -151,6 +153,32 @@ RELATIONSHIP_SIGNATURES = (
     LINK_PROJECTS_SIGNATURE,
     CREATE_PROJECT_SIGNATURE,
 )
+PUBLIC_TRACKING_FUNCTION_NAMES = (
+    "public.admin_require_active_administrator",
+    "public.admin_read_project_public_profile",
+    "public.admin_save_project_public_profile",
+    "public.admin_set_project_public_sharing",
+    "public.admin_publish_project_milestone",
+    "public.admin_unpublish_project_milestone",
+    "public.admin_publish_project_update",
+    "public.admin_unpublish_project_update",
+    "public.admin_generate_project_tracking_link",
+    "public.admin_read_project_tracking_link_status",
+    "public.admin_rotate_project_tracking_link",
+    "public.admin_revoke_project_tracking_link",
+    "public.project_public_tracking_projection",
+    "public.read_public_project_tracking",
+    "public.preview_project_public_tracking",
+    "public.consume_project_tracking_limit",
+    "public.project_tracking_canonical_token_ok",
+    "public.project_tracking_token_hash",
+    "public.project_tracking_new_token",
+)
+PUBLIC_TRACKING_TABLES = (
+    ("public", "project_public_profiles"),
+    ("public", "project_tracking_links"),
+    ("public", "project_tracking_rate_limits"),
+)
 REVIEW_PROJECTS_ARGUMENT_NAMES = (
     "target_lead_id",
     "lead_id",
@@ -268,6 +296,9 @@ COMPARED_TABLES = (
     ("public", "project_messages"),
     ("public", "project_milestones"),
     ("public", "project_updates"),
+    ("public", "project_public_profiles"),
+    ("public", "project_tracking_links"),
+    ("public", "project_tracking_rate_limits"),
     ("storage", "objects"),
     ("auth", "users"),
 )
@@ -286,7 +317,12 @@ SENSITIVE_SETTING_MARKERS = (
 
 TABLE_LIST_SQL = ", ".join(f"('{schema}', '{table}')" for schema, table in COMPARED_TABLES)
 POLICY_TABLE_LIST_SQL = ", ".join(f"('{schema}', '{table}')" for schema, table in POLICY_TABLES)
-CATALOG_FUNCTION_NAMES = REQUIRED_FUNCTIONS + (ATOMIC_SAVE_NAME,) + RELATIONSHIP_FUNCTION_NAMES
+CATALOG_FUNCTION_NAMES = (
+    REQUIRED_FUNCTIONS
+    + (ATOMIC_SAVE_NAME,)
+    + RELATIONSHIP_FUNCTION_NAMES
+    + PUBLIC_TRACKING_FUNCTION_NAMES
+)
 FUNCTION_LIST_SQL = ", ".join(f"'{name}'" for name in CATALOG_FUNCTION_NAMES)
 
 PUBLIC_TABLE_PRIVILEGE_SQL = """
@@ -757,10 +793,11 @@ def missing_required(source: dict, dest: dict) -> list[str]:
         dest_policies = [
             row for row in dest["policies"] if row["schema"] == schema and row["table"] == table
         ]
-        if not source_policies:
-            details.append(f"required policies missing on source: {label}")
-        if not dest_policies:
-            details.append(f"required policies missing on destination: {label}")
+        if (schema, table) not in PUBLIC_TRACKING_TABLES:
+            if not source_policies:
+                details.append(f"required policies missing on source: {label}")
+            if not dest_policies:
+                details.append(f"required policies missing on destination: {label}")
         if (schema, table) not in source_rls:
             details.append(f"required table missing on source: {label}")
         if (schema, table) not in dest_rls:
@@ -1194,6 +1231,110 @@ def reject_unapproved_relationship_integrity(source: dict, dest: dict) -> list[s
             "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
             "--atomic-project-save-installed --relationship-integrity-installed"
         )
+    return details
+
+
+def public_tracking_functions(catalog: dict) -> list[dict]:
+    names = set(PUBLIC_TRACKING_FUNCTION_NAMES)
+    return [
+        row
+        for row in catalog.get("functions") or []
+        if row.get("name") in names
+    ]
+
+
+def public_tracking_tables(catalog: dict) -> set[tuple[str, str]]:
+    found = set()
+    for row in catalog.get("columns") or []:
+        key = (row.get("schema"), row.get("table"))
+        if key in PUBLIC_TRACKING_TABLES:
+            found.add(key)
+    return found
+
+
+def reject_unapproved_public_tracking(source: dict, dest: dict) -> list[str]:
+    details = []
+    if public_tracking_functions(source) or public_tracking_tables(source):
+        details.append(
+            "working database contains unexpected Phase 13 public tracking objects"
+        )
+    if public_tracking_functions(dest) or public_tracking_tables(dest):
+        details.append(
+            "destination contains Phase 13 public tracking objects that require "
+            "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
+            "--atomic-project-save-installed --relationship-integrity-installed "
+            "--public-tracking-installed"
+        )
+    return details
+
+
+def validate_installed_public_tracking(source: dict, dest: dict) -> list[str]:
+    details = []
+    expected_functions = set(PUBLIC_TRACKING_FUNCTION_NAMES)
+    for location, catalog in (("working database", source), ("destination", dest)):
+        names = {row.get("name") for row in public_tracking_functions(catalog)}
+        missing = sorted(expected_functions - names)
+        if missing:
+            details.append(f"{location} is missing public tracking functions: {', '.join(missing)}")
+        tables = public_tracking_tables(catalog)
+        missing_tables = [f"{schema}.{table}" for schema, table in PUBLIC_TRACKING_TABLES if (schema, table) not in tables]
+        if missing_tables:
+            details.append(f"{location} is missing public tracking tables: {', '.join(missing_tables)}")
+        rls_rows = {
+            (row.get("schema"), row.get("table")): row
+            for row in catalog.get("rls") or []
+        }
+        for schema, table in PUBLIC_TRACKING_TABLES:
+            row = rls_rows.get((schema, table))
+            if row is None or row.get("enabled") is not True:
+                details.append(f"{location} RLS is not enabled on {schema}.{table}")
+        table_privs = {
+            (row.get("schema"), row.get("table"), row.get("role")): row
+            for row in catalog.get("table_privileges") or []
+        }
+        for schema, table in PUBLIC_TRACKING_TABLES:
+            for role_name in ("anon", "authenticated", "PUBLIC"):
+                row = table_privs.get((schema, table, role_name))
+                if row and (row.get("select") or row.get("insert") or row.get("update") or row.get("delete")):
+                    details.append(f"{location} {role_name} has table access to {schema}.{table}")
+        functions = {
+            row.get("name"): row
+            for row in public_tracking_functions(catalog)
+        }
+        reader = functions.get("public.read_public_project_tracking")
+        if reader:
+            execute = reader.get("execute") or {}
+            if execute.get("anon") or execute.get("authenticated") or execute.get("public"):
+                details.append(f"{location} public reader EXECUTE is too broad")
+            if execute.get("service_role") is not True:
+                details.append(f"{location} public reader is not executable by service_role")
+            if reader.get("owner") != "postgres" or reader.get("security_definer") is not True:
+                details.append(f"{location} public reader ownership or SECURITY DEFINER differs")
+            if search_path_setting(reader.get("config")) != HARDENED_SEARCH_PATH:
+                details.append(f"{location} public reader search_path differs")
+        generate = functions.get("public.admin_generate_project_tracking_link")
+        if generate:
+            execute = generate.get("execute") or {}
+            if execute.get("authenticated") is not True or execute.get("anon") or execute.get("service_role"):
+                details.append(f"{location} generate EXECUTE grants differ")
+    source_columns = {
+        (row.get("table"), row.get("column"))
+        for row in source.get("columns") or []
+        if row.get("table") in ("project_milestones", "project_updates")
+    }
+    dest_columns = {
+        (row.get("table"), row.get("column"))
+        for row in dest.get("columns") or []
+        if row.get("table") in ("project_milestones", "project_updates")
+    }
+    required_columns = {
+        ("project_milestones", "is_public"),
+        ("project_milestones", "public_title"),
+        ("project_updates", "is_public"),
+        ("project_updates", "public_body"),
+    }
+    if not required_columns <= source_columns or not required_columns <= dest_columns:
+        details.append("public milestone or update columns are missing")
     return details
 
 
@@ -1904,31 +2045,31 @@ def compare_constraints_profile_grant_integrity(source: dict, dest: dict) -> lis
     return details
 
 
-def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, bool, bool]:
+def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, bool, bool, bool]:
     if args is None:
         args = sys.argv[1:]
     if not args:
-        return False, False, False, False, False, False
+        return False, False, False, False, False, False, False
     if args == ["--hardened"]:
-        return True, False, False, False, False, False
+        return True, False, False, False, False, False, False
     if args == ["--hardened", "--profile-grant-integrity"]:
-        return True, True, False, False, False, False
+        return True, True, False, False, False, False, False
     if args == ["--hardened", "--profile-grant-integrity", "--profile-eligibility-concurrency"]:
-        return True, True, True, False, False, False
+        return True, True, True, False, False, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
         "--profile-eligibility-concurrency",
         "--atomic-project-save",
     ]:
-        return True, True, True, True, False, False
+        return True, True, True, True, False, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
         "--profile-eligibility-concurrency",
         "--atomic-project-save-installed",
     ]:
-        return True, True, True, False, True, False
+        return True, True, True, False, True, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
@@ -1936,7 +2077,16 @@ def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, b
         "--atomic-project-save-installed",
         "--relationship-integrity-installed",
     ]:
-        return True, True, True, False, True, True
+        return True, True, True, False, True, True, False
+    if args == [
+        "--hardened",
+        "--profile-grant-integrity",
+        "--profile-eligibility-concurrency",
+        "--atomic-project-save-installed",
+        "--relationship-integrity-installed",
+        "--public-tracking-installed",
+    ]:
+        return True, True, True, False, True, True, True
     raise CatalogError(
         "This script accepts only an optional --hardened flag, "
         "--hardened --profile-grant-integrity, "
@@ -1944,9 +2094,12 @@ def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, b
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
         "--atomic-project-save, "
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
-        "--atomic-project-save-installed, or "
+        "--atomic-project-save-installed, "
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
-        "--atomic-project-save-installed --relationship-integrity-installed."
+        "--atomic-project-save-installed --relationship-integrity-installed, or "
+        "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
+        "--atomic-project-save-installed --relationship-integrity-installed "
+        "--public-tracking-installed."
     )
 
 
@@ -1959,6 +2112,7 @@ def main() -> int:
             atomic_project_save,
             atomic_project_save_installed,
             relationship_integrity_installed,
+            public_tracking_installed,
         ) = parse_mode()
         source = run_catalog(SOURCE_DB)
         dest = run_catalog(DEST_DB)
@@ -2074,6 +2228,23 @@ def main() -> int:
                 3,
                 reject_unapproved_relationship_integrity(source, dest),
             )
+        if public_tracking_installed:
+            tracking_issues = validate_installed_public_tracking(source, dest)
+            add_row(
+                rows,
+                "installed public tracking",
+                3,
+                3,
+                tracking_issues,
+            )
+        else:
+            add_row(
+                rows,
+                "unapproved public tracking",
+                0,
+                3,
+                reject_unapproved_public_tracking(source, dest),
+            )
 
     if not hardened:
         add_row(
@@ -2096,6 +2267,13 @@ def main() -> int:
             0,
             3,
             reject_unapproved_relationship_integrity(source, dest),
+        )
+        add_row(
+            rows,
+            "unapproved public tracking",
+            0,
+            3,
+            reject_unapproved_public_tracking(source, dest),
         )
 
     source_rpcs = functions_named(source, RPC_NAMES)
