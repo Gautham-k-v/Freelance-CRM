@@ -146,6 +146,8 @@ describe("authentication source contracts", () => {
     expect(read("src/pages/SignupPage.jsx")).not.toMatch(/SERVICE_ROLE|service_role/)
     expect(read("src/pages/SignupPage.jsx")).not.toContain("signup-password")
     expect(read("src/pages/VerifyEmailPage.jsx")).not.toMatch(/SERVICE_ROLE|service_role/)
+    expect(read("src/lib/publicProjectTrackingApi.js")).not.toMatch(/SERVICE_ROLE|service_role/)
+    expect(read("src/pages/PublicProjectTrackPage.jsx")).not.toMatch(/SERVICE_ROLE|service_role/)
     expect(read("src/pages/SetupPasswordPage.jsx")).toContain("setRegistrationPassword")
     expect(sql).toContain("account_origin")
     expect(sql).toContain("account.account_origin = 'public'")

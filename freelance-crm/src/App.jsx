@@ -47,6 +47,7 @@ import ClientNotificationsPage from "./pages/portal/ClientNotificationsPage.jsx"
 import ClientOverviewPage from "./pages/portal/ClientOverviewPage.jsx"
 import ClientProjectPage from "./pages/portal/ClientProjectPage.jsx"
 import ClientProjectsPage from "./pages/portal/ClientProjectsPage.jsx"
+import PublicProjectTrackPage from "./pages/PublicProjectTrackPage.jsx"
 
 export default function App() {
   return (
@@ -78,6 +79,7 @@ export default function App() {
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/accept-invite" element={<AcceptInvitePage />} />
+        <Route path="/track" element={<PublicProjectTrackPage />} />
         <Route
           path="/signup/developer"
           element={
