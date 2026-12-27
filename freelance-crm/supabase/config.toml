@@ -94,3 +94,6 @@ verify_jwt = false
 
 [functions.register-account]
 verify_jwt = false
+
+[functions.read-project-tracking]
+verify_jwt = false
