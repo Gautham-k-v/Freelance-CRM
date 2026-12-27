@@ -715,7 +715,7 @@ export default function ProjectTrackingPanel({ projectId }) {
             <input id="issued-tracking-url" className="tracking-url" readOnly value={visibleIssuedUrl} />
             {issuedExpiresAt ? <p>Expires {formatDateTime(issuedExpiresAt)}</p> : null}
             <p className="stat-hint">
-              This URL uses the approved fragment format. The standalone public tracking page is not available yet.
+              This URL uses the approved fragment format. Anyone with this link can open the public tracking page without signing in.
             </p>
             {copyNotice ? <p className={copyFallback ? "form-banner" : "save-note"}>{copyNotice}</p> : null}
             <div className="form-actions tracking-actions">

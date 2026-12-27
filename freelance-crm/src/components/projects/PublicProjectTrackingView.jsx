@@ -2,10 +2,12 @@ import { publicTrackingProjection } from "../../lib/publicTrackingProjection.js"
 
 const STATUS_LABELS = {
   planning: "Planning",
+  pending: "Pending",
   in_progress: "In progress",
   on_hold: "On hold",
   completed: "Completed",
   cancelled: "Cancelled",
+  done: "Done",
 }
 
 function formatPublicDate(value) {

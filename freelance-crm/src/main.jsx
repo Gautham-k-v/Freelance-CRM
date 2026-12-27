@@ -1,11 +1,8 @@
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 import { BrowserRouter, Route, Routes } from "react-router-dom"
-import App from "./App.jsx"
 import PublicProjectTrackPage from "./pages/PublicProjectTrackPage.jsx"
-import { AuthProvider } from "./context/AuthContext.jsx"
 import { isPublicTrackingPath } from "./lib/publicTrackingPath.js"
-import { checkSupabaseConnection } from "./lib/supabase.js"
 import "./index.css"
 
 function loadCrmFonts() {
@@ -26,29 +23,38 @@ function loadCrmFonts() {
 
 const trackingEntry = isPublicTrackingPath(window.location.pathname, import.meta.env.BASE_URL)
 const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, "")
+const root = createRoot(document.getElementById("root"))
 
-if (!trackingEntry) {
+if (trackingEntry) {
+  root.render(
+    <StrictMode>
+      <BrowserRouter basename={routerBasename}>
+        <Routes>
+          <Route path="/track" element={<PublicProjectTrackPage />} />
+        </Routes>
+      </BrowserRouter>
+    </StrictMode>,
+  )
+} else {
   loadCrmFonts()
+  const [{ default: App }, { AuthProvider }, { checkSupabaseConnection }] = await Promise.all([
+    import("./App.jsx"),
+    import("./context/AuthContext.jsx"),
+    import("./lib/supabase.js"),
+  ])
   if (import.meta.env.DEV) {
     checkSupabaseConnection().then((result) => {
       const write = result.ok ? console.info : console.warn
       write(`[Supabase] ${result.message}`)
     })
   }
-}
-
-createRoot(document.getElementById("root")).render(
-  <StrictMode>
-    <BrowserRouter basename={routerBasename}>
-      {trackingEntry ? (
-        <Routes>
-          <Route path="/track" element={<PublicProjectTrackPage />} />
-        </Routes>
-      ) : (
+  root.render(
+    <StrictMode>
+      <BrowserRouter basename={routerBasename}>
         <AuthProvider>
           <App />
         </AuthProvider>
-      )}
-    </BrowserRouter>
-  </StrictMode>,
-)
+      </BrowserRouter>
+    </StrictMode>,
+  )
+}
