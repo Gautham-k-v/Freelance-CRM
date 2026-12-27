@@ -10,6 +10,7 @@ import {
   readProjectPublicProfile,
   readProjectTrackingLinkStatus,
   revokeProjectTrackingLink,
+  previewProjectPublicTracking,
   rotateProjectTrackingLink,
   saveProjectPublicProfile,
   setProjectPublicSharing,
@@ -21,6 +22,7 @@ import { currentTrackingUrl } from "../../lib/projectTrackingUrl.js"
 import { formatDateTime } from "../../utils/format.js"
 import Modal from "../Modal.jsx"
 import ProjectTrackingContent from "./ProjectTrackingContent.jsx"
+import PublicProjectTrackingView from "./PublicProjectTrackingView.jsx"
 
 const STATUS_LABELS = {
   planning: "Planning",
@@ -88,6 +90,9 @@ export default function ProjectTrackingPanel({ projectId }) {
   const [issuedExpiresAt, setIssuedExpiresAt] = useState("")
   const [copyNotice, setCopyNotice] = useState("")
   const [copyFallback, setCopyFallback] = useState(false)
+  const [previewState, setPreviewState] = useState("idle")
+  const [previewError, setPreviewError] = useState("")
+  const [previewProjection, setPreviewProjection] = useState(null)
   const requestId = useRef(0)
   const issuedRequest = useRef(0)
   const savingLock = useRef(false)
@@ -455,6 +460,22 @@ export default function ProjectTrackingPanel({ projectId }) {
     setLinkBusy(false)
   }
 
+  async function loadPreview() {
+    const openedProjectId = projectId
+    setPreviewState("loading")
+    setPreviewError("")
+    const result = await previewProjectPublicTracking(openedProjectId)
+    if (String(openedProjectId) !== String(projectIdRef.current) || !authorizedRef.current) return
+    if (!result.ok) {
+      setPreviewState("error")
+      setPreviewError(result.message)
+      setPreviewProjection(null)
+      return
+    }
+    setPreviewProjection(result.projection)
+    setPreviewState("ready")
+  }
+
   async function copyIssuedUrl() {
     if (!visibleIssuedUrl) return
     const result = await copyText(visibleIssuedUrl)
@@ -701,6 +722,25 @@ export default function ProjectTrackingPanel({ projectId }) {
       </details>
 
       <ProjectTrackingContent key={projectId} projectId={projectId} disabled={busy} />
+
+      <details className="tracking-section" open>
+        <summary>Public preview</summary>
+        <p className="stat-hint">
+          Administrator preview. This does not enable public access and does not use a tracking token.
+        </p>
+        <div className="form-actions tracking-actions">
+          <button type="button" className="btn btn-secondary" onClick={loadPreview} disabled={busy || previewState === "loading"}>
+            {previewState === "loading" ? "Loading preview…" : "Preview public tracking"}
+          </button>
+        </div>
+        {previewState === "error" ? <p className="form-banner">{previewError}</p> : null}
+        {previewState === "ready" && !previewProjection ? (
+          <p>Preview is available after sharing is enabled with a public title. Configuration drafts stay private while sharing is disabled.</p>
+        ) : null}
+        {previewState === "ready" && previewProjection ? (
+          <PublicProjectTrackingView projection={previewProjection} />
+        ) : null}
+      </details>
 
       {confirmDisable ? (
         <Modal
