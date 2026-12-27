@@ -7,7 +7,10 @@ const READ_LIMIT = 120
 const READ_WINDOW = 60
 const BAD_LIMIT = 40
 const BAD_WINDOW = 60
+const GLOBAL_READ_LIMIT = 600
+const GLOBAL_READ_WINDOW = 60
 const UNAVAILABLE = { error: "This tracking link is unavailable." }
+const INVALID = { error: "The tracking request is not valid." }
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -26,9 +29,61 @@ function canonicalToken(value: unknown) {
   return value
 }
 
-async function sha256Hex(token: string) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token))
+function ipv4Literal(value: string) {
+  const parts = value.split(".")
+  if (parts.length !== 4) return false
+  return parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255)
+}
+
+function ipv6Literal(value: string) {
+  return value.includes(":") && value.length <= 45 && /^[0-9a-fA-F:]+$/.test(value)
+}
+
+function networkIdentity(request: Request) {
+  const realIp = (request.headers.get("x-real-ip") || "").trim()
+  if (ipv4Literal(realIp) || ipv6Literal(realIp)) return realIp
+  return ""
+}
+
+async function sha256Hex(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value))
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+async function readBoundedBody(request: Request) {
+  const declared = request.headers.get("content-length")
+  if (declared !== null && declared !== "") {
+    if (!/^[0-9]+$/.test(declared) || Number(declared) > MAX_BODY_BYTES) {
+      return { ok: false as const, status: 413 }
+    }
+  }
+  if (!request.body) return { ok: true as const, text: "" }
+
+  const reader = request.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.byteLength
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel()
+        return { ok: false as const, status: 413 }
+      }
+      chunks.push(value)
+    }
+  } catch {
+    return { ok: false as const, status: 400 }
+  }
+
+  const bytes = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return { ok: true as const, text: new TextDecoder().decode(bytes) }
 }
 
 async function consumeLimit(admin: ReturnType<typeof createClient>, bucket: string, key: string, limit: number, windowSeconds: number) {
@@ -43,35 +98,15 @@ async function consumeLimit(admin: ReturnType<typeof createClient>, bucket: stri
   return { ok: true }
 }
 
+async function rejectInvalid(admin: ReturnType<typeof createClient>, actorKey: string, status: number) {
+  const limited = await consumeLimit(admin, "track_bad", actorKey, BAD_LIMIT, BAD_WINDOW)
+  if (!limited.ok) return json({ error: limited.error }, limited.status)
+  return json(INVALID, status)
+}
+
 Deno.serve((request) =>
   withBrowserCors(request, async () => {
     try {
-      const contentType = request.headers.get("content-type") || ""
-      if (!contentType.toLowerCase().startsWith("application/json")) {
-        return json({ error: "The tracking request is not valid." }, 400)
-      }
-
-      const raw = await request.text()
-      if (raw.length > MAX_BODY_BYTES) {
-        return json({ error: "The tracking request is not valid." }, 413)
-      }
-
-      let body: unknown
-      try {
-        body = JSON.parse(raw)
-      } catch {
-        return json({ error: "The tracking request is not valid." }, 400)
-      }
-
-      if (!body || typeof body !== "object" || Array.isArray(body)) {
-        return json({ error: "The tracking request is not valid." }, 400)
-      }
-
-      const keys = Object.keys(body as Record<string, unknown>)
-      if (keys.length !== 1 || keys[0] !== "token") {
-        return json({ error: "The tracking request is not valid." }, 400)
-      }
-
       const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
       const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
       if (!supabaseUrl || !serviceKey) {
@@ -82,15 +117,46 @@ Deno.serve((request) =>
         auth: { persistSession: false, autoRefreshToken: false },
       })
 
+      const identity = networkIdentity(request)
+      const actorKey = identity ? await sha256Hex(`ip:${identity}`) : "fallback-net"
+
+      const contentType = request.headers.get("content-type") || ""
+      if (!contentType.toLowerCase().startsWith("application/json")) {
+        return await rejectInvalid(admin, actorKey, 400)
+      }
+
+      const bounded = await readBoundedBody(request)
+      if (!bounded.ok) {
+        return await rejectInvalid(admin, actorKey, bounded.status)
+      }
+
+      let body: unknown
+      try {
+        body = JSON.parse(bounded.text)
+      } catch {
+        return await rejectInvalid(admin, actorKey, 400)
+      }
+
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return await rejectInvalid(admin, actorKey, 400)
+      }
+
+      const keys = Object.keys(body as Record<string, unknown>)
+      if (keys.length !== 1 || keys[0] !== "token") {
+        return await rejectInvalid(admin, actorKey, 400)
+      }
+
       const token = canonicalToken((body as { token?: unknown }).token)
       if (!token) {
-        const limited = await consumeLimit(admin, "track_bad", "global-bad", BAD_LIMIT, BAD_WINDOW)
+        const limited = await consumeLimit(admin, "track_bad", actorKey, BAD_LIMIT, BAD_WINDOW)
         if (!limited.ok) return json({ error: limited.error }, limited.status)
         return json(UNAVAILABLE, 404)
       }
 
-      const limited = await consumeLimit(admin, "track_read", "global-read", READ_LIMIT, READ_WINDOW)
+      const limited = await consumeLimit(admin, "track_read", actorKey, READ_LIMIT, READ_WINDOW)
       if (!limited.ok) return json({ error: limited.error }, limited.status)
+      const globalLimited = await consumeLimit(admin, "track_read", "global-read", GLOBAL_READ_LIMIT, GLOBAL_READ_WINDOW)
+      if (!globalLimited.ok) return json({ error: globalLimited.error }, globalLimited.status)
 
       const tokenHash = await sha256Hex(token)
       const { data, error } = await admin.rpc("read_public_project_tracking", {

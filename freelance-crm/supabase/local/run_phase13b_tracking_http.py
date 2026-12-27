@@ -296,8 +296,15 @@ def main():
             {**public_headers, "X-Forwarded-For": "198.51.100.20"},
             {"token": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"},
         )
+        real_ip_status, _, _ = call(
+            "POST",
+            API + "/functions/v1/read-project-tracking",
+            {**public_headers, "X-Real-IP": "198.51.100.77"},
+            {"token": "fffffffffffffffffffffffffffffffffffffffffff"},
+        )
         record(results, "rate_limit_threshold", limited == 429, f"status={limited}")
         record(results, "spoofed_forwarded_for_no_bypass", spoof_status == 429, f"status={spoof_status}")
+        record(results, "spoofed_real_ip_no_bypass", real_ip_status == 429, f"status={real_ip_status}")
     finally:
         psql("grant execute on function public.consume_project_tracking_limit(text, text, integer, integer) to postgres, service_role;")
         if project_id:
@@ -328,7 +335,7 @@ def main():
 
     failed = [name for name, passed, _ in results if not passed]
     print(f"HTTP {len(results) - len(failed)}/{len(results)}")
-    return 1 if failed or len(results) < 20 else 0
+    return 1 if failed or len(results) < 21 else 0
 
 
 if __name__ == "__main__":

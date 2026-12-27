@@ -289,6 +289,8 @@ These files are local working-database steps. Apply them only on working-local a
 
 The public reader Edge Function is `supabase/functions/read-project-tracking/`. Working-local serves it with `supabase functions serve --env-file supabase/functions/.env.local`. `[functions.read-project-tracking] verify_jwt = false` applies only to this function. `ALLOWED_ORIGINS` must include `http://127.0.0.1:5173` and `http://localhost:5173`. Production GitHub Pages origin configuration is deferred.
 
+Anonymous abuse protection keys on the working-local Kong `X-Real-IP` value after hashing. That header is overwritten with the TCP peer. `X-Forwarded-For` is ignored. Limits are 120 reads and 40 malformed requests per network identity per 60 seconds, plus a 600-read global ceiling. Request bodies are capped at 1024 bytes before JSON parsing. Hosted IP-header provenance remains unverified until deployment.
+
 Recommended tracking URL for later interface work: `/track#<token>`. The fragment stays in the browser and is sent only in the approved POST body. Path tokens remain a documented alternative. Fragments do not protect browser history, extensions, or malicious scripts.
 
 Rollback files, in reverse installation order:

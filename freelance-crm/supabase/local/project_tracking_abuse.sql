@@ -2,14 +2,19 @@
 -- Apply after supabase/local/project_public_tracking_reader.sql as postgres.
 -- Do not run this file on hosted Supabase.
 --
--- Working-local Kong provenance for client IP headers was not established as
--- overwrite-only, so this limiter does not key on X-Forwarded-For or similar
--- caller-controlled headers. It uses bounded global buckets instead:
---   track_read: 120 requests / 60 seconds
---   track_bad: 40 malformed requests / 60 seconds
--- One abusive caller can consume the shared budget. That availability limit
--- is documented. Per-token quotas are not used, so one caller cannot exhaust
--- a specific tracking link for every visitor.
+-- Working-local Kong overwrites X-Real-IP with the TCP peer and does not
+-- configure set_real_ip_from, so a caller cannot replace that value. The Edge
+-- Function keys limiter rows on a SHA-256 of that overwritten address.
+-- X-Forwarded-For remains unused because its provenance is not overwrite-only.
+-- Hosted header provenance is unverified until deployment.
+--
+-- Documented limits:
+--   track_read per network identity: 120 requests / 60 seconds
+--   track_bad per network identity: 40 malformed requests / 60 seconds
+--   track_read global-read: 600 requests / 60 seconds
+-- Per-token quotas are not used, so one caller cannot exhaust a specific
+-- tracking link for every visitor. Working-local Docker clients often share
+-- one gateway address, so local tests observe one network bucket.
 --
 -- If the limiter is unavailable, callers must fail closed.
 
@@ -63,7 +68,7 @@ begin
     or p_actor_key !~ '^[a-z0-9_-]{4,64}$'
     or p_limit is null
     or p_limit < 1
-    or p_limit > 300
+    or p_limit > 1000
     or p_window_seconds is null
     or p_window_seconds < 30
     or p_window_seconds > 3600
