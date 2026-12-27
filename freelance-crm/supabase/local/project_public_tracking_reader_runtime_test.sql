@@ -189,7 +189,14 @@ begin
   );
 
   perform pg_temp.authenticate(ids.admin_id);
-  perform public.admin_save_project_public_profile(ids.project_id, 'Public Gamma', 'in_progress', true, true);
+  perform public.admin_save_project_public_profile(
+    ids.project_id,
+    'Public Gamma',
+    'in_progress',
+    true,
+    true,
+    (select updated_at from public.admin_read_project_public_profile(ids.project_id))
+  );
   preview := public.preview_project_public_tracking(ids.project_id);
   perform pg_temp.restore_postgres();
   payload := public.read_public_project_tracking(token_hash);
@@ -240,7 +247,7 @@ begin
   );
 
   perform pg_temp.authenticate(ids.admin_id);
-  perform public.admin_revoke_project_tracking_link(ids.project_id);
+  perform public.admin_revoke_project_tracking_link(ids.project_id, generated.link_id);
   perform pg_temp.restore_postgres();
   perform pg_temp.record_result(
     9, 'revoked_hash_unavailable',

@@ -110,7 +110,8 @@ select public.admin_set_project_public_sharing({project_id}, true);
 
     def rotate(actor: str) -> None:
         try:
-            psql(authenticate_sql(actor, f"select link_id from public.admin_rotate_project_tracking_link({project_id}, 30, null);"))
+            current_id = psql(f"select id from public.project_tracking_links where project_id = {project_id} and revoked_at is null;")
+            psql(authenticate_sql(actor, f"select link_id from public.admin_rotate_project_tracking_link({project_id}, '{current_id}', 30, null);"))
             rotate_outcomes.append("ok")
         except RuntimeError:
             rotate_outcomes.append("denied")
@@ -130,14 +131,16 @@ select public.admin_set_project_public_sharing({project_id}, true);
 
     def revoke() -> None:
         try:
-            psql(authenticate_sql(admin_a, f"select public.admin_revoke_project_tracking_link({project_id});"))
+            current_id = psql(f"select id from public.project_tracking_links where project_id = {project_id} and revoked_at is null;")
+            psql(authenticate_sql(admin_a, f"select public.admin_revoke_project_tracking_link({project_id}, '{current_id}');"))
             rotate_outcomes.append("revoke-ok")
         except RuntimeError:
             rotate_outcomes.append("revoke-denied")
 
     def rotate_once() -> None:
         try:
-            psql(authenticate_sql(admin_b, f"select link_id from public.admin_rotate_project_tracking_link({project_id}, 15, null);"))
+            current_id = psql(f"select id from public.project_tracking_links where project_id = {project_id} and revoked_at is null;")
+            psql(authenticate_sql(admin_b, f"select link_id from public.admin_rotate_project_tracking_link({project_id}, '{current_id}', 15, null);"))
             rotate_outcomes.append("rotate-ok")
         except RuntimeError:
             rotate_outcomes.append("rotate-denied")

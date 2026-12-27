@@ -82,7 +82,8 @@ select link_id from public.admin_generate_project_tracking_link({project_id}, 30
 
     def rotate():
         try:
-            psql(auth(admin, f"select link_id from public.admin_rotate_project_tracking_link({project_id}, 30, null);"))
+            current_id = psql(f"select id from public.project_tracking_links where project_id={project_id} and revoked_at is null;")
+            psql(auth(admin, f"select link_id from public.admin_rotate_project_tracking_link({project_id}, '{current_id}', 30, null);"))
             outcomes.append("rotate-ok")
         except RuntimeError:
             outcomes.append("rotate-fail")
@@ -108,7 +109,8 @@ select link_id from public.admin_generate_project_tracking_link({project_id}, 30
         read_results.append(value)
 
     def revoke():
-        psql(auth(admin, f"select public.admin_revoke_project_tracking_link({project_id});"))
+        current_id = psql(f"select id from public.project_tracking_links where project_id={project_id} and revoked_at is null;")
+        psql(auth(admin, f"select public.admin_revoke_project_tracking_link({project_id}, '{current_id}');"))
 
     threads = [threading.Thread(target=read_public), threading.Thread(target=revoke)]
     for thread in threads:

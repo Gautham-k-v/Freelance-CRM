@@ -13,7 +13,8 @@ begin
     raise exception 'Run this script as postgres.';
   end if;
   if to_regclass('public.project_public_profiles') is null
-    or to_regprocedure('public.admin_save_project_public_profile(integer,text,text,boolean,boolean)') is null
+    or to_regprocedure('public.admin_save_project_public_profile(integer,text,text,boolean,boolean,timestamptz)') is null
+    or to_regprocedure('public.admin_set_project_public_sharing(integer,boolean,boolean)') is null
   then
     raise exception 'Public visibility objects are not installed.';
   end if;

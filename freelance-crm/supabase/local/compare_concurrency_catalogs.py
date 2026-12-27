@@ -162,6 +162,7 @@ PUBLIC_TRACKING_FUNCTION_NAMES = (
     "public.admin_unpublish_project_milestone",
     "public.admin_publish_project_update",
     "public.admin_unpublish_project_update",
+    "public.admin_read_project_public_content",
     "public.admin_generate_project_tracking_link",
     "public.admin_read_project_tracking_link_status",
     "public.admin_rotate_project_tracking_link",

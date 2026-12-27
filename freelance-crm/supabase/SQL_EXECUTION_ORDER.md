@@ -284,6 +284,7 @@ These files are local working-database steps. Apply them only on working-local a
 3. `supabase/local/project_tracking_links.sql`
 4. `supabase/local/project_public_tracking_reader.sql`
 5. `supabase/local/project_tracking_abuse.sql`
+6. `supabase/local/project_public_tracking_admin_cas.sql`
 
 `pgcrypto` must already be installed in the `extensions` schema. Token generation uses `extensions.gen_random_bytes(integer)` and `extensions.digest(bytea, text)`. Raw tokens are returned once to an active administrator and are never stored.
 
@@ -293,12 +294,15 @@ Anonymous abuse protection keys on the working-local Kong `X-Real-IP` value afte
 
 Recommended tracking URL for later interface work: `/track#<token>`. The fragment stays in the browser and is sent only in the approved POST body. Path tokens remain a documented alternative. Fragments do not protect browser history, extensions, or malicious scripts.
 
+The Phase 13C file replaces rotate, revoke, configuration save, and sharing with expected-state arguments, and adds `admin_read_project_public_content(integer)` so administrators can read public milestone and update fields without direct column grants. The targeted runtime suite is `supabase/local/project_public_tracking_admin_cas_runtime_test.sql`. It ends with `ROLLBACK`.
+
 Rollback files, in reverse installation order:
 
-1. `supabase/local/project_tracking_abuse_rollback.sql`
-2. `supabase/local/project_public_tracking_reader_rollback.sql`
-3. `supabase/local/project_tracking_links_rollback.sql`
-4. `supabase/local/project_public_visibility_rollback.sql`
+1. `supabase/local/project_public_tracking_admin_cas_rollback.sql`, then re-apply the Phase 13B visibility and tracking-link files to restore the previous signatures
+2. `supabase/local/project_tracking_abuse_rollback.sql`
+3. `supabase/local/project_public_tracking_reader_rollback.sql`
+4. `supabase/local/project_tracking_links_rollback.sql`
+5. `supabase/local/project_public_visibility_rollback.sql`
 
 Rollback removes tracking configuration, public text, hashes, and limiter rows. It preserves internal projects, milestones, and updates. Apply rollback only on a disposable database. Do not roll back working-local merely to demonstrate rollback.
 

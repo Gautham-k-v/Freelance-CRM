@@ -11,6 +11,8 @@ begin
   end if;
   if to_regclass('public.project_tracking_links') is null
     or to_regprocedure('public.admin_generate_project_tracking_link(integer,integer,text)') is null
+    or to_regprocedure('public.admin_rotate_project_tracking_link(integer,uuid,integer,text)') is null
+    or to_regprocedure('public.admin_revoke_project_tracking_link(integer,uuid)') is null
   then
     raise exception 'Tracking link objects are not installed.';
   end if;
@@ -229,7 +231,7 @@ begin
   end;
   failed := failed and true;
   begin
-    perform public.admin_rotate_project_tracking_link(ids.project_id, 0, null);
+    perform public.admin_rotate_project_tracking_link(ids.project_id, generated.link_id, 0, null);
     failed := false;
   exception when others then
     null;
@@ -250,7 +252,7 @@ begin
   );
 
   perform pg_temp.authenticate(ids.admin_id);
-  select * into rotated from public.admin_rotate_project_tracking_link(ids.project_id, 30, 'Rotated');
+  select * into rotated from public.admin_rotate_project_tracking_link(ids.project_id, generated.link_id, 30, 'Rotated');
   perform pg_temp.restore_postgres();
   update phase13b2_secret set rotated = rotated.tracking_token;
 
@@ -271,7 +273,7 @@ begin
   );
 
   perform pg_temp.authenticate(ids.admin_id);
-  perform public.admin_revoke_project_tracking_link(ids.project_id);
+  perform public.admin_revoke_project_tracking_link(ids.project_id, rotated.link_id);
   perform pg_temp.restore_postgres();
   select count(*) into usable_count
   from public.project_tracking_links

@@ -227,7 +227,9 @@ def main():
         )
         record(results, "originless_still_validated", status == 404, f"status={status}")
 
-        call("POST", API + "/rest/v1/rpc/admin_revoke_project_tracking_link", user, {"target_project_id": int(project_id)})
+        status, link_rows, _ = call("POST", API + "/rest/v1/rpc/admin_read_project_tracking_link_status", user, {"target_project_id": int(project_id)})
+        current_link_id = link_rows[0]["link_id"] if isinstance(link_rows, list) and link_rows else None
+        call("POST", API + "/rest/v1/rpc/admin_revoke_project_tracking_link", user, {"target_project_id": int(project_id), "expected_link_id": current_link_id})
         status, payload, _ = call("POST", API + "/functions/v1/read-project-tracking", public_headers, {"token": token})
         record(results, "revoked_token", status == 404 and payload == {"error": "This tracking link is unavailable."}, f"status={status}")
 
@@ -237,8 +239,11 @@ def main():
         })
         token = generated[0]["tracking_token"]
         old = token
+        status, link_rows, _ = call("POST", API + "/rest/v1/rpc/admin_read_project_tracking_link_status", user, {"target_project_id": int(project_id)})
+        current_link_id = next((row["link_id"] for row in (link_rows or []) if row.get("usable")), None)
         status, generated, _ = call("POST", API + "/rest/v1/rpc/admin_rotate_project_tracking_link", user, {
             "target_project_id": int(project_id),
+            "expected_link_id": current_link_id,
             "expires_in_days": 1,
         })
         token = generated[0]["tracking_token"]

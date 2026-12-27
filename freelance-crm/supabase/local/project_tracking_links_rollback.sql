@@ -13,7 +13,9 @@ begin
 end
 $preflight$;
 
+drop function if exists public.admin_revoke_project_tracking_link(integer, uuid);
 drop function if exists public.admin_revoke_project_tracking_link(integer);
+drop function if exists public.admin_rotate_project_tracking_link(integer, uuid, integer, text);
 drop function if exists public.admin_rotate_project_tracking_link(integer, integer, text);
 drop function if exists public.admin_read_project_tracking_link_status(integer);
 drop function if exists public.admin_generate_project_tracking_link(integer, integer, text);
