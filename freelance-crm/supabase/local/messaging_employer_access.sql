@@ -53,6 +53,21 @@ begin
     return public.can_read_record('projects', conversation_row.project_id::text);
   end if;
 
+  if conversation_row.kind = 'direct' then
+    return exists (
+      select 1
+      from public.conversation_members as members
+      join public.conversation_members as other
+        on other.conversation_id = members.conversation_id
+       and other.user_id <> members.user_id
+       and other.left_at is null
+      where members.conversation_id = p_conversation_id
+        and members.user_id = auth.uid()
+        and members.left_at is null
+        and public.messaging_direct_allowed(other.user_id)
+    );
+  end if;
+
   return exists (
     select 1
     from public.conversation_members as members
