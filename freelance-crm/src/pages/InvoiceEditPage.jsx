@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import InvoiceForm from "../components/invoices/InvoiceForm.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { fetchClients } from "../lib/clientsApi.js"
 import { fetchInvoice, fetchInvoiceProjects, updateInvoiceDraft } from "../lib/invoicesApi.js"
@@ -61,6 +62,7 @@ export default function InvoiceEditPage() {
 }
 
 function DraftInvoiceEditor({ invoice, items }) {
+  const toast = useToast()
   const navigate = useNavigate()
   const [form, setForm] = useState(() => invoiceFormFromInvoice(invoice, items))
   const [taxLabel, setTaxLabel] = useState("Tax")
@@ -203,6 +205,7 @@ function DraftInvoiceEditor({ invoice, items }) {
         setErrors({ form: saved.message })
         return
       }
+      toast.success("Draft updated.")
       navigate(detailsPath, { state: { notice: "Draft updated.", tone: "success" } })
     } catch {
       savingLock.current = false

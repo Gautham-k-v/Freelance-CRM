@@ -5,6 +5,7 @@ import Modal from "../components/Modal.jsx"
 import TableRegion from "../components/TableRegion.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { INVOICE_PAYMENT_METHODS, createInvoicePayment, deleteInvoice, fetchInvoice, fetchInvoicePayments, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, outstandingPaise, recordedPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
 import { fetchWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
@@ -31,6 +32,7 @@ function emptyPaymentForm() {
 }
 
 export default function InvoiceDetailPage() {
+  const toast = useToast()
   const { invoiceId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -230,6 +232,7 @@ export default function InvoiceDetailPage() {
       setRecording(false)
       setNotice("Payment recorded.")
       setNoticeTone("success")
+      toast.success("Payment recorded.")
       setPaymentReload((value) => value + 1)
       const next = await fetchInvoice(invoiceId)
       setResult({ ...next, invoiceId })
@@ -269,6 +272,7 @@ export default function InvoiceDetailPage() {
       setEditing(null)
       setNotice("Payment updated.")
       setNoticeTone("success")
+      toast.success("Payment updated.")
       setPaymentReload((value) => value + 1)
       const next = await fetchInvoice(invoiceId)
       setResult({ ...next, invoiceId })
@@ -305,6 +309,7 @@ export default function InvoiceDetailPage() {
       setVoidReason("")
       setNotice("Payment voided.")
       setNoticeTone("success")
+      toast.success("Payment voided.")
       setPaymentReload((value) => value + 1)
       const next = await fetchInvoice(invoiceId)
       setResult({ ...next, invoiceId })

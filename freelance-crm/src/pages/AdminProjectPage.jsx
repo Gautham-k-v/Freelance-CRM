@@ -4,11 +4,13 @@ import EmptyState from "../components/EmptyState.jsx"
 import ProjectDetail from "../components/ProjectDetail.jsx"
 import ProjectEditor from "../components/projects/ProjectEditor.jsx"
 import ProjectTrackingPanel from "../components/projects/ProjectTrackingPanel.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { projectName } from "../lib/projectFields.js"
 import { fetchAdminProject, fetchLeadLabel } from "../lib/projectsApi.js"
 
 export default function AdminProjectPage() {
+  const toast = useToast()
   const { projectId } = useParams()
   const [project, setProject] = useState(null)
   const [leadLabel, setLeadLabel] = useState("")
@@ -108,6 +110,7 @@ export default function AdminProjectPage() {
           onSaved={() => {
             setEditing(false)
             setNotice("Project updated.")
+            toast.success("Project updated.")
             refreshAfterSave.current = true
             setReloadKey((value) => value + 1)
           }}

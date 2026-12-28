@@ -6,11 +6,13 @@ import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { deleteTask, fetchTasks } from "../lib/tasksApi.js"
 import { TASK_PRIORITIES, TASK_STATUSES } from "../lib/taskValidation.js"
 
 export default function TasksAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -61,6 +63,7 @@ export default function TasksAdminPage() {
     }
     setRemoving(null)
     setNotice("Task deleted.")
+    toast.success("Task deleted.")
     reload()
   }
 
@@ -132,6 +135,7 @@ export default function TasksAdminPage() {
           onSaved={() => {
             setEditor(null)
             setNotice(editor.mode === "edit" ? "Task updated." : "Task saved.")
+            toast.success(editor.mode === "edit" ? "Task updated." : "Task saved.")
             reload()
           }}
         />

@@ -5,9 +5,11 @@ import PrimaryButton from "../PrimaryButton.jsx"
 import { assignDevelopersToProject, fetchDevelopers, fetchProjectTeam, removeDeveloperAssignment } from "../../lib/developersApi.js"
 import { accountStatusLabel } from "../../lib/accountStatus.js"
 import { PROJECT_ROLES, labelFor } from "../../lib/developerValidation.js"
+import { useToast } from "../../context/ToastContext.jsx"
 import { formatDate } from "../../utils/format.js"
 
 export default function ProjectTeam({ projectId }) {
+  const toast = useToast()
   const [team, setTeam] = useState(null)
   const [developers, setDevelopers] = useState(null)
   const [assigning, setAssigning] = useState(false)
@@ -61,6 +63,7 @@ export default function ProjectTeam({ projectId }) {
     }
     setAssigning(false)
     setNotice("Developers assigned to this project.")
+    toast.success("Developers assigned to this project.")
     reload()
   }
 
@@ -75,6 +78,7 @@ export default function ProjectTeam({ projectId }) {
     }
     setRemoving(null)
     setNotice("Developer removed from this project. Their profile and the project were kept.")
+    toast.success("Developer removed from this project. Their profile and the project were kept.")
     reload()
   }
 

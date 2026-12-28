@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import AccountReviewDialog from "../components/approval/AccountReviewDialog.jsx"
 import EmployerForm from "../components/employers/EmployerForm.jsx"
 import EmployerRoster from "../components/employers/EmployerRoster.jsx"
@@ -21,6 +22,7 @@ const PAGE_SIZE = 8
 
 export default function EmployersAdminPage() {
   const { profile } = useAuth()
+  const toast = useToast()
   const [params] = useSearchParams()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [projectCounts, setProjectCounts] = useState(null)
@@ -121,6 +123,7 @@ export default function EmployersAdminPage() {
         return
       }
       setNotice("Employer updated.")
+      toast.success("Employer updated.")
     } else {
       const created = await createEmployerAccount(form)
       setSaving(false)
@@ -129,6 +132,7 @@ export default function EmployersAdminPage() {
         return
       }
       setNotice("Invite sent. The employer appears here after Supabase creates the login.")
+      toast.success("Invite sent. The employer appears here after Supabase creates the login.")
     }
     setEditor(null)
     reload()
@@ -150,6 +154,7 @@ export default function EmployersAdminPage() {
       return
     }
     setNotice(accountStatusNotice(employer.profile?.status, nextStatus, "Employer"))
+    toast.success(accountStatusNotice(employer.profile?.status, nextStatus, "Employer"))
     setConfirming(null)
     setReviewing(null)
     setReviewNotice("")
@@ -219,6 +224,8 @@ export default function EmployersAdminPage() {
           const resent = await resendEmployerInvite(employer.user_id)
           setSaving(false)
           setNotice(resent.ok ? "Invite resent." : resent.message)
+          if (resent.ok) toast.success("Invite resent.")
+          else toast.error(resent.message)
         }} onStatus={(employer, action) => {
           if (employer.user_id === profile?.id) {
             setNotice("You cannot change your own role or status.")

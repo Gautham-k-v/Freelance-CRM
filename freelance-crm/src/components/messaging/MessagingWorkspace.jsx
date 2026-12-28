@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useAuth } from "../../context/AuthContext.jsx"
+import { useToast } from "../../context/ToastContext.jsx"
 import { copyText } from "../../lib/clipboard.js"
 import {
   addGroupMembers,
@@ -49,6 +50,7 @@ const FILTERS = [
 
 export default function MessagingWorkspace() {
   const { session } = useAuth()
+  const toast = useToast()
   const userId = session?.user?.id
   const [inbox, setInbox] = useState([])
   const [filter, setFilter] = useState("all")
@@ -347,10 +349,12 @@ export default function MessagingWorkspace() {
     const result = await uploadMessageAttachment(selected.conversation_id, file, setUploadProgress)
     if (!result.ok) {
       setNotice(result.message)
+      toast.error(result.message)
       setUploadProgress(0)
       return
     }
     setPendingAttachment(result.attachment)
+    toast.success("Attachment ready to send.")
   }
 
   function quoted(item) {

@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from "react"
 import DeveloperTaskList from "../components/tasks/DeveloperTaskList.jsx"
 import EmptyState from "../components/EmptyState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { emptyTaskCount, fetchMyTasks, updateDeveloperTaskStatus } from "../lib/tasksApi.js"
 import { TASK_STATUSES } from "../lib/taskValidation.js"
 
 export default function DeveloperTasksPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [status, setStatus] = useState("all")
   const [drafts, setDrafts] = useState({})
@@ -59,6 +61,7 @@ export default function DeveloperTasksPage() {
       return
     }
     setNotice("Status updated.")
+    toast.success("Status updated.")
     const next = await fetchMyTasks()
     setResult(next)
     setDrafts((current) => {

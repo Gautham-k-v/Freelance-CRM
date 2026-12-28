@@ -5,11 +5,13 @@ import EmptyState from "../components/EmptyState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { recordFacts, recordTitle } from "../lib/crmAccess.js"
 import { fetchAdminProjects } from "../lib/projectsApi.js"
 
 export default function ProjectsAdminPage() {
+  const toast = useToast()
   const [params] = useSearchParams()
   const [query, setQuery] = useState(params.get("q") || "")
   const [result, setResult] = useState({ rows: [], status: "loading" })
@@ -94,6 +96,7 @@ export default function ProjectsAdminPage() {
           onSaved={() => {
             setAdding(false)
             setNotice("Project saved.")
+            toast.success("Project saved.")
             reload()
           }}
         />

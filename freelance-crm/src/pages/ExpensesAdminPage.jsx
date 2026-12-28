@@ -6,6 +6,7 @@ import TableRegion from "../components/TableRegion.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { deleteExpense, fetchExpenses, saveExpense } from "../lib/expensesApi.js"
 import {
@@ -19,6 +20,7 @@ import {
 import { formatDate, formatInr } from "../utils/format.js"
 
 export default function ExpensesAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("all")
@@ -97,6 +99,7 @@ export default function ExpensesAdminPage() {
       }
       setEditor(null)
       setNotice({ tone: "success", text: editor.mode === "edit" ? "Expense updated." : "Expense saved." })
+      toast.success(editor.mode === "edit" ? "Expense updated." : "Expense saved.")
       reload()
     } catch {
       setErrors({ form: "The expense could not be saved." })
@@ -119,6 +122,7 @@ export default function ExpensesAdminPage() {
       }
       setRemoving(null)
       setNotice({ tone: "success", text: "Expense deleted." })
+      toast.success("Expense deleted.")
       reload()
     } catch {
       setNotice({ tone: "error", text: "The expense could not be deleted." })

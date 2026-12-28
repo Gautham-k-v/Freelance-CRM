@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import ClientForm from "../components/clients/ClientForm.jsx"
 import ClientRoster from "../components/clients/ClientRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
@@ -17,6 +18,7 @@ const PAGE_SIZE = 8
 
 export default function ClientsAdminPage() {
   const { profile } = useAuth()
+  const toast = useToast()
   const [params] = useSearchParams()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [projectCounts, setProjectCounts] = useState(null)
@@ -114,6 +116,7 @@ export default function ClientsAdminPage() {
         return
       }
       setNotice("Client updated.")
+      toast.success("Client updated.")
     } else {
       const created = await createClientAccount(form)
       setSaving(false)
@@ -122,6 +125,7 @@ export default function ClientsAdminPage() {
         return
       }
       setNotice("Invite sent. The client appears here after Supabase creates the login.")
+      toast.success("Invite sent. The client appears here after Supabase creates the login.")
     }
     setEditor(null)
     reload()
@@ -141,6 +145,7 @@ export default function ClientsAdminPage() {
       return
     }
     setNotice(accountStatusNotice(confirming.client.profile?.status, confirming.action.status, "Client"))
+    toast.success(accountStatusNotice(confirming.client.profile?.status, confirming.action.status, "Client"))
     setConfirming(null)
     reload()
   }
@@ -192,6 +197,8 @@ export default function ClientsAdminPage() {
           const resent = await resendClientInvite(client.user_id)
           setSaving(false)
           setNotice(resent.ok ? "Invite resent." : resent.message)
+          if (resent.ok) toast.success("Invite resent.")
+          else toast.error(resent.message)
         }} onStatus={(client, action) => {
           if (client.user_id === profile?.id) {
             setNotice("You cannot change your own role or status.")

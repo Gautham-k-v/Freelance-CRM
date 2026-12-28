@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom"
 import AppLayout from "./components/AppLayout.jsx"
+import { ToastProvider } from "./context/ToastContext.jsx"
 import { GuestOnly, RequireAuth, RequireRole, RoleRedirect } from "./components/RequireAuth.jsx"
 import SalaryAdminPage from "./pages/SalaryAdminPage.jsx"
 import ClientDetailPage from "./pages/ClientDetailPage.jsx"
@@ -50,7 +51,7 @@ import PublicProjectTrackPage from "./pages/PublicProjectTrackPage.jsx"
 
 export default function App() {
   return (
-    <>
+    <ToastProvider>
       <Routes>
         <Route
           path="/login"
@@ -202,6 +203,6 @@ export default function App() {
           </Route>
         </Route>
       </Routes>
-    </>
+    </ToastProvider>
   )
 }

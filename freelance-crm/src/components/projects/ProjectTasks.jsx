@@ -5,9 +5,11 @@ import PrimaryButton from "../PrimaryButton.jsx"
 import TaskEditor from "../tasks/TaskEditor.jsx"
 import TaskRoster from "../tasks/TaskRoster.jsx"
 import { deleteTask, fetchTasksForProject } from "../../lib/tasksApi.js"
+import { useToast } from "../../context/ToastContext.jsx"
 import { TASK_STATUSES } from "../../lib/taskValidation.js"
 
 export default function ProjectTasks({ project }) {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [editor, setEditor] = useState(null)
   const [removing, setRemoving] = useState(null)
@@ -43,6 +45,7 @@ export default function ProjectTasks({ project }) {
     }
     setRemoving(null)
     setNotice("Task deleted.")
+    toast.success("Task deleted.")
     reload()
   }
 
@@ -92,6 +95,7 @@ export default function ProjectTasks({ project }) {
           onSaved={() => {
             setEditor(null)
             setNotice(editor.mode === "edit" ? "Task updated." : "Task saved.")
+            toast.success(editor.mode === "edit" ? "Task updated." : "Task saved.")
             reload()
           }}
         />

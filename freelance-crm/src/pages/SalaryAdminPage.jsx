@@ -10,6 +10,7 @@ import SearchInput from "../components/SearchInput.jsx"
 import StatCard from "../components/StatCard.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { IconPayments } from "../components/icons.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import {
   cancelSalaryRecord,
@@ -43,6 +44,7 @@ const STATUS_FILTERS = [
 ]
 
 export default function SalaryAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [employees, setEmployees] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
@@ -157,6 +159,7 @@ export default function SalaryAdminPage() {
       const text = editor.mode === "create" ? "Salary record saved." : editor.mode === "notes" ? "Salary notes saved." : "Salary record updated."
       setEditor(null)
       setNotice({ tone: "success", text })
+      toast.success(text)
       reload()
     } catch {
       setErrors({ form: "The salary record could not be saved." })
@@ -202,6 +205,7 @@ export default function SalaryAdminPage() {
       }
       setEditor(null)
       setNotice({ tone: "success", text: success })
+      toast.success(success)
       reload()
     } catch {
       setErrors({ form: "The salary record could not be saved." })

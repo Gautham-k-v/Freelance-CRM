@@ -9,6 +9,7 @@ import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import {
   convertLead,
@@ -31,6 +32,7 @@ import {
 import { formatDate, formatInr } from "../utils/format.js"
 
 export default function LeadsAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "", truncated: false })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -129,6 +131,7 @@ export default function LeadsAdminPage() {
       }
       setEditor(null)
       setNotice({ tone: "success", text: editor.mode === "edit" ? "Lead updated." : "Lead saved." })
+      toast.success(editor.mode === "edit" ? "Lead updated." : "Lead saved.")
       reload()
     } catch {
       setErrors({ form: "The lead could not be saved." })
@@ -151,6 +154,7 @@ export default function LeadsAdminPage() {
       }
       setRemoving(null)
       setNotice({ tone: "success", text: "Lead deleted." })
+      toast.success("Lead deleted.")
       reload()
     } catch {
       setNotice({ tone: "error", text: "The lead could not be deleted." })
@@ -174,6 +178,8 @@ export default function LeadsAdminPage() {
       }
       setPendingConvert(null)
       setNotice({ tone: result.tone === "warning" ? "warning" : "success", text: result.message })
+      if (result.tone === "warning") toast.warning(result.message)
+      else toast.success(result.message)
       reload()
       await openProjectReview(converted, result.message)
     } catch {
@@ -281,6 +287,7 @@ export default function LeadsAdminPage() {
         tone: "success",
         text: `${reviewLead.conversionMessage ? `${reviewLead.conversionMessage} ` : ""}${result.message}`.trim(),
       })
+      toast.success(result.message || "Lead projects updated.")
       setReviewLead(null)
       setSelectedProjectIds([])
       setConfirmingLink(false)
@@ -310,6 +317,7 @@ export default function LeadsAdminPage() {
       }
       setUnlinking(null)
       setNotice({ tone: "success", text: "Lead unlinked. The client account and projects were left unchanged." })
+      toast.success("Lead unlinked. The client account and projects were left unchanged.")
       reload()
     } catch {
       setNotice({ tone: "error", text: "The lead could not be unlinked." })

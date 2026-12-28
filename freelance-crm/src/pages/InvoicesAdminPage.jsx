@@ -8,6 +8,7 @@ import SearchInput from "../components/SearchInput.jsx"
 import StatCard from "../components/StatCard.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import InvoiceEditor from "../components/invoices/InvoiceEditor.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { fetchInvoices, invoiceDisplayStatus, invoiceIsOverdue, localDateKey } from "../lib/invoicesApi.js"
 import { projectName } from "../lib/projectFields.js"
@@ -15,6 +16,7 @@ import { projectName } from "../lib/projectFields.js"
 const PAGE_SIZE = 8
 
 export default function InvoicesAdminPage() {
+  const toast = useToast()
   const location = useLocation()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
@@ -129,6 +131,7 @@ export default function InvoicesAdminPage() {
           onSaved={(message) => {
             setCreating(false)
             setNotice(message)
+            toast.success(message)
             setResult((current) => ({ ...current, status: "loading" }))
             fetchInvoices().then(setResult)
           }}
