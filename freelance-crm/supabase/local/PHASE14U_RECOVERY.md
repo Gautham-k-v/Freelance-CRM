@@ -9,10 +9,10 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Starting `develop`: `ab357ed52946428e996a5f8142dd97dc45779533`
 - Accepted Phase 14 merge: `84e6385a12ed4c438c324c3b3fd891aa507e858f`
 - Feature HEAD before 14U-H: `ed5d25df7e8d9656205a2c357ff5c50501137197`
-- Current feature HEAD before the acceptance docs commit: `2b3945a954e7ca0f2c8f2d79309412ae6c6e4cb7`
+- Current feature HEAD: `5d64e494c5889b5e352294a2d015a81c25fc3ddb`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Working-local users: 8 original accounts after fixture cleanup
-- Next operation: commit acceptance docs and sanitized screenshots, update PR #8, and wait for CI
+- Next operation: update PR #8 and wait for CI
 - Production: unchanged
 - Phase 14P: not started
 - Phase 15: not started
@@ -40,6 +40,5 @@ The accepted Phase 14O checkpoint recorded 6 Google identities, 0 project messag
 
 ## Remaining
 
-- Commit the acceptance record and sanitized screenshots
 - Update PR #8 and confirm CI
 - Wait for explicit visual review and merge authorization
