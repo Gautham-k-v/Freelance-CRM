@@ -1,6 +1,7 @@
 import { supabase } from "./supabase.js"
 
 const PAGE_SIZE = 50
+const ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"]
 
 export function createMessageNonce() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
@@ -26,6 +27,29 @@ export function highlightSearch(text, query) {
   }
   if (cursor < source.length) parts.push({ text: source.slice(cursor), match: false })
   return parts.length > 0 ? parts : [{ text: source, match: false }]
+}
+
+export function mergeMessages(current, incoming) {
+  const rows = new Map()
+  for (const item of [...current, ...incoming]) {
+    if (!item?.id) continue
+    rows.set(item.id, { ...rows.get(item.id), ...item })
+  }
+  return [...rows.values()].sort((left, right) => {
+    const time = String(left.created_at || "").localeCompare(String(right.created_at || ""))
+    if (time !== 0) return time
+    return String(left.id).localeCompare(String(right.id))
+  })
+}
+
+export async function detectAttachmentType(file) {
+  const bytes = new Uint8Array(await file.slice(0, 16).arrayBuffer())
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg"
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png"
+  if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return "image/gif"
+  if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp"
+  if (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) return "application/pdf"
+  return ""
 }
 
 function fail(error, fallback) {
@@ -130,6 +154,52 @@ export async function listDirectCandidates() {
   return { ok: true, rows: data ?? [] }
 }
 
+export async function listConversationParticipants(conversationId) {
+  const { data, error } = await supabase.rpc("list_conversation_participants", { p_conversation_id: conversationId })
+  if (error) return { ok: false, rows: [] }
+  return { ok: true, rows: data ?? [] }
+}
+
+export async function listConversationPresence(conversationId) {
+  const { data, error } = await supabase.rpc("list_conversation_presence", { p_conversation_id: conversationId })
+  if (error) return { ok: false, rows: [] }
+  return { ok: true, rows: data ?? [] }
+}
+
+export async function addGroupMembers(conversationId, memberIds) {
+  const { error } = await supabase.rpc("add_group_members", {
+    p_conversation_id: conversationId,
+    p_member_ids: memberIds,
+  })
+  return { ok: !error, message: error ? "Those members could not be added." : "" }
+}
+
+export async function removeGroupMember(conversationId, userId) {
+  const { error } = await supabase.rpc("remove_group_member", {
+    p_conversation_id: conversationId,
+    p_user_id: userId,
+  })
+  return { ok: !error, message: error ? "That member could not be removed." : "" }
+}
+
+export async function leaveGroupConversation(conversationId) {
+  const { error } = await supabase.rpc("leave_group_conversation", { p_conversation_id: conversationId })
+  return { ok: !error, message: error ? "The group could not be left." : "" }
+}
+
+export async function transferGroupOwnership(conversationId, userId) {
+  const { error } = await supabase.rpc("transfer_group_ownership", {
+    p_conversation_id: conversationId,
+    p_user_id: userId,
+  })
+  return { ok: !error, message: error ? "Ownership could not be transferred." : "" }
+}
+
+export async function archiveGroupConversation(conversationId) {
+  const { error } = await supabase.rpc("archive_group_conversation", { p_conversation_id: conversationId })
+  return { ok: !error, message: error ? "The group could not be archived." : "" }
+}
+
 export async function editOwnMessage(source, messageId, body) {
   const { error } = await supabase.rpc("edit_own_message", {
     p_source: source,
@@ -156,11 +226,95 @@ export async function listConversationReceipts(conversationId, messageId) {
   return { ok: true, rows: data ?? [] }
 }
 
+export async function listMessageAttachments(conversationId) {
+  const { data, error } = await supabase.rpc("list_message_attachments", { p_conversation_id: conversationId })
+  if (error) return { ok: false, rows: [] }
+  return { ok: true, rows: data ?? [] }
+}
+
+export async function uploadMessageAttachment(conversationId, file, onProgress) {
+  if (!file || file.size < 1 || file.size > 10485760) {
+    return { ok: false, message: "The file size is not valid." }
+  }
+  const detectedType = await detectAttachmentType(file)
+  if (!ATTACHMENT_TYPES.includes(detectedType)) {
+    return { ok: false, message: "That file type is not allowed." }
+  }
+  const displayName = String(file.name || "attachment").replace(/[\\/]+/g, "").trim().slice(0, 120)
+  const { data: prepared, error: prepareError } = await supabase.rpc("prepare_message_attachment", {
+    p_conversation_id: conversationId,
+    p_display_name: displayName || "attachment",
+    p_byte_size: file.size,
+    p_detected_type: detectedType,
+  })
+  if (prepareError || !prepared?.id) return fail(prepareError, "The attachment could not be prepared.")
+  onProgress?.(20)
+  const uploaded = await supabase.storage.from("message-attachments").upload(prepared.object_name, file, {
+    contentType: detectedType,
+    upsert: false,
+  })
+  if (uploaded.error) {
+    await supabase.rpc("cancel_message_attachment", { p_attachment_id: prepared.id })
+    return fail(uploaded.error, "The attachment could not be uploaded.")
+  }
+  onProgress?.(70)
+  const verified = await supabase.functions.invoke("verify-message-attachment", {
+    body: { attachmentId: prepared.id },
+  })
+  if (verified.error || verified.data?.error) {
+    await supabase.storage.from("message-attachments").remove([prepared.object_name])
+    await supabase.rpc("cancel_message_attachment", { p_attachment_id: prepared.id })
+    return { ok: false, message: verified.data?.error || "The attachment could not be verified." }
+  }
+  onProgress?.(100)
+  return { ok: true, attachment: prepared }
+}
+
+export async function bindMessageAttachment(attachmentId, source, messageId) {
+  const { error } = await supabase.rpc("bind_message_attachment", {
+    p_attachment_id: attachmentId,
+    p_source: source,
+    p_message_id: messageId,
+  })
+  return { ok: !error }
+}
+
+export async function cancelMessageAttachment(attachmentId, objectName) {
+  if (objectName) await supabase.storage.from("message-attachments").remove([objectName])
+  await supabase.rpc("cancel_message_attachment", { p_attachment_id: attachmentId })
+}
+
+export async function downloadMessageAttachment(attachment) {
+  const { data, error } = await supabase.storage
+    .from("message-attachments")
+    .createSignedUrl(attachment.object_name, 60)
+  if (error || !data?.signedUrl) return { ok: false, message: "The attachment could not be downloaded." }
+  const response = await fetch(data.signedUrl)
+  if (!response.ok) return { ok: false, message: "The attachment could not be downloaded." }
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = attachment.display_name || "attachment"
+  link.rel = "noopener"
+  link.click()
+  URL.revokeObjectURL(url)
+  return { ok: true }
+}
+
+export async function authorizeTyping(conversationId) {
+  const { data, error } = await supabase.rpc("authorize_messaging_typing", { p_conversation_id: conversationId })
+  return !error && data === true
+}
+
 export function subscribeConversation(conversation, handlers) {
-  if (!supabase || !conversation?.conversation_id) return () => {}
+  if (!supabase || !conversation?.conversation_id) return { stop() {}, sendTyping() {}, trackPresence() {} }
   const id = conversation.conversation_id
-  const channel = supabase.channel(`messaging-${id}`)
+  const channel = supabase.channel(`messaging:${id}`, {
+    config: { private: true, broadcast: { self: false }, presence: { key: handlers.userId || "member" } },
+  })
   const table = conversation.kind === "project" ? "project_messages" : "conversation_messages"
+  const receiptTable = conversation.kind === "project" ? "project_message_reads" : "conversation_message_reads"
   channel.on(
     "postgres_changes",
     { event: "*", schema: "public", table, filter: `conversation_id=eq.${id}` },
@@ -168,26 +322,31 @@ export function subscribeConversation(conversation, handlers) {
   )
   channel.on(
     "postgres_changes",
-    {
-      event: "*",
-      schema: "public",
-      table: conversation.kind === "project" ? "project_message_reads" : "conversation_message_reads",
-    },
+    { event: "*", schema: "public", table: receiptTable },
     (payload) => handlers.onReceipt?.(payload),
   )
   channel.on("broadcast", { event: "typing" }, (payload) => handlers.onTyping?.(payload))
-  channel.subscribe((status) => handlers.onStatus?.(status))
-  return () => {
-    supabase.removeChannel(channel)
-  }
-}
-
-export function broadcastTyping(conversationId, userId, active) {
-  if (!supabase) return
-  const channel = supabase.channel(`messaging-${conversationId}`)
-  channel.send({
-    type: "broadcast",
-    event: "typing",
-    payload: { userId, active, expiresAt: Date.now() + 4000 },
+  channel.on("presence", { event: "sync" }, () => handlers.onPresence?.(channel.presenceState()))
+  channel.subscribe(async (status) => {
+    handlers.onStatus?.(status)
+    if (status === "SUBSCRIBED") {
+      handlers.onRecover?.()
+      if (handlers.userId && handlers.presenceHidden !== true) {
+        await channel.track({ userId: handlers.userId, onlineAt: Date.now() })
+      }
+    }
   })
+  return {
+    stop() {
+      channel.untrack()
+      supabase.removeChannel(channel)
+    },
+    sendTyping(userId, active) {
+      channel.send({
+        type: "broadcast",
+        event: "typing",
+        payload: { userId, active, expiresAt: Date.now() + 4000 },
+      })
+    },
+  }
 }

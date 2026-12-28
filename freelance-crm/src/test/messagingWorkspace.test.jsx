@@ -32,8 +32,12 @@ vi.mock("../lib/messagingApi.js", async () => {
     markConversationRead: (...args) => markConversationRead(...args),
     searchMessaging: (...args) => searchMessaging(...args),
     listDirectCandidates: (...args) => listDirectCandidates(...args),
-    subscribeConversation: () => () => {},
-    broadcastTyping: vi.fn(),
+    listConversationParticipants: async () => ({ ok: true, rows: [] }),
+    listConversationPresence: async () => ({ ok: true, rows: [] }),
+    listMessageAttachments: async () => ({ ok: true, rows: [] }),
+    listConversationReceipts: async () => ({ ok: true, rows: [] }),
+    subscribeConversation: () => ({ stop() {}, sendTyping() {} }),
+    authorizeTyping: async () => true,
     setConversationPreference: vi.fn(async () => ({ ok: true })),
   }
 })
@@ -48,6 +52,7 @@ describe("messaging workspace", () => {
         project_id: 1,
         title: "Example project",
         last_body: "Hello",
+        last_at: "2026-12-28T00:00:00Z",
         unread_count: 2,
         archived: false,
         muted: false,
@@ -78,7 +83,7 @@ describe("messaging workspace", () => {
     const user = userEvent.setup()
     render(<MessagingWorkspace />)
     expect((await screen.findAllByText("Example project")).length).toBeGreaterThan(0)
-    expect(screen.getByText("Load older messages")).toBeInTheDocument()
+    expect(await screen.findByText("Load older messages")).toBeInTheDocument()
     await user.type(screen.getByLabelText("Message"), "Reply text")
     await user.click(screen.getByRole("button", { name: "Send" }))
     await waitFor(() => expect(sendMessage).toHaveBeenCalled())
