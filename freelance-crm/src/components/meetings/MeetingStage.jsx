@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Button from "../Button.jsx"
 import {
+  admitMeetingParticipant,
   getMeeting,
   issueMeetingToken,
   listWaitingParticipants,
+  rejectMeetingParticipant,
   removeMeetingParticipant,
   setMeetingCohost,
   setMeetingLock,
@@ -106,6 +108,8 @@ export default function MeetingStage({
     let room
 
     async function connect() {
+      await Promise.resolve()
+      if (cancelled) return
       const issued = await issueMeetingToken(meetingId)
       if (!issued.ok) {
         setError(issued.error)
@@ -314,7 +318,13 @@ export default function MeetingStage({
                 {person.hand_raised ? " · hand raised" : ""}
                 {` · ${person.admission_state}`}
               </span>
-              {canModerate && person.user_id !== meeting?.host_user_id ? (
+              {canModerate && person.admission_state === "waiting" ? (
+                <span className="meeting-side-actions">
+                  <Button size="sm" onClick={() => admitMeetingParticipant(meetingId, person.user_id)}>Admit</Button>
+                  <Button size="sm" variant="secondary" onClick={() => rejectMeetingParticipant(meetingId, person.user_id)}>Reject</Button>
+                </span>
+              ) : null}
+              {canModerate && person.user_id !== meeting?.host_user_id && person.admission_state !== "waiting" ? (
                 <span className="meeting-side-actions">
                   {isHost ? (
                     <>

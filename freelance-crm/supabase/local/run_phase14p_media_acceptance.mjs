@@ -177,10 +177,8 @@ try {
 
   await clientPage.goto(`${ORIGIN}/portal/messages`)
   await developerPage.goto(`${ORIGIN}/work/messages`)
-  await clientPage.getByRole("button", { name: /Phase 14P Developer|Direct/i }).first().click({ timeout: 15000 }).catch(async () => {
-    await clientPage.locator(".messaging-inbox button").first().click()
-  })
-  await developerPage.locator(".messaging-inbox button").first().click({ timeout: 15000 })
+  await clientPage.getByRole("button", { name: /Phase 14P Developer/i }).click({ timeout: 15000 })
+  await developerPage.getByRole("button", { name: /Phase 14P Client/i }).click({ timeout: 15000 })
 
   await clientPage.getByRole("button", { name: "Video call" }).click()
   await developerPage.getByRole("dialog", { name: /incoming video call/i }).waitFor({ timeout: 15000 })

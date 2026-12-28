@@ -1,10 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Outlet } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
 import Header from "./Header.jsx"
 import Sidebar from "./Sidebar.jsx"
-
-const MeetingHost = lazy(() => import("./meetings/MeetingHost.jsx"))
+import MeetingHost from "./meetings/MeetingHost.jsx"
 
 export default function AppLayout() {
   const { profile } = useAuth()
@@ -34,9 +33,7 @@ export default function AppLayout() {
         <main id="main" className="content">
           <Outlet />
         </main>
-        <Suspense fallback={null}>
-          <MeetingHost />
-        </Suspense>
+        <MeetingHost />
       </div>
     </div>
   )

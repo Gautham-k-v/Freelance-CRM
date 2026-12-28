@@ -1,5 +1,9 @@
 import { supabase } from "./supabase.js"
 
+async function reconcileMeetingMedia() {
+  await supabase.functions.invoke("reconcile-meeting-media", { body: {} })
+}
+
 export async function startDirectCall(conversationId, mediaMode) {
   const { data, error } = await supabase.rpc("start_direct_call", {
     p_conversation_id: conversationId,
@@ -21,18 +25,21 @@ export async function acceptDirectCall(callId) {
 export async function declineDirectCall(callId) {
   const { data, error } = await supabase.rpc("decline_direct_call", { p_call_id: callId })
   if (error) return { ok: false, error: error.message }
+  await reconcileMeetingMedia()
   return { ok: true, call: data }
 }
 
 export async function cancelDirectCall(callId) {
   const { data, error } = await supabase.rpc("cancel_direct_call", { p_call_id: callId })
   if (error) return { ok: false, error: error.message }
+  await reconcileMeetingMedia()
   return { ok: true, call: data }
 }
 
 export async function endDirectCall(callId) {
   const { data, error } = await supabase.rpc("end_direct_call", { p_call_id: callId })
   if (error) return { ok: false, error: error.message }
+  await reconcileMeetingMedia()
   return { ok: true, call: data }
 }
 
@@ -79,6 +86,7 @@ export async function rejectMeetingParticipant(meetingId, userId) {
 export async function endMeetingForEveryone(meetingId) {
   const { data, error } = await supabase.rpc("end_meeting_for_everyone", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
+  await reconcileMeetingMedia()
   return { ok: true, meeting: data }
 }
 
@@ -123,6 +131,7 @@ export async function updateScheduledMeeting({ meetingId, title, agenda, start, 
 export async function cancelMeeting(meetingId) {
   const { data, error } = await supabase.rpc("cancel_meeting", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
+  await reconcileMeetingMedia()
   return { ok: true, meeting: data }
 }
 
@@ -141,6 +150,7 @@ export async function removeMeetingParticipant(meetingId, userId) {
     p_user_id: userId,
   })
   if (error) return { ok: false, error: error.message }
+  await reconcileMeetingMedia()
   return { ok: true, participant: data }
 }
 
@@ -247,6 +257,7 @@ export async function issueMeetingToken(meetingId) {
   if (error || !data?.token || !data?.url) {
     return { ok: false, error: data?.error || error?.message || "The meeting token could not be issued." }
   }
+  await reconcileMeetingMedia()
   return { ok: true, token: data.token, url: data.url, identity: data.identity }
 }
 

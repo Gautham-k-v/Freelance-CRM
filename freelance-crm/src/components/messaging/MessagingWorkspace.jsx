@@ -39,7 +39,7 @@ import { formatDateTime } from "../../utils/format.js"
 import PrimaryButton from "../PrimaryButton.jsx"
 import Skeleton from "../Skeleton.jsx"
 import { initials } from "../../utils/format.js"
-import { startConversationMeeting, startDirectCall } from "../../lib/meetingApi.js"
+import { joinMeeting, startConversationMeeting, startDirectCall } from "../../lib/meetingApi.js"
 import { requestMeetingStart } from "../../lib/meetingEvents.js"
 import MeetingPanel from "../meetings/MeetingPanel.jsx"
 
@@ -507,6 +507,11 @@ export default function MessagingWorkspace() {
                       const result = await startConversationMeeting(selected.conversation_id, "video", true)
                       if (!result.ok) {
                         toast.error(result.error)
+                        return
+                      }
+                      const joined = await joinMeeting(result.meeting.id)
+                      if (!joined.ok) {
+                        toast.error(joined.error)
                         return
                       }
                       requestMeetingStart({
