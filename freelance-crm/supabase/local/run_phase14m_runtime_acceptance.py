@@ -308,8 +308,6 @@ def main():
         for user_id in created:
             cleanup_user(user_id)
         cleanup_leftovers()
-        psql("delete from public.email_outbox where notification_id in (select id from public.notifications where title in ('New message','New project message'))")
-        psql("delete from public.notifications where title in ('New message','New project message')")
 
 
 if __name__ == "__main__":
