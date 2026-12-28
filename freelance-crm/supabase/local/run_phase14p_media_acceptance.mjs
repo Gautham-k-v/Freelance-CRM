@@ -184,6 +184,8 @@ try {
   await developerPage.getByRole("dialog", { name: /incoming video call/i }).waitFor({ timeout: 15000 })
   record("incoming_dialog", true, "dedicated incoming call dialog")
   await developerPage.getByRole("button", { name: "Accept", exact: true }).click()
+  await clientPage.locator(".meeting-prejoin").getByRole("button", { name: "Join meeting" }).click({ timeout: 15000 })
+  await developerPage.locator(".meeting-prejoin").getByRole("button", { name: "Join meeting" }).click({ timeout: 15000 })
 
   await clientPage.locator(".meeting-stage").waitFor({ timeout: 20000 })
   await developerPage.locator(".meeting-stage").waitFor({ timeout: 20000 })

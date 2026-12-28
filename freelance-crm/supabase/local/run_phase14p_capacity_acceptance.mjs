@@ -152,6 +152,7 @@ try {
   await hostPage.goto(`${ORIGIN}/portal/messages`)
   await hostPage.getByRole("button", { name: new RegExp(`${marker}-project`) }).click({ timeout: 15000 })
   await hostPage.getByRole("button", { name: "Join meeting" }).click()
+  await hostPage.locator(".meeting-prejoin").getByRole("button", { name: "Join meeting" }).click({ timeout: 15000 })
   await hostPage.locator(".meeting-stage").waitFor({ timeout: 20000 })
   pages.push(hostPage)
 
@@ -162,6 +163,7 @@ try {
     await page.goto(`${ORIGIN}/work/messages`)
     await page.getByRole("button", { name: new RegExp(`${marker}-project`) }).click({ timeout: 15000 })
     await page.getByRole("button", { name: "Join meeting" }).click()
+    await page.locator(".meeting-prejoin").getByRole("button", { name: "Join meeting" }).click({ timeout: 20000 })
     await page.locator(".meeting-stage").waitFor({ timeout: 25000 })
     pages.push(page)
   }

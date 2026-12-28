@@ -128,10 +128,12 @@ try {
   await guestPage.getByRole("button", { name: new RegExp(marker) }).click({ timeout: 20000 })
   evidence.startVisible = await hostPage.getByRole("button", { name: "Start meeting" }).isVisible().catch(() => false)
   await hostPage.getByRole("button", { name: "Start meeting" }).click()
+  await hostPage.locator(".meeting-prejoin").getByRole("button", { name: "Join meeting" }).click({ timeout: 15000 })
   await hostPage.locator(".meeting-stage").waitFor({ timeout: 20000 })
   await guestPage.getByRole("button", { name: "Join meeting" }).click()
   await hostPage.locator(".meeting-stage").getByRole("button", { name: "Admit" }).click({ timeout: 15000 })
   await guestPage.getByRole("button", { name: "Join meeting" }).click()
+  await guestPage.locator(".meeting-prejoin").getByRole("button", { name: "Join meeting" }).click({ timeout: 15000 })
   try {
     await guestPage.locator(".meeting-stage").waitFor({ timeout: 20000 })
   } catch (error) {
