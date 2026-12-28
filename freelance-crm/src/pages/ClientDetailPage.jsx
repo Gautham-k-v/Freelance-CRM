@@ -80,7 +80,7 @@ export default function ClientDetailPage() {
       <section className="card card-pad stack">
         <h2>Projects</h2>
         {!projects ? <LoadingState label="Loading projects" /> : null}
-        {projects?.status === "error" ? <EmptyState title="Projects could not be loaded" text="The projects linked to this client could not be read." /> : null}
+        {projects?.status === "error" ? <ErrorState title="Projects could not be loaded" text="The projects linked to this client could not be read." /> : null}
         {projects?.status === "ready" ? (
           <>
             <dl className="meta-grid">
@@ -99,7 +99,7 @@ export default function ClientDetailPage() {
         <p className="stat-hint">Sent and paid invoices. Drafts, void invoices, and void payment rows are excluded.</p>
         {!invoices ? <LoadingState label="Loading invoice totals" /> : null}
         {invoices?.status === "error" ? (
-          <EmptyState title="Invoice totals could not be loaded" text={invoices.message || "The invoice totals for this client could not be read."} />
+          <ErrorState title="Invoice totals could not be loaded" text={invoices.message || "The invoice totals for this client could not be read."} />
         ) : null}
         {invoices?.status === "empty" ? (
           <EmptyState title="No sent or paid invoices" text="This client has no sent or paid invoices. Draft and void invoices are not included." />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import ActionMenu from "../components/ActionMenu.jsx"
 import SalaryForm from "../components/salary/SalaryForm.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
 import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import TableRegion from "../components/TableRegion.jsx"
@@ -265,7 +266,7 @@ export default function SalaryAdminPage() {
       {isLoading ? <LoadingState label="Loading salary records" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Salary records could not be loaded" text={result.message || "The salary list could not be loaded."} />
+          <ErrorState title="Salary records could not be loaded" text={result.message || "The salary list could not be loaded."} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (

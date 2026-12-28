@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import ExpenseForm from "../components/expenses/ExpenseForm.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
 import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import TableRegion from "../components/TableRegion.jsx"
@@ -164,7 +165,7 @@ export default function ExpensesAdminPage() {
       {isLoading ? <LoadingState label="Loading expenses" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Expenses could not be loaded" text={result.message || "The expense list could not be loaded."} />
+          <ErrorState title="Expenses could not be loaded" text={result.message || "The expense list could not be loaded."} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (

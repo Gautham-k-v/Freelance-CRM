@@ -15,6 +15,7 @@ import { projectName } from "../lib/projectFields.js"
 import { supabase } from "../lib/supabase.js"
 import { formatDateTime } from "../utils/format.js"
 import EmptyState from "./EmptyState.jsx"
+import ErrorState from "./ErrorState.jsx"
 
 export default function ActivityNotifications() {
   const { profile } = useAuth()
@@ -133,7 +134,7 @@ export default function ActivityNotifications() {
       {!items ? <LoadingState label="Checking activity alerts" /> : null}
       {items?.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Activity alerts could not be loaded" text={items.message} />
+          <ErrorState title="Activity alerts could not be loaded" text={items.message} />
         </div>
       ) : null}
       {items?.status === "ready" && items.namesError ? (

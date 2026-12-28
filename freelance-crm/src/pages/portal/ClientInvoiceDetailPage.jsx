@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
+import ErrorState from "../../components/ErrorState.jsx"
 import LoadingState from "../../components/LoadingState.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
@@ -40,7 +41,7 @@ export default function ClientInvoiceDetailPage() {
       <div className="stack">
         <Link className="text-link" to="/portal/invoices">Back to invoices</Link>
         <div className="card card-pad">
-          <EmptyState title="Invoice could not be loaded" text={result.message || "The invoice could not be loaded."} />
+          <ErrorState title="Invoice could not be loaded" text={result.message || "The invoice could not be loaded."} />
         </div>
       </div>
     )

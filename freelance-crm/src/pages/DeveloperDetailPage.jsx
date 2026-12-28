@@ -244,7 +244,7 @@ export default function DeveloperDetailPage() {
       <section className="card card-pad stack">
         <h2>Tasks</h2>
         {!tasks ? <LoadingState label="Loading tasks" /> : null}
-        {tasks && !tasks.connected ? <EmptyState title="Tasks could not be loaded" text={tasks.message} /> : null}
+        {tasks && !tasks.connected ? <ErrorState title="Tasks could not be loaded" text={tasks.message} /> : null}
         {tasks?.connected ? (
           <>
             <dl className="meta-grid">

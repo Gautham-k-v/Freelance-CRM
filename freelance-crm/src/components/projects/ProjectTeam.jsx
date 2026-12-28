@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import EmptyState from "../EmptyState.jsx"
+import ErrorState from "../ErrorState.jsx"
 import LoadingState from "../LoadingState.jsx"
 import Modal from "../Modal.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
@@ -103,7 +104,7 @@ export default function ProjectTeam({ projectId }) {
       {notice && !assigning && !removing ? <p className="form-banner">{notice}</p> : null}
       {!team ? <LoadingState label="Loading assigned developers" /> : null}
       {team && !team.connected ? (
-        <EmptyState title="Assignments could not be loaded" text="The project assignment list did not load. Nothing was changed." />
+        <ErrorState title="Assignments could not be loaded" text="The project assignment list did not load. Nothing was changed." />
       ) : null}
       {team?.connected && rows.length === 0 ? (
         <EmptyState title="No developers assigned" text="Assign a stored employee when you are ready. The project stays as it is." />

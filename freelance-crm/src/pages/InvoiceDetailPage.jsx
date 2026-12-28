@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
 import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import TableRegion from "../components/TableRegion.jsx"
@@ -382,7 +383,7 @@ export default function InvoiceDetailPage() {
       <div className="stack">
         <Link className="text-link" to="/invoices">Back to invoices</Link>
         <div className="card card-pad">
-          <EmptyState title="Invoice could not be loaded" text={result.message || "The invoice could not be loaded."} />
+          <ErrorState title="Invoice could not be loaded" text={result.message || "The invoice could not be loaded."} />
         </div>
       </div>
     )
@@ -436,7 +437,7 @@ export default function InvoiceDetailPage() {
         <h2>Line items</h2>
         {result.itemsStatus === "error" ? (
           <div className="card card-pad">
-            <EmptyState title="Line items could not be loaded" text={result.itemsMessage} />
+            <ErrorState title="Line items could not be loaded" text={result.itemsMessage} />
           </div>
         ) : null}
         {result.itemsStatus === "ready" && result.items.length === 0 ? (

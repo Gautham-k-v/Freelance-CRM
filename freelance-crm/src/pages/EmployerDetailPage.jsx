@@ -121,7 +121,7 @@ export default function EmployerDetailPage() {
         <h2>Milestone payments</h2>
         <p className="stat-hint">These amounts come from milestone payment records. They are not invoice revenue.</p>
         {!payments ? <LoadingState label="Loading milestone payments" /> : null}
-        {payments && !payments.connected ? <EmptyState title="Milestone payments could not be loaded" text="Milestone payment rows could not be read for this employer." /> : null}
+        {payments && !payments.connected ? <ErrorState title="Milestone payments could not be loaded" text="Milestone payment rows could not be read for this employer." /> : null}
         {payments?.connected && payments.total == null ? <EmptyState title="No milestone payments" text="No milestone payment amount is stored for this employer." /> : null}
         {payments?.connected && payments.total != null ? <p>{formatMoney(payments.total)} in milestone payments</p> : null}
       </section>

@@ -15,6 +15,7 @@ import { supabase } from "../lib/supabase.js"
 import { formatDateTime } from "../utils/format.js"
 import ActivityNotifications from "./ActivityNotifications.jsx"
 import EmptyState from "./EmptyState.jsx"
+import ErrorState from "./ErrorState.jsx"
 import LoadingState from "./LoadingState.jsx"
 import PageHeader from "./PageHeader.jsx"
 
@@ -129,7 +130,7 @@ export default function UnreadMessagesPage({ subtitle, projectPath }) {
       {!items ? <LoadingState label="Checking unread project messages" /> : null}
       {items?.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState
+          <ErrorState
             title="Unread project messages could not be loaded"
             text="Supabase did not return the message read receipts for this account."
           />
