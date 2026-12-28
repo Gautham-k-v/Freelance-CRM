@@ -4,13 +4,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, or private message 
 
 ## Current checkpoint
 
-- Subphase: 14G attachment operations
+- Subphase: 14C private realtime authorization
 - Branch: `feature/full-messaging-platform`
 - Base: `develop` `041ad48f6d2be465b6b2534b0877a675a6795817`
 - Fresh Option C baseline: 30.00% (12.0 / 40)
 - Working-local project messages: 0
 - Working-local project conversations: 2
-- Next operation: private realtime authorization and workspace completion
+- Next operation: complete messaging workspace UI and remaining acceptance
 
 ## Completed
 
@@ -20,6 +20,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, or private message 
 - Schema, access, queries, employer access, attachments, and notifications installed
 - Group membership lifecycle installed after disposable 9/9 runtime tests
 - Attachment bind and verification installed after disposable 8/8 runtime tests
+- Private realtime authorization installed after disposable 5/5 runtime tests
 - Disposable group rollback and reinstall passed
 - Original projects 1 and 2 remain
 
