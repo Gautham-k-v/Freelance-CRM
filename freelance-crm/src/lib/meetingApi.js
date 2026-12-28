@@ -283,6 +283,15 @@ export async function listWaitingParticipants(meetingId) {
   return { ok: true, participants: data || [] }
 }
 
+export async function listMeetingParticipantLabels(meetingId) {
+  if (!supabase) return unavailable({ participants: [] })
+  const { data, error } = await supabase.rpc("list_meeting_participant_labels", {
+    p_meeting_id: meetingId,
+  })
+  if (error) return { ok: false, error: error.message, participants: [] }
+  return { ok: true, participants: data || [] }
+}
+
 export async function issueMeetingToken(meetingId) {
   if (!supabase) return unavailable()
   const { data, error } = await supabase.functions.invoke("issue-meeting-token", {
