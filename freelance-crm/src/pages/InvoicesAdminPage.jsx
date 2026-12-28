@@ -2,12 +2,15 @@ import { useEffect, useMemo, useState } from "react"
 import { useLocation } from "react-router-dom"
 import InvoiceRoster from "../components/invoices/InvoiceRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import { IconInvoices } from "../components/icons.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import StatCard from "../components/StatCard.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import InvoiceEditor from "../components/invoices/InvoiceEditor.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { fetchInvoices, invoiceDisplayStatus, invoiceIsOverdue, localDateKey } from "../lib/invoicesApi.js"
 import { projectName } from "../lib/projectFields.js"
@@ -15,6 +18,7 @@ import { projectName } from "../lib/projectFields.js"
 const PAGE_SIZE = 8
 
 export default function InvoicesAdminPage() {
+  const toast = useToast()
   const location = useLocation()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
@@ -111,10 +115,10 @@ export default function InvoicesAdminPage() {
           </select>
         </div>
       </div>
-      {result.status === "loading" ? <p>Loading invoices…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading invoices" /> : null}
       {result.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Invoices could not be loaded" text={result.message} />
+          <ErrorState title="Invoices could not be loaded" text={result.message} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (
@@ -129,6 +133,7 @@ export default function InvoicesAdminPage() {
           onSaved={(message) => {
             setCreating(false)
             setNotice(message)
+            toast.success(message)
             setResult((current) => ({ ...current, status: "loading" }))
             fetchInvoices().then(setResult)
           }}

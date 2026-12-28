@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
+import LoadingState from "./LoadingState.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { notificationHref } from "../lib/notificationLinks.js"
 import {
@@ -14,6 +15,7 @@ import { projectName } from "../lib/projectFields.js"
 import { supabase } from "../lib/supabase.js"
 import { formatDateTime } from "../utils/format.js"
 import EmptyState from "./EmptyState.jsx"
+import ErrorState from "./ErrorState.jsx"
 
 export default function ActivityNotifications() {
   const { profile } = useAuth()
@@ -129,10 +131,10 @@ export default function ActivityNotifications() {
       {items?.status === "ready" && unreadState.status === "ready" && unreadState.count > visibleUnread ? (
         <p className="limit-note">Mark all activity read includes unread alerts that are not in this list.</p>
       ) : null}
-      {!items ? <p>Checking activity alerts…</p> : null}
+      {!items ? <LoadingState label="Checking activity alerts" /> : null}
       {items?.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Activity alerts could not be loaded" text={items.message} />
+          <ErrorState title="Activity alerts could not be loaded" text={items.message} />
         </div>
       ) : null}
       {items?.status === "ready" && items.namesError ? (

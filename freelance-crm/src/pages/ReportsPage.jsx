@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import StatCard from "../components/StatCard.jsx"
 import { IconClients, IconPayments, IconProjects } from "../components/icons.jsx"
@@ -98,9 +100,9 @@ export default function ReportsPage() {
       <article className="card card-pad stack">
         <h2>Revenue</h2>
         <p className="stat-hint">Collected revenue from recorded invoice payments, by the payment date. Void invoices and void payment rows are excluded.</p>
-        {revenue.status === "loading" ? <p>Loading…</p> : null}
+        {revenue.status === "loading" ? <LoadingState label="Loading revenue" /> : null}
         {revenue.status === "error" ? (
-          <EmptyState title="Unable to load revenue" text="Recorded invoice payments could not be loaded." />
+          <ErrorState title="Unable to load revenue" text="Recorded invoice payments could not be loaded." />
         ) : null}
         {revenue.status === "ready" && revenue.warning && revenue.months.length > 0 ? <p className="stat-hint">{revenue.warning}</p> : null}
         {revenue.status === "ready" && revenue.months.length === 0 ? (
@@ -125,9 +127,9 @@ export default function ReportsPage() {
       <article className="card card-pad stack">
         <h2>Paid salary by month</h2>
         <p className="stat-hint">Net amount of paid salary records, grouped by payment date.</p>
-        {salary.status === "loading" ? <p>Loading…</p> : null}
+        {salary.status === "loading" ? <LoadingState label="Loading salary" /> : null}
         {salary.status === "error" ? (
-          <EmptyState title="Unable to load salary" text={salary.message || "The salary summary could not be loaded."} />
+          <ErrorState title="Unable to load salary" text={salary.message || "The salary summary could not be loaded."} />
         ) : null}
         {salary.status === "ready" && salary.warning && salary.paidMonths.length > 0 ? <p className="stat-hint">{salary.warning}</p> : null}
         {salary.status === "ready" && salary.paidMonths.length === 0 ? (
@@ -151,7 +153,7 @@ export default function ReportsPage() {
       </article>
       <article className="card card-pad stack">
         <h2>Delivery</h2>
-        {delivery.status === "loading" ? <p>Loading…</p> : null}
+        {delivery.status === "loading" ? <LoadingState label="Loading delivery" /> : null}
         {delivery.status === "unsupported" || delivery.status === "missing" ? (
           <EmptyState title="Delivery analytics are not connected yet" text="Project status is not available, so no delivery breakdown is shown." />
         ) : null}

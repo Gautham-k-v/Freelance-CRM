@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { accountStatusLabel } from "../lib/accountStatus.js"
@@ -39,11 +41,11 @@ export default function ClientDetailPage() {
     }
   }, [clientId])
 
-  if (state === "loading") return <p>Loading client…</p>
+  if (state === "loading") return <LoadingState label="Loading client" />
   if (state !== "ready") {
     return (
       <div className="card card-pad">
-        <EmptyState title="Client unavailable" text="This client could not be loaded from Supabase." />
+        <ErrorState title="Client unavailable" text="This client could not be loaded from Supabase." />
       </div>
     )
   }
@@ -77,8 +79,8 @@ export default function ClientDetailPage() {
       </section>
       <section className="card card-pad stack">
         <h2>Projects</h2>
-        {!projects ? <p>Loading projects…</p> : null}
-        {projects?.status === "error" ? <EmptyState title="Projects could not be loaded" text="The projects linked to this client could not be read." /> : null}
+        {!projects ? <LoadingState label="Loading projects" /> : null}
+        {projects?.status === "error" ? <ErrorState title="Projects could not be loaded" text="The projects linked to this client could not be read." /> : null}
         {projects?.status === "ready" ? (
           <>
             <dl className="meta-grid">
@@ -95,9 +97,9 @@ export default function ClientDetailPage() {
       <section className="card card-pad stack">
         <h2>Invoice summary</h2>
         <p className="stat-hint">Sent and paid invoices. Drafts, void invoices, and void payment rows are excluded.</p>
-        {!invoices ? <p>Loading invoice totals…</p> : null}
+        {!invoices ? <LoadingState label="Loading invoice totals" /> : null}
         {invoices?.status === "error" ? (
-          <EmptyState title="Invoice totals could not be loaded" text={invoices.message || "The invoice totals for this client could not be read."} />
+          <ErrorState title="Invoice totals could not be loaded" text={invoices.message || "The invoice totals for this client could not be read."} />
         ) : null}
         {invoices?.status === "empty" ? (
           <EmptyState title="No sent or paid invoices" text="This client has no sent or paid invoices. Draft and void invoices are not included." />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
@@ -79,7 +80,7 @@ export default function EmployerProjectPage() {
           </Link>
         }
       />
-      {projectState === "loading" ? <p>Loading project…</p> : null}
+      {projectState === "loading" ? <LoadingState label="Loading project" /> : null}
       {projectState === "error" ? (
         <div className="card card-pad">
           <EmptyState title="Project unavailable" text={projectMessage} />
@@ -165,7 +166,7 @@ function Section({ title, result, empty, children }) {
   return (
     <section className="stack">
       <h2>{title}</h2>
-      {result.status === "loading" ? <p>Loading {title.toLowerCase()}…</p> : null}
+      {result.status === "loading" ? <LoadingState label={`Loading ${title.toLowerCase()}`} /> : null}
       {result.status === "error" ? (
         <div className="card card-pad">
           <EmptyState title={`${title} are unavailable`} text={result.message} />

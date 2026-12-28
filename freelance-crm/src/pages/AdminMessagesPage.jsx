@@ -1,5 +1,6 @@
 import ConversationDesk from "../components/ConversationDesk.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { useMyProjects } from "../hooks/useMyProjects.js"
@@ -14,7 +15,7 @@ export default function AdminMessagesPage() {
         title="Messages"
         subtitle="The same project conversations clients and developers use. Admins can open every project."
       />
-      {projects.status === "loading" ? <p>Loading conversations…</p> : null}
+      {projects.status === "loading" ? <LoadingState label="Loading conversations" /> : null}
       {projects.status === "unavailable" ? (
         <div className="card card-pad">
           <EmptyState title="Could not load conversations" text="Supabase did not return the project list." />

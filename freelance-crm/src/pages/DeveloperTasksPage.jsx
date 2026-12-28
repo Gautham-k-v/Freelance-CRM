@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react"
 import DeveloperTaskList from "../components/tasks/DeveloperTaskList.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { emptyTaskCount, fetchMyTasks, updateDeveloperTaskStatus } from "../lib/tasksApi.js"
 import { TASK_STATUSES } from "../lib/taskValidation.js"
 
 export default function DeveloperTasksPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [status, setStatus] = useState("all")
   const [drafts, setDrafts] = useState({})
@@ -59,6 +63,7 @@ export default function DeveloperTasksPage() {
       return
     }
     setNotice("Status updated.")
+    toast.success("Status updated.")
     const next = await fetchMyTasks()
     setResult(next)
     setDrafts((current) => {
@@ -75,10 +80,10 @@ export default function DeveloperTasksPage() {
         subtitle="Tasks assigned to this account. You can change the status of your own tasks."
       />
       {notice ? <p className="form-banner">{notice}</p> : null}
-      {isLoading ? <p>Loading tasks…</p> : null}
+      {isLoading ? <LoadingState label="Loading tasks" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Tasks could not be loaded" text={result.message} />
+          <ErrorState title="Tasks could not be loaded" text={result.message} />
         </div>
       ) : null}
       {result.status === "ready" ? (

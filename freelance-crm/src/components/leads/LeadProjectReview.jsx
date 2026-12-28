@@ -1,4 +1,6 @@
 import EmptyState from "../EmptyState.jsx"
+import ErrorState from "../ErrorState.jsx"
+import LoadingState from "../LoadingState.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
 import StatusBadge from "../StatusBadge.jsx"
 import { humanStatus } from "../../lib/projectFields.js"
@@ -26,13 +28,13 @@ export default function LeadProjectReview({
   const selectedCount = selectedIds.length
 
   if (review.status === "loading") {
-    return <p>Loading associated projects…</p>
+    return <LoadingState label="Loading associated projects" />
   }
 
   if (review.status === "error" || review.status === "missing") {
     return (
       <div className="stack">
-        <EmptyState title="Associated projects could not be loaded" text={review.message || "Associated projects could not be loaded."} />
+        <ErrorState title="Associated projects could not be loaded" text={review.message || "Associated projects could not be loaded."} />
         <div className="form-actions">
           <PrimaryButton onClick={onRetry}>Retry</PrimaryButton>
           <button type="button" className="btn btn-secondary" onClick={onSkip}>Keep projects unlinked</button>

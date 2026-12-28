@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import ExpenseForm from "../components/expenses/ExpenseForm.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
+import TableRegion from "../components/TableRegion.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { deleteExpense, fetchExpenses, saveExpense } from "../lib/expensesApi.js"
 import {
@@ -18,6 +22,7 @@ import {
 import { formatDate, formatInr } from "../utils/format.js"
 
 export default function ExpensesAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
   const [category, setCategory] = useState("all")
@@ -96,6 +101,7 @@ export default function ExpensesAdminPage() {
       }
       setEditor(null)
       setNotice({ tone: "success", text: editor.mode === "edit" ? "Expense updated." : "Expense saved." })
+      toast.success(editor.mode === "edit" ? "Expense updated." : "Expense saved.")
       reload()
     } catch {
       setErrors({ form: "The expense could not be saved." })
@@ -118,6 +124,7 @@ export default function ExpensesAdminPage() {
       }
       setRemoving(null)
       setNotice({ tone: "success", text: "Expense deleted." })
+      toast.success("Expense deleted.")
       reload()
     } catch {
       setNotice({ tone: "error", text: "The expense could not be deleted." })
@@ -155,10 +162,10 @@ export default function ExpensesAdminPage() {
         ) : null}
       </div>
       {result.status === "ready" ? <p className="stat-hint">{visible.length} of {result.rows.length} expenses</p> : null}
-      {isLoading ? <p>Loading expenses…</p> : null}
+      {isLoading ? <LoadingState label="Loading expenses" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Expenses could not be loaded" text={result.message || "The expense list could not be loaded."} />
+          <ErrorState title="Expenses could not be loaded" text={result.message || "The expense list could not be loaded."} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (
@@ -223,7 +230,7 @@ function ExpenseList({ rows, onEdit, onDelete }) {
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Expenses table">
         <table className="data">
           <thead>
             <tr>
@@ -231,8 +238,8 @@ function ExpenseList({ rows, onEdit, onDelete }) {
               <th>Category</th>
               <th>Amount</th>
               <th>Date</th>
-              <th>Method</th>
-              <th>Actions</th>
+              <th className="col-secondary">Method</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -245,13 +252,13 @@ function ExpenseList({ rows, onEdit, onDelete }) {
                 <td>{categoryLabel(row.category)}</td>
                 <td>{formatInr(row.amount)}</td>
                 <td>{row.expense_date ? formatDate(row.expense_date) : "—"}</td>
-                <td>{paymentMethodLabel(row.payment_method)}</td>
-                <td><ExpenseActions row={row} onEdit={onEdit} onDelete={onDelete} /></td>
+                <td className="col-secondary">{paymentMethodLabel(row.payment_method)}</td>
+                <td className="col-actions"><ExpenseActions row={row} onEdit={onEdit} onDelete={onDelete} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

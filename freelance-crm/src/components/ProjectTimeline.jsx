@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import LoadingState from "./LoadingState.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { loadPeople, loadProjectStory, taskNoteScope } from "../lib/portalData.js"
 import { humanStatus, projectCreated, projectDeadline, projectStart } from "../lib/projectFields.js"
@@ -73,7 +74,7 @@ export default function ProjectTimeline({ project, projectRef, refreshKey = 0, o
       {missingTables ? (
         <p className="stat-hint">No milestones are stored yet. Completed stages are not added automatically.</p>
       ) : null}
-      {!story ? <p>Loading project history…</p> : null}
+      {!story ? <LoadingState label="Loading project history" /> : null}
       {story?.milestones.unavailable ? <p className="form-banner">Milestones could not be loaded.</p> : null}
       {story?.updates.unavailable ? <p className="form-banner">Project updates could not be loaded.</p> : null}
       {story && events.length === 0 ? (

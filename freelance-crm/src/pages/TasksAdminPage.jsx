@@ -2,15 +2,19 @@ import { useEffect, useMemo, useState } from "react"
 import TaskEditor from "../components/tasks/TaskEditor.jsx"
 import TaskRoster from "../components/tasks/TaskRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { deleteTask, fetchTasks } from "../lib/tasksApi.js"
 import { TASK_PRIORITIES, TASK_STATUSES } from "../lib/taskValidation.js"
 
 export default function TasksAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -61,6 +65,7 @@ export default function TasksAdminPage() {
     }
     setRemoving(null)
     setNotice("Task deleted.")
+    toast.success("Task deleted.")
     reload()
   }
 
@@ -102,10 +107,10 @@ export default function TasksAdminPage() {
         <p className="stat-hint">{visible.length} of {result.rows.length} tasks</p>
       ) : null}
       {result.message && result.status === "ready" ? <p className="stat-hint">{result.message}</p> : null}
-      {isLoading ? <p>Loading tasks…</p> : null}
+      {isLoading ? <LoadingState label="Loading tasks" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Tasks could not be loaded" text={result.message} />
+          <ErrorState title="Tasks could not be loaded" text={result.message} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (
@@ -132,6 +137,7 @@ export default function TasksAdminPage() {
           onSaved={() => {
             setEditor(null)
             setNotice(editor.mode === "edit" ? "Task updated." : "Task saved.")
+            toast.success(editor.mode === "edit" ? "Task updated." : "Task saved.")
             reload()
           }}
         />

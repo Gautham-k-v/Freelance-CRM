@@ -3,6 +3,7 @@ import { AUDIT_PAGE_SIZE, fetchAccountAuditHistory, lifecycleActionLabel } from 
 import { accountStatusLabel } from "../../lib/accountStatus.js"
 import { formatDateTime } from "../../utils/format.js"
 import EmptyState from "../EmptyState.jsx"
+import LoadingState from "../LoadingState.jsx"
 
 export default function AccountAuditHistory({ userId }) {
   const [page, setPage] = useState(0)
@@ -23,7 +24,7 @@ export default function AccountAuditHistory({ userId }) {
   return (
     <section className="stack" aria-label="Account audit history">
       <h3>Audit history</h3>
-      {result.status === "loading" ? <p>Loading audit history…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading audit history" /> : null}
       {result.status === "error" ? (
         <EmptyState title="Audit history unavailable" text={result.message} />
       ) : null}

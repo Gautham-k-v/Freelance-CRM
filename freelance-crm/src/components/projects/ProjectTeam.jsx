@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react"
 import EmptyState from "../EmptyState.jsx"
+import ErrorState from "../ErrorState.jsx"
+import LoadingState from "../LoadingState.jsx"
 import Modal from "../Modal.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
 import { assignDevelopersToProject, fetchDevelopers, fetchProjectTeam, removeDeveloperAssignment } from "../../lib/developersApi.js"
 import { accountStatusLabel } from "../../lib/accountStatus.js"
 import { PROJECT_ROLES, labelFor } from "../../lib/developerValidation.js"
+import { useToast } from "../../context/ToastContext.jsx"
 import { formatDate } from "../../utils/format.js"
 
 export default function ProjectTeam({ projectId }) {
+  const toast = useToast()
   const [team, setTeam] = useState(null)
   const [developers, setDevelopers] = useState(null)
   const [assigning, setAssigning] = useState(false)
@@ -61,6 +65,7 @@ export default function ProjectTeam({ projectId }) {
     }
     setAssigning(false)
     setNotice("Developers assigned to this project.")
+    toast.success("Developers assigned to this project.")
     reload()
   }
 
@@ -75,6 +80,7 @@ export default function ProjectTeam({ projectId }) {
     }
     setRemoving(null)
     setNotice("Developer removed from this project. Their profile and the project were kept.")
+    toast.success("Developer removed from this project. Their profile and the project were kept.")
     reload()
   }
 
@@ -96,9 +102,9 @@ export default function ProjectTeam({ projectId }) {
         </div>
       </div>
       {notice && !assigning && !removing ? <p className="form-banner">{notice}</p> : null}
-      {!team ? <p>Loading assigned developers…</p> : null}
+      {!team ? <LoadingState label="Loading assigned developers" /> : null}
       {team && !team.connected ? (
-        <EmptyState title="Assignments could not be loaded" text="The project assignment list did not load. Nothing was changed." />
+        <ErrorState title="Assignments could not be loaded" text="The project assignment list did not load. Nothing was changed." />
       ) : null}
       {team?.connected && rows.length === 0 ? (
         <EmptyState title="No developers assigned" text="Assign a stored employee when you are ready. The project stays as it is." />
@@ -132,7 +138,7 @@ export default function ProjectTeam({ projectId }) {
       {assigning ? (
         <Modal title="Assign developers" subtitle="Selected employees are added to this project. Their accounts are not changed." onClose={() => { if (!saving) setAssigning(false) }}>
           <form className="stack" onSubmit={assign}>
-            {!developers ? <p>Loading developers…</p> : null}
+            {!developers ? <LoadingState label="Loading developers" /> : null}
             {developers && developers.status !== "ready" ? <p className="form-banner">{developers.message || "Developers could not be loaded."}</p> : null}
             {developers?.status === "ready" && available.length === 0 ? (
               <EmptyState

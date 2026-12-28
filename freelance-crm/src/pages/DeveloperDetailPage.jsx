@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom"
 import AccountAuditHistory from "../components/approval/AccountAuditHistory.jsx"
 import AccountReadinessIndicators, { AccountOriginText } from "../components/approval/AccountReadinessIndicators.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
@@ -99,11 +101,11 @@ export default function DeveloperDetailPage() {
     loadRelated(developer.user_id)
   }
 
-  if (state === "loading") return <p>Loading employee…</p>
+  if (state === "loading") return <LoadingState label="Loading employee" />
   if (state !== "ready") {
     return (
       <div className="card card-pad">
-        <EmptyState title="Employee unavailable" text="This employee could not be loaded from Supabase." />
+        <ErrorState title="Employee unavailable" text="This employee could not be loaded from Supabase." />
       </div>
     )
   }
@@ -170,7 +172,7 @@ export default function DeveloperDetailPage() {
           <Info label="Pay rate" value={developer.pay_rate == null ? "" : formatMoney(Number(developer.pay_rate))} />
           <Info label="Payment type" value={labelFor(PAY_TYPES, developer.pay_type)} />
         </dl>
-        {!payments ? <p>Loading payments…</p> : null}
+        {!payments ? <LoadingState label="Loading payments" /> : null}
         {payments && !payments.connected ? <EmptyState title="No linked salary payments" text="Payment rows are not linked to employees yet, so no payment history is shown." /> : null}
         {payments?.connected && payments.rows.length === 0 ? <EmptyState title="No salary payments" text="No payment rows are stored for this employee." /> : null}
         {payments?.connected && payments.rows.length > 0 ? (
@@ -186,7 +188,7 @@ export default function DeveloperDetailPage() {
       </section>
       <section className="card card-pad stack">
         <h2>Workload</h2>
-        {!assignments ? <p>Loading assignments…</p> : null}
+        {!assignments ? <LoadingState label="Loading assignments" /> : null}
         {assignments && !assignments.connected ? <EmptyState title="Projects are not linked" text="Run supabase/developer_management.sql before assigning employees to projects." /> : null}
         {assignments?.connected ? (
           <dl className="meta-grid">
@@ -241,8 +243,8 @@ export default function DeveloperDetailPage() {
       </section>
       <section className="card card-pad stack">
         <h2>Tasks</h2>
-        {!tasks ? <p>Loading tasks…</p> : null}
-        {tasks && !tasks.connected ? <EmptyState title="Tasks could not be loaded" text={tasks.message} /> : null}
+        {!tasks ? <LoadingState label="Loading tasks" /> : null}
+        {tasks && !tasks.connected ? <ErrorState title="Tasks could not be loaded" text={tasks.message} /> : null}
         {tasks?.connected ? (
           <>
             <dl className="meta-grid">

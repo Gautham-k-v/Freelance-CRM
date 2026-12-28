@@ -2,14 +2,18 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import ProjectEditor from "../components/projects/ProjectEditor.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { recordFacts, recordTitle } from "../lib/crmAccess.js"
 import { fetchAdminProjects } from "../lib/projectsApi.js"
 
 export default function ProjectsAdminPage() {
+  const toast = useToast()
   const [params] = useSearchParams()
   const [query, setQuery] = useState(params.get("q") || "")
   const [result, setResult] = useState({ rows: [], status: "loading" })
@@ -57,10 +61,10 @@ export default function ProjectsAdminPage() {
       />
       {notice ? <p className="form-banner">{notice}</p> : null}
       <SearchInput id="projects-search" label="Search Projects" value={query} onChange={setQuery} placeholder="Search projects" />
-      {isLoading ? <p>Loading…</p> : null}
+      {isLoading ? <LoadingState label="Loading projects" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Could not load records" text="Supabase did not return this list. Nothing is filled in to replace it." />
+          <ErrorState title="Could not load records" text="Supabase did not return this list. Nothing is filled in to replace it." />
         </div>
       ) : null}
       {isEmpty ? (
@@ -94,6 +98,7 @@ export default function ProjectsAdminPage() {
           onSaved={() => {
             setAdding(false)
             setNotice("Project saved.")
+            toast.success("Project saved.")
             reload()
           }}
         />

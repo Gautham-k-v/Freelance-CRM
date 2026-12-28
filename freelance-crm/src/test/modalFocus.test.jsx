@@ -58,4 +58,23 @@ describe("modal focus management", () => {
     )
     expect(screen.getByRole("button", { name: "Open confirm" })).toHaveFocus()
   })
+
+  it("keeps Tab focus inside the dialog", async () => {
+    const user = userEvent.setup()
+    render(
+      <Modal title="Confirm action" onClose={() => {}}>
+        <button type="button">Cancel</button>
+        <button type="button">Confirm</button>
+      </Modal>,
+    )
+    const cancel = screen.getByRole("button", { name: "Cancel" })
+    const confirm = screen.getByRole("button", { name: "Confirm" })
+    const close = screen.getByRole("button", { name: "Close" })
+    confirm.focus()
+    await user.tab()
+    expect(close).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(confirm).toHaveFocus()
+    cancel.focus()
+  })
 })

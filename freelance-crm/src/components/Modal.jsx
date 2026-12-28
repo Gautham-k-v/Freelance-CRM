@@ -27,7 +27,28 @@ export default function Modal({ title, subtitle, onClose, children, wide = false
     }
 
     function onKeyDown(event) {
-      if (event.key === "Escape") onCloseRef.current()
+      if (event.key === "Escape") {
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== "Tab" || !(node instanceof HTMLElement)) return
+      const controls = [...node.querySelectorAll(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )].filter((item) => item instanceof HTMLElement)
+      if (controls.length === 0) {
+        event.preventDefault()
+        node.focus()
+        return
+      }
+      const first = controls[0]
+      const last = controls[controls.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
 
     document.addEventListener("keydown", onKeyDown)

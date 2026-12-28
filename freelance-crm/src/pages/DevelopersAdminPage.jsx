@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import AccountReviewDialog from "../components/approval/AccountReviewDialog.jsx"
 import DeveloperForm from "../components/developers/DeveloperForm.jsx"
 import DeveloperRoster from "../components/developers/DeveloperRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
@@ -22,6 +25,7 @@ const PAGE_SIZE = 8
 
 export default function DevelopersAdminPage() {
   const { profile } = useAuth()
+  const toast = useToast()
   const [params] = useSearchParams()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [assignmentCounts, setAssignmentCounts] = useState(null)
@@ -135,6 +139,7 @@ export default function DevelopersAdminPage() {
         return
       }
       setNotice("Employee updated.")
+      toast.success("Employee updated.")
     } else {
       const created = await createDeveloperAccount(form)
       setSaving(false)
@@ -143,6 +148,7 @@ export default function DevelopersAdminPage() {
         return
       }
       setNotice("Invite sent. The employee appears here after Supabase creates the login.")
+      toast.success("Invite sent. The employee appears here after Supabase creates the login.")
     }
     setEditor(null)
     reload()
@@ -164,6 +170,7 @@ export default function DevelopersAdminPage() {
       return
     }
     setNotice(accountStatusNotice(developer.profile?.status, nextStatus, "Employee"))
+    toast.success(accountStatusNotice(developer.profile?.status, nextStatus, "Employee"))
     setConfirming(null)
     setReviewing(null)
     setReviewNotice("")
@@ -219,10 +226,10 @@ export default function DevelopersAdminPage() {
         </div>
       </div>
       {taskCounts.status === "error" ? <p className="form-banner">{taskCounts.message}</p> : null}
-      {result.status === "loading" ? <p>Loading employees…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading employees" /> : null}
       {result.status === "missing" || result.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Employees could not be loaded" text={result.message} />
+          <ErrorState title="Employees could not be loaded" text={result.message} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (
@@ -247,6 +254,8 @@ export default function DevelopersAdminPage() {
           const resent = await resendDeveloperInvite(developer.user_id)
           setSaving(false)
           setNotice(resent.ok ? "Invite resent." : resent.message)
+          if (resent.ok) toast.success("Invite resent.")
+          else toast.error(resent.message)
         }} onStatus={(developer, action) => {
           if (developer.user_id === profile?.id) {
             setNotice("You cannot change your own role or status.")

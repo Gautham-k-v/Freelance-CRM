@@ -1,17 +1,20 @@
 import { useEffect, useState } from "react"
 import { Navigate, useNavigate } from "react-router-dom"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import FailedEmailQueue from "../components/FailedEmailQueue.jsx"
 import TeamAccess from "../components/TeamAccess.jsx"
 import ChangePasswordForm from "../components/ChangePasswordForm.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { roleLabel } from "../lib/roles.js"
 import { fetchWorkspaceTaxSettings, updateWorkspaceTaxSettings, validateWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 
 export default function SettingsPage() {
   const { profile: account, signOut, updateAccountName } = useAuth()
+  const toast = useToast()
   const navigate = useNavigate()
   const [accountName, setAccountName] = useState(account?.full_name || "")
   const [accountMessage, setAccountMessage] = useState("")
@@ -29,6 +32,8 @@ export default function SettingsPage() {
     }
     const message = await updateAccountName(accountName.trim())
     setAccountMessage(message || "Account name saved.")
+    if (!message) toast.success("Account name saved.")
+    else toast.error(message)
   }
 
   async function onSignOut() {
@@ -71,6 +76,7 @@ export default function SettingsPage() {
 }
 
 function InvoiceTaxSettings() {
+  const toast = useToast()
   const [status, setStatus] = useState("loading")
   const [rate, setRate] = useState("0")
   const [label, setLabel] = useState("Tax")
@@ -118,13 +124,14 @@ function InvoiceTaxSettings() {
     setErrors({})
     setTone("success")
     setMessage("Tax settings saved.")
+    toast.success("Tax settings saved.")
   }
 
   return (
     <section className="card card-pad stack">
       <h2>Invoice Tax Settings</h2>
       <p className="stat-hint">This default applies to a new invoice. Saved invoices keep the tax rate stored on them.</p>
-      {status === "loading" ? <p>Loading tax settings…</p> : null}
+      {status === "loading" ? <LoadingState label="Loading tax settings" /> : null}
       {status === "error" ? <div className="form-banner">{message}</div> : null}
       {status === "ready" ? (
         <form className="stack" onSubmit={save}>

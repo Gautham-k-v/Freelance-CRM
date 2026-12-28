@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
+import LoadingState from "../../components/LoadingState.jsx"
 import PageHeader from "../../components/PageHeader.jsx"
 import PortalProjectCard from "../../components/PortalProjectCard.jsx"
 import StatCard from "../../components/StatCard.jsx"
@@ -26,7 +27,7 @@ export default function ClientOverviewPage() {
         title="Overview"
         subtitle={`Welcome back, ${firstName(profile?.full_name || profile?.email || "there")}. These are the projects shared with this client account.`}
       />
-      {projects.status === "loading" ? <p>Loading projects…</p> : null}
+      {projects.status === "loading" ? <LoadingState label="Loading projects" /> : null}
       {projects.status === "missing" ? (
         <div className="card card-pad">
           <EmptyState title="No projects yet" text="No projects are available for this account." />

@@ -1,4 +1,5 @@
 import StatusBadge from "../StatusBadge.jsx"
+import TableRegion from "../TableRegion.jsx"
 import { taskPriorityLabel, taskStatusLabel } from "../../lib/taskValidation.js"
 import { formatDate } from "../../utils/format.js"
 
@@ -21,7 +22,7 @@ export default function TaskRoster({ tasks, onEdit, onDelete, hideProject = fals
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Tasks table">
         <table className="data">
           <thead>
             <tr>
@@ -29,9 +30,9 @@ export default function TaskRoster({ tasks, onEdit, onDelete, hideProject = fals
               {hideProject ? null : <th>Project</th>}
               <th>Developer</th>
               <th>Status</th>
-              <th>Priority</th>
+              <th className="col-secondary">Priority</th>
               <th>Due</th>
-              <th>Actions</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -46,18 +47,18 @@ export default function TaskRoster({ tasks, onEdit, onDelete, hideProject = fals
                 <td>
                   <StatusBadge status={taskStatusLabel(task.status)} />
                 </td>
-                <td>
+                <td className="col-secondary">
                   <StatusBadge status={taskPriorityLabel(task.priority)} />
                 </td>
                 <td>{dueLabel(task)}</td>
-                <td>
+                <td className="col-actions">
                   <TaskActions task={task} onEdit={onEdit} onDelete={onDelete} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

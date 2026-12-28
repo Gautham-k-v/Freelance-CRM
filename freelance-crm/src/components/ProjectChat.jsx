@@ -3,7 +3,10 @@ import { useAuth } from "../context/AuthContext.jsx"
 import { loadPeople, refreshUnreadCounts } from "../lib/portalData.js"
 import { supabase } from "../lib/supabase.js"
 import { formatDateTime, initials } from "../utils/format.js"
+import EmptyState from "./EmptyState.jsx"
+import ErrorState from "./ErrorState.jsx"
 import PrimaryButton from "./PrimaryButton.jsx"
+import Skeleton from "./Skeleton.jsx"
 
 export default function ProjectChat({ projectRef }) {
   const { session } = useAuth()
@@ -13,6 +16,7 @@ export default function ProjectChat({ projectRef }) {
   const [reads, setReads] = useState([])
   const [draft, setDraft] = useState("")
   const [notice, setNotice] = useState("")
+  const [loadError, setLoadError] = useState("")
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [live, setLive] = useState("connecting")
@@ -37,14 +41,14 @@ export default function ProjectChat({ projectRef }) {
       ])
       if (!active) return
       if (messageResult.error) {
-        setNotice(
+        setLoadError(
           messageResult.error.code === "PGRST205"
             ? "Project messages are not set up yet. Run supabase/auth_access.sql, then supabase/client_portal.sql."
             : "This account cannot read the conversation for this project.",
         )
         setMessages([])
       } else {
-        setNotice("")
+        setLoadError("")
         setMessages(messageResult.data ?? [])
       }
       if (!readResult.error) {
@@ -97,7 +101,9 @@ export default function ProjectChat({ projectRef }) {
   }, [messages])
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" })
+    if (typeof endRef.current?.scrollIntoView === "function") {
+      endRef.current.scrollIntoView({ block: "end" })
+    }
   }, [messages.length])
 
   useEffect(() => {
@@ -124,7 +130,7 @@ export default function ProjectChat({ projectRef }) {
   async function send(event) {
     event.preventDefault()
     const body = draft.trim()
-    if (!body || !supabase || !projectRef) return
+    if (!body || !supabase || !projectRef || sending) return
     setSending(true)
     const { data, error } = await supabase
       .from("project_messages")
@@ -147,37 +153,52 @@ export default function ProjectChat({ projectRef }) {
     return person?.full_name || person?.email || "Project member"
   }
 
+  const composerDisabled = Boolean(loadError) || sending
+
   return (
     <section className="chat-shell card">
       <header className="chat-head">
         <div>
           <h2>Project conversation</h2>
-          <p>{live === "SUBSCRIBED" ? "New messages appear as they are sent." : "Messages are saved in Supabase. This view refreshes every few seconds."}</p>
+          <p>{live === "SUBSCRIBED" ? "Live" : "Messages are saved. This view refreshes every few seconds."}</p>
         </div>
       </header>
-      {notice ? <p className="form-banner">{notice}</p> : null}
+      {notice ? <p className="form-banner" role="alert">{notice}</p> : null}
       <div className="chat-log" aria-live="polite">
-        {loading ? <p className="chat-empty">Loading messages…</p> : null}
-        {!loading && messages.length === 0 ? (
-          <p className="chat-empty">No messages yet. Messages sent here stay in this project’s conversation.</p>
+        {loading ? (
+          <div className="messaging-status">
+            <Skeleton label="Loading messages" />
+            <p>Loading messages…</p>
+          </div>
         ) : null}
-        {messages.map((item) => {
-          const mine = item.author_id === userId
-          const seen = reads.some((read) => read.message_id === item.id && read.user_id !== item.author_id)
-          return (
-            <article key={item.id} className={mine ? "bubble mine" : "bubble"}>
-              <span className="avatar">{initials(nameFor(item.author_id))}</span>
-              <div>
-                <header>
-                  <strong>{nameFor(item.author_id)}</strong>
-                  <time dateTime={item.created_at}>{item.created_at ? formatDateTime(item.created_at) : ""}</time>
-                </header>
-                <p>{item.body}</p>
-                {mine ? <small>{seen ? "Read" : "Sent"}</small> : null}
-              </div>
-            </article>
-          )
-        })}
+        {!loading && loadError ? (
+          <ErrorState title="Conversation unavailable" text={loadError} />
+        ) : null}
+        {!loading && !loadError && messages.length === 0 ? (
+          <EmptyState
+            title="No messages yet"
+            text="Messages sent here stay in this project’s conversation."
+          />
+        ) : null}
+        {!loading && !loadError
+          ? messages.map((item) => {
+              const mine = item.author_id === userId
+              const seen = reads.some((read) => read.message_id === item.id && read.user_id !== item.author_id)
+              return (
+                <article key={item.id} className={mine ? "bubble mine" : "bubble"}>
+                  <span className="avatar" aria-hidden="true">{initials(nameFor(item.author_id))}</span>
+                  <div>
+                    <header>
+                      <strong>{nameFor(item.author_id)}</strong>
+                      <time dateTime={item.created_at}>{item.created_at ? formatDateTime(item.created_at) : ""}</time>
+                    </header>
+                    <p>{item.body}</p>
+                    {mine ? <small>{seen ? "Read" : "Sent"}</small> : null}
+                  </div>
+                </article>
+              )
+            })
+          : null}
         <div ref={endRef} />
       </div>
       <form className="chat-composer" onSubmit={send}>
@@ -189,6 +210,7 @@ export default function ProjectChat({ projectRef }) {
           value={draft}
           maxLength={2000}
           placeholder="Write a message"
+          disabled={composerDisabled}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
@@ -197,7 +219,7 @@ export default function ProjectChat({ projectRef }) {
             }
           }}
         />
-        <PrimaryButton type="submit" disabled={sending || !draft.trim()}>
+        <PrimaryButton type="submit" loading={sending} disabled={composerDisabled || !draft.trim()}>
           {sending ? "Sending…" : "Send"}
         </PrimaryButton>
       </form>

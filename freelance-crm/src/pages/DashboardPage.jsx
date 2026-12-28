@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom"
 import { useEffect, useState } from "react"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import StatCard from "../components/StatCard.jsx"
 import {
@@ -198,9 +200,9 @@ export default function DashboardPage() {
             <h2>Upcoming deadlines</h2>
           </div>
           {projects.status === "loading" ? (
-            <p>Loading…</p>
+            <LoadingState label="Loading deadlines" />
           ) : projects.status === "unavailable" ? (
-            <EmptyState title="Could not load deadlines" text="Supabase did not return the project list." />
+            <ErrorState title="Could not load deadlines" text="Supabase did not return the project list." />
           ) : deadlines.length === 0 ? (
             <EmptyState title="No deadlines yet" text="No project deadline is stored." />
           ) : (
@@ -220,9 +222,9 @@ export default function DashboardPage() {
             <Link className="text-link" to="/tasks">View tasks</Link>
           </div>
           {!stats ? (
-            <p>Loading…</p>
+            <LoadingState label="Loading tasks" />
           ) : stats.tasks?.status === "unavailable" ? (
-            <EmptyState title="Could not load tasks" text="Supabase did not return a task count." />
+            <ErrorState title="Could not load tasks" text="Supabase did not return a task count." />
           ) : stats.tasks?.status === "ready" && stats.tasks.count > 0 ? (
             <p>{stats.tasks.count} tasks are stored for this account.</p>
           ) : (
@@ -234,9 +236,9 @@ export default function DashboardPage() {
             <h2>Revenue overview</h2>
             <Link className="text-link" to="/reports">View reports</Link>
           </div>
-          {overview.status === "loading" ? <p>Loading…</p> : null}
+          {overview.status === "loading" ? <LoadingState label="Loading revenue overview" /> : null}
           {overview.status === "error" ? (
-            <EmptyState title="Unable to load revenue overview" text={overview.message || "Unable to load revenue overview."} />
+            <ErrorState title="Unable to load revenue overview" text={overview.message || "Unable to load revenue overview."} />
           ) : null}
           {overview.status === "ready" && overview.warning && overview.months.length > 0 ? <p className="stat-hint">{overview.warning}</p> : null}
           {overview.status === "ready" && overview.months.length === 0 ? (
@@ -270,8 +272,8 @@ function monthShare(amount, months) {
 }
 
 function RecordPreview({ result, empty }) {
-  if (result.status === "loading") return <p>Loading…</p>
-  if (result.status === "unavailable") return <EmptyState title="Could not load records" text="Supabase did not return this list." />
+  if (result.status === "loading") return <LoadingState label="Loading records" />
+  if (result.status === "unavailable") return <ErrorState title="Could not load records" text="Supabase did not return this list." />
   if (result.status !== "ready" || result.rows.length === 0) return <EmptyState title={empty} text="No records are stored." />
   return (
     <ul className="plain-list">

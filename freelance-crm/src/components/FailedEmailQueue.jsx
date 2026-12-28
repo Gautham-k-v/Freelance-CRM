@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import LoadingState from "./LoadingState.jsx"
 import PrimaryButton from "./PrimaryButton.jsx"
 import { fetchDeliveryProblems, requeueFailedEmail } from "../lib/emailOutboxApi.js"
 import { formatDateTime } from "../utils/format.js"
@@ -82,7 +83,7 @@ export default function FailedEmailQueue() {
         A missing queue row is not rebuilt, because the original recipient address is not stored on the notification.
       </p>
       {notice ? <p className="form-banner">{notice}</p> : null}
-      {status === "loading" ? <p>Loading delivery problems…</p> : null}
+      {status === "loading" ? <LoadingState label="Loading delivery problems" /> : null}
       {status === "unavailable" ? <p>Notification delivery review is not ready yet.</p> : null}
       {status === "ready" && rows.length === 0 ? <p>No notification email problems are waiting.</p> : null}
       {status === "ready" && rows.length > 0 ? (

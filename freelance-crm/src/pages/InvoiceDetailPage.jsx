@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
+import TableRegion from "../components/TableRegion.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { INVOICE_PAYMENT_METHODS, createInvoicePayment, deleteInvoice, fetchInvoice, fetchInvoicePayments, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, outstandingPaise, recordedPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
 import { fetchWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
@@ -30,6 +34,7 @@ function emptyPaymentForm() {
 }
 
 export default function InvoiceDetailPage() {
+  const toast = useToast()
   const { invoiceId } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
@@ -229,6 +234,7 @@ export default function InvoiceDetailPage() {
       setRecording(false)
       setNotice("Payment recorded.")
       setNoticeTone("success")
+      toast.success("Payment recorded.")
       setPaymentReload((value) => value + 1)
       const next = await fetchInvoice(invoiceId)
       setResult({ ...next, invoiceId })
@@ -268,6 +274,7 @@ export default function InvoiceDetailPage() {
       setEditing(null)
       setNotice("Payment updated.")
       setNoticeTone("success")
+      toast.success("Payment updated.")
       setPaymentReload((value) => value + 1)
       const next = await fetchInvoice(invoiceId)
       setResult({ ...next, invoiceId })
@@ -304,6 +311,7 @@ export default function InvoiceDetailPage() {
       setVoidReason("")
       setNotice("Payment voided.")
       setNoticeTone("success")
+      toast.success("Payment voided.")
       setPaymentReload((value) => value + 1)
       const next = await fetchInvoice(invoiceId)
       setResult({ ...next, invoiceId })
@@ -348,8 +356,8 @@ export default function InvoiceDetailPage() {
     }
   }
 
-  if (!ready && result.invoiceId !== invoiceId) return <p>Loading invoice…</p>
-  if (result.status === "loading") return <p>Loading invoice…</p>
+  if (!ready && result.invoiceId !== invoiceId) return <LoadingState label="Loading invoice" />
+  if (result.status === "loading") return <LoadingState label="Loading invoice" />
   if (result.status === "missing") {
     return (
       <div className="stack">
@@ -375,7 +383,7 @@ export default function InvoiceDetailPage() {
       <div className="stack">
         <Link className="text-link" to="/invoices">Back to invoices</Link>
         <div className="card card-pad">
-          <EmptyState title="Invoice could not be loaded" text={result.message || "The invoice could not be loaded."} />
+          <ErrorState title="Invoice could not be loaded" text={result.message || "The invoice could not be loaded."} />
         </div>
       </div>
     )
@@ -429,7 +437,7 @@ export default function InvoiceDetailPage() {
         <h2>Line items</h2>
         {result.itemsStatus === "error" ? (
           <div className="card card-pad">
-            <EmptyState title="Line items could not be loaded" text={result.itemsMessage} />
+            <ErrorState title="Line items could not be loaded" text={result.itemsMessage} />
           </div>
         ) : null}
         {result.itemsStatus === "ready" && result.items.length === 0 ? (
@@ -450,7 +458,7 @@ export default function InvoiceDetailPage() {
       </section>
       <section className="card card-pad stack">
         <h2>Payments</h2>
-        {payments.invoiceId !== invoiceId || payments.status === "loading" ? <p>Loading payments…</p> : null}
+        {payments.invoiceId !== invoiceId || payments.status === "loading" ? <LoadingState label="Loading payments" /> : null}
         {payments.invoiceId === invoiceId && payments.status === "error" ? <div className="form-banner">{payments.message}</div> : null}
         {paymentsReady ? (
           <dl className="meta-grid">
@@ -544,17 +552,17 @@ function PaymentHistory({ rows, disabled, onEdit, onVoid }) {
       <div className="only-cards">
         {rows.map((row) => <PaymentCard key={row.id} row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} />)}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Payments table">
         <table className="data">
           <thead>
             <tr>
               <th>Amount</th>
               <th>Date</th>
               <th>Method</th>
-              <th>Reference</th>
-              <th>Notes</th>
+              <th className="col-secondary">Reference</th>
+              <th className="col-secondary">Notes</th>
               <th>Status</th>
-              <th>Actions</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -563,15 +571,15 @@ function PaymentHistory({ rows, disabled, onEdit, onVoid }) {
                 <td>{formatInr(row.amount)}</td>
                 <td>{row.paid_on ? formatDate(row.paid_on) : "—"}</td>
                 <td>{methodLabel(row.method)}</td>
-                <td>{row.reference?.trim() || "—"}</td>
-                <td style={{ whiteSpace: "pre-line" }}>{row.notes?.trim() || "—"}</td>
+                <td className="col-secondary">{row.reference?.trim() || "—"}</td>
+                <td className="col-secondary" style={{ whiteSpace: "pre-line" }}>{row.notes?.trim() || "—"}</td>
                 <td><StatusBadge status={paymentStatusLabel(row.status)} /></td>
-                <td>{row.status === "recorded" ? <PaymentActions row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} /> : null}</td>
+                <td className="col-actions">{row.status === "recorded" ? <PaymentActions row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} /> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }
@@ -695,7 +703,7 @@ function InvoiceLines({ items }) {
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Invoice line items">
         <table className="data">
           <thead>
             <tr>
@@ -716,7 +724,7 @@ function InvoiceLines({ items }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

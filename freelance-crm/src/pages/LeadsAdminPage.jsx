@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import ActionMenu from "../components/ActionMenu.jsx"
 import LeadForm from "../components/leads/LeadForm.jsx"
 import LeadProjectReview from "../components/leads/LeadProjectReview.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
+import TableRegion from "../components/TableRegion.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import {
   convertLead,
@@ -29,6 +34,7 @@ import {
 import { formatDate, formatInr } from "../utils/format.js"
 
 export default function LeadsAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "", truncated: false })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -127,6 +133,7 @@ export default function LeadsAdminPage() {
       }
       setEditor(null)
       setNotice({ tone: "success", text: editor.mode === "edit" ? "Lead updated." : "Lead saved." })
+      toast.success(editor.mode === "edit" ? "Lead updated." : "Lead saved.")
       reload()
     } catch {
       setErrors({ form: "The lead could not be saved." })
@@ -149,6 +156,7 @@ export default function LeadsAdminPage() {
       }
       setRemoving(null)
       setNotice({ tone: "success", text: "Lead deleted." })
+      toast.success("Lead deleted.")
       reload()
     } catch {
       setNotice({ tone: "error", text: "The lead could not be deleted." })
@@ -172,6 +180,8 @@ export default function LeadsAdminPage() {
       }
       setPendingConvert(null)
       setNotice({ tone: result.tone === "warning" ? "warning" : "success", text: result.message })
+      if (result.tone === "warning") toast.warning(result.message)
+      else toast.success(result.message)
       reload()
       await openProjectReview(converted, result.message)
     } catch {
@@ -279,6 +289,7 @@ export default function LeadsAdminPage() {
         tone: "success",
         text: `${reviewLead.conversionMessage ? `${reviewLead.conversionMessage} ` : ""}${result.message}`.trim(),
       })
+      toast.success(result.message || "Lead projects updated.")
       setReviewLead(null)
       setSelectedProjectIds([])
       setConfirmingLink(false)
@@ -308,6 +319,7 @@ export default function LeadsAdminPage() {
       }
       setUnlinking(null)
       setNotice({ tone: "success", text: "Lead unlinked. The client account and projects were left unchanged." })
+      toast.success("Lead unlinked. The client account and projects were left unchanged.")
       reload()
     } catch {
       setNotice({ tone: "error", text: "The lead could not be unlinked." })
@@ -352,10 +364,10 @@ export default function LeadsAdminPage() {
         ) : null}
       </div>
       {result.status === "ready" ? <p className="stat-hint">{visible.length} of {result.rows.length} leads</p> : null}
-      {isLoading ? <p>Loading leads…</p> : null}
+      {isLoading ? <LoadingState label="Loading leads" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Leads could not be loaded" text={result.message || "The lead list could not be loaded."} />
+          <ErrorState title="Leads could not be loaded" text={result.message || "The lead list could not be loaded."} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (
@@ -401,7 +413,7 @@ export default function LeadsAdminPage() {
         <Modal title="Delete lead" subtitle={`“${removing.name}” will be removed.`} onClose={() => { if (!saving) setRemoving(null) }}>
           {notice.tone === "error" && notice.text ? <p className="form-banner">{notice.text}</p> : null}
           <div className="form-actions">
-            <PrimaryButton onClick={confirmDelete} disabled={saving}>{saving ? "Deleting…" : "Delete lead"}</PrimaryButton>
+            <button type="button" className="btn btn-danger" onClick={confirmDelete} disabled={saving}>{saving ? "Deleting…" : "Delete lead"}</button>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setRemoving(null)}>Cancel</button>
           </div>
         </Modal>
@@ -485,20 +497,20 @@ function LeadList({ rows, busy, onEdit, onDelete, onConvert, onUnlink, onReview 
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Leads table">
         <table className="data">
           <thead>
             <tr>
               <th>Name</th>
               <th>Company</th>
               <th>Email</th>
-              <th>Phone</th>
-              <th>Service</th>
-              <th>Budget</th>
+              <th className="col-secondary">Phone</th>
+              <th className="col-secondary">Service</th>
+              <th className="col-secondary">Budget</th>
               <th>Status</th>
               <th>Client</th>
-              <th>Created</th>
-              <th>Actions</th>
+              <th className="col-secondary">Created</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -507,18 +519,18 @@ function LeadList({ rows, busy, onEdit, onDelete, onConvert, onUnlink, onReview 
                 <td><span className="strong">{row.name}</span></td>
                 <td>{row.company_name || "—"}</td>
                 <td>{row.email || "—"}</td>
-                <td>{row.phone || "—"}</td>
-                <td>{row.service_required || "—"}</td>
-                <td>{row.budget == null ? "—" : formatInr(row.budget)}</td>
+                <td className="col-secondary">{row.phone || "—"}</td>
+                <td className="col-secondary">{row.service_required || "—"}</td>
+                <td className="col-secondary">{row.budget == null ? "—" : formatInr(row.budget)}</td>
                 <td><StatusBadge status={leadStatusLabel(row.status)} /></td>
                 <td>{linkedLabel(row)}</td>
-                <td>{createdLabel(row.created_at)}</td>
-                <td><LeadActions row={row} busy={busy} onEdit={onEdit} onDelete={onDelete} onConvert={onConvert} onUnlink={onUnlink} onReview={onReview} /></td>
+                <td className="col-secondary">{createdLabel(row.created_at)}</td>
+                <td className="col-actions"><LeadTableActions row={row} busy={busy} onEdit={onEdit} onDelete={onDelete} onConvert={onConvert} onUnlink={onUnlink} onReview={onReview} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }
@@ -545,7 +557,33 @@ function LeadActions({ row, busy, onEdit, onDelete, onConvert, onUnlink, onRevie
           Convert to client
         </button>
       )}
-      <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => onDelete(row)}>Delete</button>
+      <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={() => onDelete(row)}>Delete</button>
+    </div>
+  )
+}
+
+function LeadTableActions({ row, busy, onEdit, onDelete, onConvert, onUnlink, onReview }) {
+  const linked = Boolean(row.client_user_id)
+  const email = String(row.email || "").trim()
+  return (
+    <div className="table-actions">
+      <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => onEdit(row)}>Edit</button>
+      <ActionMenu
+        label="More"
+        items={[
+          linked
+            ? { id: "review", label: "Review projects", disabled: busy, onSelect: () => onReview(row) }
+            : {
+                id: "convert",
+                label: "Convert to client",
+                disabled: busy || !email,
+                title: email ? "Convert this lead to a client" : "Add an email before converting this lead",
+                onSelect: () => onConvert(row),
+              },
+          linked ? { id: "unlink", label: "Unlink", disabled: busy, onSelect: () => onUnlink(row) } : null,
+          { id: "delete", label: "Delete", tone: "danger", disabled: busy, onSelect: () => onDelete(row) },
+        ]}
+      />
     </div>
   )
 }

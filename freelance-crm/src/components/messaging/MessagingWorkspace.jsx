@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { useAuth } from "../../context/AuthContext.jsx"
+import { useToast } from "../../context/ToastContext.jsx"
 import { copyText } from "../../lib/clipboard.js"
 import {
   addGroupMembers,
@@ -36,6 +37,8 @@ import {
 import { refreshUnreadCounts } from "../../lib/portalData.js"
 import { formatDateTime } from "../../utils/format.js"
 import PrimaryButton from "../PrimaryButton.jsx"
+import Skeleton from "../Skeleton.jsx"
+import { initials } from "../../utils/format.js"
 
 const FILTERS = [
   ["all", "All"],
@@ -47,6 +50,7 @@ const FILTERS = [
 
 export default function MessagingWorkspace() {
   const { session } = useAuth()
+  const toast = useToast()
   const userId = session?.user?.id
   const [inbox, setInbox] = useState([])
   const [filter, setFilter] = useState("all")
@@ -54,6 +58,7 @@ export default function MessagingWorkspace() {
   const [results, setResults] = useState([])
   const [selectedId, setSelectedId] = useState("")
   const [messages, setMessages] = useState([])
+  const [threadLoading, setThreadLoading] = useState(false)
   const [hasOlder, setHasOlder] = useState(false)
   const [draft, setDraft] = useState("")
   const [notice, setNotice] = useState("")
@@ -125,8 +130,10 @@ export default function MessagingWorkspace() {
     if (!conversation) return undefined
     let active = true
     async function loadThread() {
+      setThreadLoading(true)
       const result = await loadMessages(conversation.conversation_id)
       if (!active) return
+      setThreadLoading(false)
       if (!result.ok) {
         setNotice(result.message)
         setMessages([])
@@ -345,10 +352,12 @@ export default function MessagingWorkspace() {
     const result = await uploadMessageAttachment(selected.conversation_id, file, setUploadProgress)
     if (!result.ok) {
       setNotice(result.message)
+      toast.error(result.message)
       setUploadProgress(0)
       return
     }
     setPendingAttachment(result.attachment)
+    toast.success("Attachment ready to send.")
   }
 
   function quoted(item) {
@@ -364,39 +373,51 @@ export default function MessagingWorkspace() {
     return "Sent"
   }
 
+  function authorName(item, mine) {
+    if (item.message_kind === "system") return "System"
+    if (mine) return "You"
+    const person = participants.find((row) => row.user_id === item.author_id)
+    return person?.full_name || person?.email || "Participant"
+  }
+
+  function dayLabel(value) {
+    if (!value) return ""
+    return new Date(value).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })
+  }
+
   return (
     <section className="messaging-workspace" data-live={live}>
       <div className={showList ? "messaging-list is-open" : "messaging-list"}>
         <header className="messaging-toolbar">
-          <h1>Messages</h1>
+          <h2>Conversations</h2>
           <div className="messaging-actions">
-            <button type="button" onClick={async () => {
+            <button type="button" className="btn btn-primary" onClick={async () => {
               setComposerOpen("direct")
               const result = await listDirectCandidates()
               setCandidates(result.rows || [])
             }}>New direct message</button>
-            <button type="button" onClick={async () => {
+            <button type="button" className="btn btn-secondary" onClick={async () => {
               setComposerOpen("group")
               const result = await listDirectCandidates()
               setCandidates(result.rows || [])
             }}>New group</button>
           </div>
-          <form onSubmit={runSearch}>
+          <form className="messaging-search" onSubmit={runSearch}>
             <label htmlFor="message-search">Search conversations and messages</label>
             <input id="message-search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={80} />
-            <button type="submit">Search</button>
+            <button type="submit" className="btn btn-secondary">Search</button>
           </form>
           <div className="messaging-filters" role="tablist" aria-label="Conversation filters">
             {FILTERS.map(([id, label]) => (
-              <button key={id} type="button" role="tab" aria-selected={filter === id} onClick={() => setFilter(id)}>
+              <button key={id} type="button" role="tab" className={filter === id ? "is-active" : ""} aria-selected={filter === id} onClick={() => setFilter(id)}>
                 {label}
               </button>
             ))}
           </div>
         </header>
-        {status === "loading" ? <p>Loading conversations…</p> : null}
-        {status === "error" ? <p role="alert">{notice || "Conversations could not be loaded."}</p> : null}
-        {status === "ready" && visible.length === 0 ? <p>No conversations in this view.</p> : null}
+        {status === "loading" ? <div className="messaging-status"><Skeleton label="Loading conversations" /><p>Loading conversations…</p></div> : null}
+        {status === "error" ? <p className="form-banner" role="alert">{notice || "Conversations could not be loaded."}</p> : null}
+        {status === "ready" && visible.length === 0 ? <p className="chat-empty">No conversations in this view.</p> : null}
         <ul className="messaging-inbox">
           {visible.map((item) => (
             <li key={item.conversation_id}>
@@ -409,10 +430,15 @@ export default function MessagingWorkspace() {
                   setResults([])
                 }}
               >
-                <strong>{item.pinned ? "Pinned · " : ""}{item.title}</strong>
-                <span>{item.last_body || "No messages yet"}</span>
-                {item.last_at ? <time dateTime={item.last_at}>{formatDateTime(item.last_at)}</time> : null}
-                {item.unread_count > 0 ? <span className="nav-count">{item.unread_count}</span> : null}
+                <span className="messaging-inbox-row">
+                  <span className="avatar" aria-hidden="true">{initials(item.title)}</span>
+                  <span className="messaging-inbox-copy">
+                    <strong>{item.pinned ? "Pinned · " : ""}{item.title}</strong>
+                    <span>{item.last_body || "No messages yet"}</span>
+                    {item.last_at ? <time dateTime={item.last_at}>{formatDateTime(item.last_at)}</time> : null}
+                  </span>
+                  {item.unread_count > 0 ? <span className="nav-count">{item.unread_count}</span> : null}
+                </span>
               </button>
             </li>
           ))}
@@ -439,44 +465,49 @@ export default function MessagingWorkspace() {
         {selected ? (
           <>
             <header className="messaging-thread-head">
-              <button type="button" className="messaging-back" onClick={() => setShowList(true)}>Back</button>
-              <div>
+              <button type="button" className="btn btn-secondary messaging-back" onClick={() => setShowList(true)}>Back</button>
+              <div className="messaging-thread-title">
                 <h2>{selected.title}</h2>
                 <p>{live === "SUBSCRIBED" ? "Live" : "Reconnecting"}</p>
               </div>
-              <div className="messaging-actions">
-                <button type="button" onClick={() => setConversationPreference(selected.conversation_id, { archived: !selected.archived }).then(refreshInbox)}>
+              <div className="messaging-actions messaging-thread-tools">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { archived: !selected.archived }).then(refreshInbox)}>
                   {selected.archived ? "Unarchive" : "Archive"}
                 </button>
-                <button type="button" onClick={() => setConversationPreference(selected.conversation_id, { muted: !selected.muted }).then(refreshInbox)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { muted: !selected.muted }).then(refreshInbox)}>
                   {selected.muted ? "Unmute" : "Mute"}
                 </button>
-                <button type="button" onClick={() => setConversationPreference(selected.conversation_id, { pinned: !selected.pinned }).then(refreshInbox)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { pinned: !selected.pinned }).then(refreshInbox)}>
                   {selected.pinned ? "Unpin" : "Pin"}
                 </button>
-                <button type="button" onClick={() => setConversationPreference(selected.conversation_id, { markedUnread: true }).then(refreshInbox)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { markedUnread: true }).then(refreshInbox)}>
                   Mark unread
                 </button>
-                <button type="button" onClick={() => markConversationRead(selected.conversation_id).then(refreshInbox)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => markConversationRead(selected.conversation_id).then(refreshInbox)}>
                   Mark read
                 </button>
-                <button type="button" onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: true }).then(refreshInbox)}>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: true }).then(refreshInbox)}>
                   Hide presence
                 </button>
               </div>
             </header>
             <div className="chat-log" ref={logRef} aria-live="polite">
-              {hasOlder ? <button type="button" onClick={loadOlder}>Load older messages</button> : null}
-              {messages.length === 0 ? <p className="chat-empty">No messages in this conversation yet.</p> : null}
-              {messages.map((item) => {
+              {hasOlder ? <button type="button" className="btn btn-secondary" onClick={loadOlder}>Load older messages</button> : null}
+              {threadLoading ? <div className="messaging-status"><Skeleton label="Loading messages" /><p>Loading messages…</p></div> : null}
+              {!threadLoading && messages.length === 0 ? <p className="chat-empty">No messages in this conversation yet.</p> : null}
+              {messages.map((item, index) => {
                 const mine = item.author_id === userId
                 const reply = quoted(item)
                 const files = attachments.filter((file) => file.project_message_id === item.id || file.conversation_message_id === item.id)
+                const previous = messages[index - 1]
+                const showDay = dayLabel(item.created_at) && dayLabel(item.created_at) !== dayLabel(previous?.created_at)
                 return (
-                  <article key={item.id} className={mine ? "bubble mine" : "bubble"}>
+                  <div key={item.id} className="messaging-log-item">
+                  {showDay ? <p className="messaging-day">{dayLabel(item.created_at)}</p> : null}
+                  <article className={mine ? "bubble mine" : "bubble"}>
                     <div>
                       <header>
-                        <strong>{item.message_kind === "system" ? "System" : mine ? "You" : "Participant"}</strong>
+                        <strong>{authorName(item, mine)}</strong>
                         <time dateTime={item.created_at}>{item.created_at ? formatDateTime(item.created_at) : ""}</time>
                       </header>
                       {reply ? <p className="messaging-quote">{reply.deleted_at ? "Quoted message deleted." : reply.body}</p> : null}
@@ -484,28 +515,29 @@ export default function MessagingWorkspace() {
                       {item.edited_at && !item.deleted_at ? <small>Edited</small> : null}
                       {mine && item.message_kind !== "system" ? <small>{receiptLabel(item)}</small> : null}
                       {files.map((file) => (
-                        <button key={file.id} type="button" onClick={() => downloadMessageAttachment(file)}>
+                        <button key={file.id} type="button" className="btn btn-secondary btn-sm messaging-file" onClick={() => downloadMessageAttachment(file)}>
                           Download {file.display_name}
                         </button>
                       ))}
                       <div className="messaging-actions">
-                        {!item.deleted_at && item.message_kind !== "system" ? <button type="button" onClick={() => setReplyTo(item)}>Reply</button> : null}
-                        {!item.deleted_at ? <button type="button" onClick={() => copyText(item.body)}>Copy</button> : null}
-                        {mine && !item.deleted_at && item.message_kind !== "system" ? <button type="button" onClick={() => setEditing(item)}>Edit</button> : null}
-                        {mine && !item.deleted_at && item.message_kind !== "system" ? <button type="button" onClick={async () => {
+                        {!item.deleted_at && item.message_kind !== "system" ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReplyTo(item)}>Reply</button> : null}
+                        {!item.deleted_at ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => copyText(item.body)}>Copy</button> : null}
+                        {mine && !item.deleted_at && item.message_kind !== "system" ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(item)}>Edit</button> : null}
+                        {mine && !item.deleted_at && item.message_kind !== "system" ? <button type="button" className="btn btn-danger-outline btn-sm" onClick={async () => {
                           const result = await deleteOwnMessage(item.source || (selected.kind === "project" ? "project" : "conversation"), item.id)
                           if (!result.ok) setNotice(result.message)
                           else setMessages((current) => current.map((row) => row.id === item.id ? { ...row, body: "", deleted_at: new Date().toISOString() } : row))
                         }}>Delete</button> : null}
-                        {item.state === "failed" ? <button type="button" onClick={() => retry(item)}>Retry</button> : null}
+                        {item.state === "failed" ? <button type="button" className="btn btn-secondary btn-sm" onClick={() => retry(item)}>Retry</button> : null}
                       </div>
                     </div>
                   </article>
+                  </div>
                 )
               })}
               {typing ? <p role="status">Someone is typing</p> : null}
             </div>
-            {replyTo ? <p>Replying to a message. <button type="button" onClick={() => setReplyTo(null)}>Cancel reply</button></p> : null}
+            {replyTo ? <p className="messaging-reply-bar">Replying to a message. <button type="button" className="btn btn-ghost btn-sm" onClick={() => setReplyTo(null)}>Cancel reply</button></p> : null}
             {editing ? (
               <form className="messaging-edit" onSubmit={async (event) => {
                 event.preventDefault()
@@ -520,14 +552,14 @@ export default function MessagingWorkspace() {
                 <label htmlFor="edit-message">Edit message</label>
                 <textarea id="edit-message" name="edit" defaultValue={editing.body} maxLength={2000} />
                 <PrimaryButton type="submit">Save edit</PrimaryButton>
-                <button type="button" onClick={() => setEditing(null)}>Cancel edit</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel edit</button>
               </form>
             ) : null}
             {notice ? <p className="form-banner" role="alert">{notice}</p> : null}
             {pendingAttachment ? (
               <p>
                 Ready to send {pendingAttachment.display_name}.
-                <button type="button" onClick={() => {
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
                   cancelMessageAttachment(pendingAttachment.id, pendingAttachment.object_name)
                   setPendingAttachment(null)
                 }}>Cancel attachment</button>
@@ -548,7 +580,7 @@ export default function MessagingWorkspace() {
                   }, 350)
                 }}
               />
-              <label className="messaging-attach">
+              <label className="btn btn-secondary messaging-attach">
                 Attach file
                 <input type="file" accept=".jpg,.jpeg,.png,.webp,.gif,.pdf" onChange={onAttach} />
               </label>
@@ -559,16 +591,22 @@ export default function MessagingWorkspace() {
               <ul>
                 {participants.map((person) => (
                   <li key={person.user_id}>
-                    <span>{person.full_name || person.email}</span>
-                    <small>
-                      {person.member_role}
-                      {hiddenPresence[person.user_id] ? " · Presence hidden" : presence[person.user_id] ? " · Online" : " · Offline"}
-                    </small>
+                    <span className="messaging-person">
+                      <span className="avatar" aria-hidden="true">{initials(person.full_name || person.email)}</span>
+                      <span>
+                        <span>{person.full_name || person.email}</span>
+                        <small>
+                          {person.member_role}
+                          {hiddenPresence[person.user_id] ? " · Presence hidden" : presence[person.user_id] ? " · Online" : " · Offline"}
+                        </small>
+                      </span>
+                      <span className={presence[person.user_id] && !hiddenPresence[person.user_id] ? "presence-dot is-online" : "presence-dot"} aria-hidden="true" />
+                    </span>
                     {selected.kind === "group" && person.user_id !== userId ? (
                       <span className="messaging-actions">
-                        <button type="button" onClick={() => removeGroupMember(selected.conversation_id, person.user_id).then(refreshInbox)}>Remove</button>
-                        <button type="button" onClick={() => transferGroupOwnership(selected.conversation_id, person.user_id).then(refreshInbox)}>Make owner</button>
-                        <button type="button" onClick={() => setGroupMemberRole(selected.conversation_id, person.user_id, person.member_role === "manager" ? "member" : "manager").then(refreshInbox)}>
+                        <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => removeGroupMember(selected.conversation_id, person.user_id).then(refreshInbox)}>Remove</button>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => transferGroupOwnership(selected.conversation_id, person.user_id).then(refreshInbox)}>Make owner</button>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setGroupMemberRole(selected.conversation_id, person.user_id, person.member_role === "manager" ? "member" : "manager").then(refreshInbox)}>
                           {person.member_role === "manager" ? "Make member" : "Make manager"}
                         </button>
                       </span>
@@ -578,13 +616,13 @@ export default function MessagingWorkspace() {
               </ul>
               {selected.kind === "group" ? (
                 <div className="messaging-actions">
-                  <button type="button" onClick={async () => {
+                  <button type="button" className="btn btn-secondary" onClick={async () => {
                     setComposerOpen("add")
                     const result = await listDirectCandidates()
                     setCandidates(result.rows || [])
                   }}>Add members</button>
-                  <button type="button" onClick={() => leaveGroupConversation(selected.conversation_id).then(refreshInbox)}>Leave group</button>
-                  <button type="button" onClick={() => archiveGroupConversation(selected.conversation_id).then(refreshInbox)}>Archive group</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => leaveGroupConversation(selected.conversation_id).then(refreshInbox)}>Leave group</button>
+                  <button type="button" className="btn btn-danger-outline" onClick={() => archiveGroupConversation(selected.conversation_id).then(refreshInbox)}>Archive group</button>
                 </div>
               ) : null}
             </aside>
@@ -594,12 +632,12 @@ export default function MessagingWorkspace() {
       {composerOpen ? (
         <div className="messaging-dialog" role="dialog" aria-modal="true" aria-labelledby="messaging-dialog-title" ref={dialogRef}>
           <h2 id="messaging-dialog-title">{composerOpen === "direct" ? "New direct message" : composerOpen === "add" ? "Add members" : "New group"}</h2>
-          <button type="button" onClick={() => setComposerOpen("")}>Close</button>
+          <button type="button" className="btn btn-secondary" onClick={() => setComposerOpen("")}>Close</button>
           {composerOpen === "direct" ? (
             <ul>
               {candidates.map((person) => (
                 <li key={person.user_id}>
-                  <button type="button" onClick={() => startDirect(person)}>{person.full_name || person.email}</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => startDirect(person)}>{person.full_name || person.email}</button>
                 </li>
               ))}
             </ul>

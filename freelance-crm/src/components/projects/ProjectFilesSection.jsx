@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react"
+import EmptyState from "../EmptyState.jsx"
+import ErrorState from "../ErrorState.jsx"
+import LoadingState from "../LoadingState.jsx"
 import { useAuth } from "../../context/AuthContext.jsx"
+import { useToast } from "../../context/ToastContext.jsx"
 import { projectFileAccept, validateProjectFile } from "../../lib/fileValidation.js"
 import { downloadProjectFile, formatFileSize, listProjectFiles, openProjectFile, uploadProjectFile } from "../../lib/projectFilesApi.js"
 import { formatDateTime } from "../../utils/format.js"
@@ -13,6 +17,7 @@ function fileTime(value) {
 
 export default function ProjectFilesSection({ projectId }) {
   const { session } = useAuth()
+  const toast = useToast()
   const userId = session?.user?.id || ""
   const [files, setFiles] = useState([])
   const [listStatus, setListStatus] = useState(projectId ? "loading" : "idle")
@@ -57,9 +62,11 @@ export default function ProjectFilesSection({ projectId }) {
     setUploading(false)
     if (result.error) {
       setNotice(result.error)
+      toast.error(result.error)
       return
     }
     setNotice("File uploaded.")
+    toast.success("File uploaded.")
     setFiles([])
     setListStatus("loading")
     setReloadKey((value) => value + 1)
@@ -102,9 +109,9 @@ export default function ProjectFilesSection({ projectId }) {
       </div>
       {uploading ? <p className="stat-hint">Uploading…</p> : null}
       {notice ? <p className="form-banner">{notice}</p> : null}
-      {listStatus === "loading" ? <p>Loading files…</p> : null}
-      {listStatus === "error" ? <p>The file list could not be loaded.</p> : null}
-      {listStatus === "ready" && files.length === 0 ? <p>No files are stored for this project yet.</p> : null}
+      {listStatus === "loading" ? <LoadingState label="Loading files" /> : null}
+      {listStatus === "error" ? <ErrorState title="Files could not be loaded" text="The file list could not be loaded." /> : null}
+      {listStatus === "ready" && files.length === 0 ? <EmptyState title="No files yet" text="No files are stored for this project yet." /> : null}
       {truncated ? <p className="stat-hint">This list shows the first 100 items in a folder. Older files may be omitted.</p> : null}
       {listStatus === "ready" && files.length > 0 ? (
         <ul className="plain-list">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { PROJECT_ROLES, labelFor } from "../../lib/developerValidation.js"
+import LoadingState from "../LoadingState.jsx"
 import { fetchClientProjectTeam } from "../../lib/portalData.js"
 
 export default function ClientProjectTeam({ projectId }) {
@@ -18,7 +19,7 @@ export default function ClientProjectTeam({ projectId }) {
   return (
     <section className="card card-pad stack">
       <h2>Developers</h2>
-      {!team ? <p>Loading assigned developers…</p> : null}
+      {!team ? <LoadingState label="Loading assigned developers" /> : null}
       {team?.status === "error" ? (
         <p className="form-banner">Assigned developers could not be loaded. Run supabase/client_project_team.sql, then reload this page.</p>
       ) : null}

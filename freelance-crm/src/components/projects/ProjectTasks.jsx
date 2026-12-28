@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react"
 import EmptyState from "../EmptyState.jsx"
+import ErrorState from "../ErrorState.jsx"
+import LoadingState from "../LoadingState.jsx"
 import Modal from "../Modal.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
 import TaskEditor from "../tasks/TaskEditor.jsx"
 import TaskRoster from "../tasks/TaskRoster.jsx"
 import { deleteTask, fetchTasksForProject } from "../../lib/tasksApi.js"
+import { useToast } from "../../context/ToastContext.jsx"
 import { TASK_STATUSES } from "../../lib/taskValidation.js"
 
 export default function ProjectTasks({ project }) {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [editor, setEditor] = useState(null)
   const [removing, setRemoving] = useState(null)
@@ -43,6 +47,7 @@ export default function ProjectTasks({ project }) {
     }
     setRemoving(null)
     setNotice("Task deleted.")
+    toast.success("Task deleted.")
     reload()
   }
 
@@ -68,8 +73,8 @@ export default function ProjectTasks({ project }) {
           ))}
         </dl>
       ) : null}
-      {result.status === "loading" ? <p>Loading tasks…</p> : null}
-      {isError ? <EmptyState title="Tasks could not be loaded" text={result.message} /> : null}
+      {result.status === "loading" ? <LoadingState label="Loading tasks" /> : null}
+      {isError ? <ErrorState title="Tasks could not be loaded" text={result.message} /> : null}
       {result.message && result.status === "ready" ? <p className="stat-hint">{result.message}</p> : null}
       {result.status === "ready" && result.rows.length === 0 ? (
         <EmptyState title="No tasks yet" text="Tasks saved here belong to this project." />
@@ -92,6 +97,7 @@ export default function ProjectTasks({ project }) {
           onSaved={() => {
             setEditor(null)
             setNotice(editor.mode === "edit" ? "Task updated." : "Task saved.")
+            toast.success(editor.mode === "edit" ? "Task updated." : "Task saved.")
             reload()
           }}
         />

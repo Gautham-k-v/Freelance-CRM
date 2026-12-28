@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom"
 import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
 import { canResendInvite, originIsVerified } from "../../lib/accountReadiness.js"
+import ActionMenu from "../ActionMenu.jsx"
 import StatusBadge from "../StatusBadge.jsx"
+import TableRegion from "../TableRegion.jsx"
 import AccountReadinessIndicators, { AccountOriginText } from "../approval/AccountReadinessIndicators.jsx"
 import { labelFor, EMPLOYMENT_TYPES } from "../../lib/developerValidation.js"
 import { emptyTaskCount } from "../../lib/tasksApi.js"
@@ -35,19 +37,19 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Employees table">
         <table className="data">
           <thead>
             <tr>
               <th>Employee</th>
               <th>Email</th>
-              <th>Origin</th>
+              <th className="col-secondary">Origin</th>
               <th>Status</th>
               <th>Readiness</th>
-              <th>Designation</th>
+              <th className="col-secondary">Designation</th>
               <th>Projects</th>
-              <th>Joined</th>
-              <th>Actions</th>
+              <th className="col-secondary">Joined</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -59,7 +61,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
                   </Link>
                 </td>
                 <td>{developer.profile?.email || "—"}</td>
-                <td>
+                <td className="col-secondary">
                   <AccountOriginText origin={developer.profile?.account_origin} verified={originIsVerified(developer.profile)} />
                 </td>
                 <td>
@@ -72,17 +74,17 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
                     readinessStatus={readinessState?.status}
                   />
                 </td>
-                <td>{developer.designation || "—"}</td>
+                <td className="col-secondary">{developer.designation || "—"}</td>
                 <td>{countLabel(assignmentCounts, developer.user_id)}</td>
-                <td>{joinedLabel(developer)}</td>
-                <td>
-                  <DeveloperActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
+                <td className="col-secondary">{joinedLabel(developer)}</td>
+                <td className="col-actions">
+                  <DeveloperTableActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }
@@ -110,6 +112,32 @@ function DeveloperActions({ developer, onEdit, onStatus, onResend, onReview }) {
           {action.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+function DeveloperTableActions({ developer, onEdit, onStatus, onResend, onReview }) {
+  const pending = developer.profile?.status === "pending_approval"
+  const actions = accountStatusActions(developer.profile?.status).filter((action) => !pending || (action.status !== "active" && action.status !== "rejected"))
+  return (
+    <div className="table-actions">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(developer)}>
+        Edit
+      </button>
+      <ActionMenu
+        label="More"
+        items={[
+          pending && onReview ? { id: "review", label: "Review", onSelect: () => onReview(developer) } : null,
+          canResendInvite(developer.profile) && onResend
+            ? { id: "resend", label: "Resend invite", onSelect: () => onResend(developer) }
+            : null,
+          ...actions.map((action) => ({
+            id: action.status,
+            label: action.label,
+            onSelect: () => onStatus(developer, action),
+          })),
+        ]}
+      />
     </div>
   )
 }

@@ -50,7 +50,7 @@ export default function Header({ onOpenNav }) {
   const isClient = account?.role === "client"
   const isDeveloper = account?.role === "developer"
   const isEmployer = account?.role === "employer"
-  const usesDrawer = isAdmin || isClient
+  const usesDrawer = Boolean(account?.role)
   const showBell = isAdmin || isClient || isDeveloper || isEmployer
   const bellTo = isClient ? "/portal/notifications" : isDeveloper ? "/work/notifications" : isEmployer ? "/company/messages" : "/notifications"
 
@@ -152,7 +152,6 @@ export default function Header({ onOpenNav }) {
           <button
             type="button"
             className="user-chip"
-            aria-label="Account menu"
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((value) => !value)}
           >
@@ -161,6 +160,7 @@ export default function Header({ onOpenNav }) {
               <strong>{accountName}</strong>
               <small>{roleLabel(account?.role)}</small>
             </span>
+            <span className="sr-only">account menu</span>
           </button>
           {menuOpen ? (
             <div className="notif-pop account-menu">

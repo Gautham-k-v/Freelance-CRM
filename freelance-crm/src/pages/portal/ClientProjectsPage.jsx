@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react"
 import EmptyState from "../../components/EmptyState.jsx"
+import LoadingState from "../../components/LoadingState.jsx"
 import PageHeader from "../../components/PageHeader.jsx"
 import PortalProjectCard from "../../components/PortalProjectCard.jsx"
 import SearchInput from "../../components/SearchInput.jsx"
@@ -31,7 +32,7 @@ export default function ClientProjectsPage() {
   return (
     <div className="stack">
       <PageHeader title="My Projects" subtitle="Every project shared with this client login. Search and status use the rows Supabase returned." />
-      {projects.status === "loading" ? <p>Loading projects…</p> : null}
+      {projects.status === "loading" ? <LoadingState label="Loading projects" /> : null}
       {projects.status === "unavailable" || projects.status === "missing" ? (
         <div className="card card-pad">
           <EmptyState title="No project list" text="This account cannot read projects yet, or the projects table is not available." />

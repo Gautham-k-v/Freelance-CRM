@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react"
+import ActionMenu from "../components/ActionMenu.jsx"
 import SalaryForm from "../components/salary/SalaryForm.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
+import TableRegion from "../components/TableRegion.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import StatCard from "../components/StatCard.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { IconPayments } from "../components/icons.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import {
   cancelSalaryRecord,
@@ -41,6 +46,7 @@ const STATUS_FILTERS = [
 ]
 
 export default function SalaryAdminPage() {
+  const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [employees, setEmployees] = useState({ rows: [], status: "loading", message: "" })
   const [query, setQuery] = useState("")
@@ -155,6 +161,7 @@ export default function SalaryAdminPage() {
       const text = editor.mode === "create" ? "Salary record saved." : editor.mode === "notes" ? "Salary notes saved." : "Salary record updated."
       setEditor(null)
       setNotice({ tone: "success", text })
+      toast.success(text)
       reload()
     } catch {
       setErrors({ form: "The salary record could not be saved." })
@@ -200,6 +207,7 @@ export default function SalaryAdminPage() {
       }
       setEditor(null)
       setNotice({ tone: "success", text: success })
+      toast.success(success)
       reload()
     } catch {
       setErrors({ form: "The salary record could not be saved." })
@@ -255,10 +263,10 @@ export default function SalaryAdminPage() {
       </div>
       {employees.status === "error" || employees.status === "missing" ? <p className="form-banner">{employees.message || "Employees could not be loaded."}</p> : null}
       {result.status === "ready" ? <p className="stat-hint">{visible.length} of {result.rows.length} salary records</p> : null}
-      {isLoading ? <p>Loading salary records…</p> : null}
+      {isLoading ? <LoadingState label="Loading salary records" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Salary records could not be loaded" text={result.message || "The salary list could not be loaded."} />
+          <ErrorState title="Salary records could not be loaded" text={result.message || "The salary list could not be loaded."} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (
@@ -360,7 +368,7 @@ function SalaryList({ rows, onEdit, onAction }) {
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Salary table">
         <table className="data">
           <thead>
             <tr>
@@ -368,13 +376,13 @@ function SalaryList({ rows, onEdit, onAction }) {
               <th>Type</th>
               <th>Period</th>
               <th>Gross</th>
-              <th>Bonus</th>
-              <th>Deduction</th>
+              <th className="col-secondary">Bonus</th>
+              <th className="col-secondary">Deduction</th>
               <th>Net</th>
               <th>Status</th>
               <th>Payment</th>
-              <th>Created</th>
-              <th>Actions</th>
+              <th className="col-secondary">Created</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -387,18 +395,18 @@ function SalaryList({ rows, onEdit, onAction }) {
                 <td>{salaryPayTypeLabel(row.pay_type)}</td>
                 <td>{periodLabel(row)}</td>
                 <td>{formatInr(row.gross_amount)}</td>
-                <td>{formatInr(row.bonus)}</td>
-                <td>{formatInr(row.deduction)}</td>
+                <td className="col-secondary">{formatInr(row.bonus)}</td>
+                <td className="col-secondary">{formatInr(row.deduction)}</td>
                 <td>{formatInr(row.net_amount)}</td>
                 <td><StatusBadge status={salaryStatusLabel(row.status)} /></td>
                 <td>{row.status === "paid" ? `${row.paid_on ? formatDate(row.paid_on) : "No date"} · ${salaryPaymentMethodLabel(row.payment_method)}` : "—"}</td>
-                <td>{row.created_at ? formatDate(row.created_at) : "—"}</td>
-                <td><SalaryActions row={row} onEdit={onEdit} onAction={onAction} /></td>
+                <td className="col-secondary">{row.created_at ? formatDate(row.created_at) : "—"}</td>
+                <td className="col-actions"><SalaryTableActions row={row} onEdit={onEdit} onAction={onAction} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }
@@ -411,6 +419,23 @@ function SalaryActions({ row, onEdit, onAction }) {
       {row.status === "pending" ? <button type="button" className="btn btn-secondary" onClick={() => onAction("schedule", row)}>Schedule</button> : null}
       {row.status === "pending" || row.status === "scheduled" ? <button type="button" className="btn btn-secondary" onClick={() => onAction("pay", row)}>Mark paid</button> : null}
       {row.status === "pending" || row.status === "scheduled" ? <button type="button" className="btn btn-ghost" onClick={() => onAction("cancel", row)}>Cancel</button> : null}
+    </div>
+  )
+}
+
+function SalaryTableActions({ row, onEdit, onAction }) {
+  if (row.status === "cancelled") return <span className="cell-note">No actions</span>
+  return (
+    <div className="table-actions">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(row)}>{row.status === "paid" ? "Edit notes" : "Edit"}</button>
+      <ActionMenu
+        label="More"
+        items={[
+          row.status === "pending" ? { id: "schedule", label: "Schedule", onSelect: () => onAction("schedule", row) } : null,
+          row.status === "pending" || row.status === "scheduled" ? { id: "pay", label: "Mark paid", onSelect: () => onAction("pay", row) } : null,
+          row.status === "pending" || row.status === "scheduled" ? { id: "cancel", label: "Cancel", tone: "danger", onSelect: () => onAction("cancel", row) } : null,
+        ]}
+      />
     </div>
   )
 }

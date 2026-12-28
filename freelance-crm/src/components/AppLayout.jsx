@@ -2,14 +2,11 @@ import { useEffect, useState } from "react"
 import { Outlet } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
 import Header from "./Header.jsx"
-import MobileNav from "./MobileNav.jsx"
 import Sidebar from "./Sidebar.jsx"
 
 export default function AppLayout() {
   const { profile } = useAuth()
-  const isAdmin = profile?.role === "admin"
-  const isClient = profile?.role === "client"
-  const usesDrawer = isAdmin || isClient
+  const usesDrawer = Boolean(profile?.role)
   const [navOpen, setNavOpen] = useState(false)
 
   useEffect(() => {
@@ -36,7 +33,6 @@ export default function AppLayout() {
           <Outlet />
         </main>
       </div>
-      {usesDrawer ? null : <MobileNav />}
     </div>
   )
 }

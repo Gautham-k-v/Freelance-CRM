@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import ProjectChat from "../components/ProjectChat.jsx"
@@ -83,10 +85,10 @@ export default function RoleHomePage() {
         subtitle="Projects an admin has granted to this developer account, with the same conversation the client sees."
       />
       {notice ? <p className="form-banner">{notice}</p> : null}
-      {projectsStatus === "loading" ? <p>Loading projects…</p> : null}
+      {projectsStatus === "loading" ? <LoadingState label="Loading projects" /> : null}
       {projectsStatus === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Projects could not be loaded" text="Files stay hidden until this account can read its projects." />
+          <ErrorState title="Projects could not be loaded" text="Files stay hidden until this account can read its projects." />
         </div>
       ) : null}
       {projectsStatus === "ready" && projects.length === 0 ? (

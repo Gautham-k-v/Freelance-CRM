@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
+import ErrorState from "../../components/ErrorState.jsx"
+import LoadingState from "../../components/LoadingState.jsx"
 import PageHeader from "../../components/PageHeader.jsx"
 import SearchInput from "../../components/SearchInput.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
@@ -33,10 +35,10 @@ export default function ClientInvoicesPage() {
   return (
     <div className="stack">
       <PageHeader title="Invoices" subtitle="Invoices and recorded payments visible to this client account." />
-      {result.status === "loading" ? <p>Loading invoices…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading invoices" /> : null}
       {result.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Invoices could not be loaded" text={result.message || "The invoices could not be loaded."} />
+          <ErrorState title="Invoices could not be loaded" text={result.message || "The invoices could not be loaded."} />
         </div>
       ) : null}
       {result.status === "ready" && result.invoices.length > 0 ? (

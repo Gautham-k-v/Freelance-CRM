@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import SearchInput from "../components/SearchInput.jsx"
 import StatCard from "../components/StatCard.jsx"
@@ -56,7 +57,7 @@ export default function EmployerHomePage() {
         title={company?.company_name || company?.full_name || "Company"}
         subtitle="Projects assigned to this employer account."
       />
-      {companyState === "loading" ? <p>Loading company…</p> : null}
+      {companyState === "loading" ? <LoadingState label="Loading company" /> : null}
       {companyState === "error" ? (
         <div className="card card-pad">
           <EmptyState title="Company details are unavailable" text={companyMessage} />
@@ -94,7 +95,7 @@ export default function EmployerHomePage() {
       ) : null}
       <section className="stack">
         <h2>Projects</h2>
-        {projectsState === "loading" ? <p>Loading projects…</p> : null}
+        {projectsState === "loading" ? <LoadingState label="Loading projects" /> : null}
         {projectsState === "error" ? (
           <div className="card card-pad">
             <EmptyState title="Projects are unavailable" text={projectsMessage} />
