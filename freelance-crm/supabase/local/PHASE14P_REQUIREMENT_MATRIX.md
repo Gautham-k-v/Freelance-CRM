@@ -108,3 +108,18 @@ This baseline is not runtime acceptance of meetings. No meeting feature is imple
 | R69 | 0.5 | Residual 60-second self-hosted bound documented; not yet measured |
 
 Current source score after 14P-A docs: **12.5 / 80 = 15.625%**.
+
+## Current scores after 14P-B
+
+| ID | Score | Evidence |
+| --- | --- | --- |
+| R03 | 1 | Meeting tables installed |
+| R04 | 1 | RLS enabled; writes revoked from authenticated |
+| R05 | 1 | Lifecycle RPCs installed |
+| R06 | 1 | Meeting and call state checks plus RPC transitions |
+| R07 | 1 | Disposable rollback, reinstall, and 14/14 runtime tests |
+| R61 | 1 | Meeting RPCs require `meeting_account_ready()` |
+| R62 | 1 | Conversation access required for calls and meetings |
+| R63 | 1 | Disposable test hid private direct calls from administrators |
+
+Current source score after 14P-B: **20.0 / 80 = 25.000%**.

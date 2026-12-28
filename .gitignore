@@ -10,3 +10,5 @@ node_modules/
 dist/
 # Vite cache
 .vite/
+# Local database backups
+freelance-crm/supabase/local/.backups/
