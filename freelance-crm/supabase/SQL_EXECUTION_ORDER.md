@@ -326,6 +326,7 @@ These files are local working-database steps. Apply them only on working-local a
 6. `supabase/local/messaging_attachments.sql`
 7. `supabase/local/messaging_notifications.sql`
 8. `supabase/local/messaging_group_management.sql`
+9. `supabase/local/messaging_attachment_ops.sql`
 
 Project conversations are created for existing projects and for later project inserts. Direct and group writes go through SECURITY DEFINER functions. Project chat still uses `project_messages`, with tighter grants and conversation binding. Employers may access only project conversations for projects they own. Direct and group membership never grants unrelated CRM records.
 
@@ -335,10 +336,11 @@ In-app message notifications use `create_notification` and do not include privat
 
 Rollback files, in reverse order, are allowed only on `freelance_crm_concurrency_test`:
 
-1. `supabase/local/messaging_group_management_rollback.sql`
-2. `supabase/local/messaging_platform_queries_rollback.sql`
-3. `supabase/local/messaging_platform_access_rollback.sql`
-4. `supabase/local/messaging_platform_schema_rollback.sql`
+1. `supabase/local/messaging_attachment_ops_rollback.sql`
+2. `supabase/local/messaging_group_management_rollback.sql`
+3. `supabase/local/messaging_platform_queries_rollback.sql`
+4. `supabase/local/messaging_platform_access_rollback.sql`
+5. `supabase/local/messaging_platform_schema_rollback.sql`
 
 Do not roll back working-local merely to demonstrate rollback. After these files are installed, older catalog comparator modes must fail closed until a messaging comparator mode is added. Hosted installation and production deployment remain deferred.
 
