@@ -645,10 +645,11 @@ export default function MessagingWorkspace() {
                 value={draft}
                 maxLength={2000}
                 onChange={(event) => {
-                  setDraft(event.target.value)
+                  const next = event.target.value
+                  setDraft(next)
                   clearTimeout(typingTimer.current)
-                  typingTimer.current = setTimeout(async () => {
-                    liveRef.current?.sendTyping(userId, event.target.value.trim().length > 0)
+                  typingTimer.current = setTimeout(() => {
+                    liveRef.current?.sendTyping(userId, next.trim().length > 0)
                   }, 350)
                 }}
               />
