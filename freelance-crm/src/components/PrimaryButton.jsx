@@ -1,7 +1,9 @@
-export default function PrimaryButton({ className = "", type = "button", children, ...props }) {
+import Button from "./Button.jsx"
+
+export default function PrimaryButton({ className = "", type = "button", loading = false, children, ...props }) {
   return (
-    <button type={type} className={`btn btn-primary ${className}`.trim()} {...props}>
+    <Button variant="primary" type={type} loading={loading} className={className} {...props}>
       {children}
-    </button>
+    </Button>
   )
 }

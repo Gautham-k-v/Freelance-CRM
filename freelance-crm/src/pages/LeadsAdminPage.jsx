@@ -401,7 +401,7 @@ export default function LeadsAdminPage() {
         <Modal title="Delete lead" subtitle={`“${removing.name}” will be removed.`} onClose={() => { if (!saving) setRemoving(null) }}>
           {notice.tone === "error" && notice.text ? <p className="form-banner">{notice.text}</p> : null}
           <div className="form-actions">
-            <PrimaryButton onClick={confirmDelete} disabled={saving}>{saving ? "Deleting…" : "Delete lead"}</PrimaryButton>
+            <button type="button" className="btn btn-danger" onClick={confirmDelete} disabled={saving}>{saving ? "Deleting…" : "Delete lead"}</button>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setRemoving(null)}>Cancel</button>
           </div>
         </Modal>
@@ -545,7 +545,7 @@ function LeadActions({ row, busy, onEdit, onDelete, onConvert, onUnlink, onRevie
           Convert to client
         </button>
       )}
-      <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => onDelete(row)}>Delete</button>
+      <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={() => onDelete(row)}>Delete</button>
     </div>
   )
 }
