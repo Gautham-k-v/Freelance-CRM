@@ -11,7 +11,8 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Starting feature HEAD after 14P-FINAL: `21632aafea919b3560ad9bdf2724fe89e083c3a2`
 - Latest verified visual correction: `53438c501fceab33d788b736dd0a906ca6ae4a8e`
-- Latest acceptance documentation: `8476ac999a928cfff1032050bc4982682fd0e963`
+- Latest acceptance documentation: `7c1ae7a028e0e7355c438d1b07f540b1ac899d02`
+- Updated authorization listed starting HEAD `21632aafea919b3560ad9bdf2724fe89e083c3a2`. Actual synchronized HEAD is later. Do not reset.
 - Verify actual Git HEAD separately after each push.
 - Original users: 8
 - Original Google identities: 7
@@ -23,7 +24,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Original outbox rows: 6
 - Original meetings: 1 (`131c8ee7-11dd-4eda-9ef6-ff9c0c92d8d4`)
 - Original invoices: 0
-- Next operation: wait for final visual review and separate merge authorization. Do not merge, deploy, or start Phase 15.
+- Next operation: measure and reconcile R69 residual media-token reuse against the Phase 14P master security contract. Do not report final merge readiness until that reconciliation is recorded. Do not merge, deploy, or start Phase 15.
 - Push CI and PR CI on the acceptance documentation commit: pass.
 - Post-fix 320/375 recapture: dashboard, settings, clients, and payments had no document overflow. Disposable fixtures were removed. Original users remained 8.
 - Production: unchanged

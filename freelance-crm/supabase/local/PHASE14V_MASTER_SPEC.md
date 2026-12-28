@@ -57,3 +57,20 @@ Commit and push each verified improvement. Do not squash, rebase, or force-push.
 The phase is complete only when every implemented route is inventoried and reviewed, confirmed unstyled controls are corrected or documented as intentional exceptions, regression and CI pass, original data is preserved, and durable design rules are documented.
 
 Do not claim that zero raw HTML elements remain. The requirement is zero confirmed unintended unstyled controls.
+
+## Updated execution authorization
+
+The listed starting feature HEAD for the updated authorization was `21632aafea919b3560ad9bdf2724fe89e083c3a2`. Later verified Phase 14V commits already exist on `feature/advanced-meeting-platform`. Do not reset to the older commit. Preserve every accepted feature commit.
+
+R69 remains an unresolved security acceptance item until it is reconciled against `PHASE14P_MASTER_SPEC.md`. Do not claim that JWT expiration automatically terminates an established connection. Before reporting final merge readiness, measure and document:
+
+- Maximum observed unauthorized media exposure
+- Reconciliation frequency
+- Reconnection removal latency
+- Behavior during temporary media-administration failure
+- Behavior when reconnection occurs immediately before token expiration
+- Whether unauthorized media access can persist beyond token expiration
+- Whether repeated reconnect attempts can sustain unauthorized media access
+- Supported mitigation and remaining limitations
+
+If the mandatory security contract is not satisfied, report a merge blocker. Do not silently accept or downgrade a mandatory security requirement.
