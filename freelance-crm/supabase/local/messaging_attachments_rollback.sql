@@ -20,11 +20,7 @@ drop policy if exists message_attachments_storage_delete on storage.objects;
 drop policy if exists message_attachments_storage_insert on storage.objects;
 drop policy if exists message_attachments_storage_select on storage.objects;
 drop function if exists public.prepare_message_attachment(uuid, text, integer, text);
--- Storage objects must be removed through the Storage API. Direct deletes are blocked.
-delete from storage.buckets
-where id = 'message-attachments'
-  and not exists (
-    select 1 from storage.objects where bucket_id = 'message-attachments'
-  );
+-- Leave the private bucket in place. Direct storage table deletes are blocked.
+-- Remove leftover objects through the Storage API before any later bucket removal.
 
 commit;
