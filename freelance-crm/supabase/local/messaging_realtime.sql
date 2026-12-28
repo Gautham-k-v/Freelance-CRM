@@ -20,6 +20,9 @@ alter table public.project_message_reads replica identity full;
 alter table public.conversation_messages replica identity full;
 alter table public.conversation_message_reads replica identity full;
 
+alter table public.conversation_preferences
+  add column if not exists last_seen_at timestamptz;
+
 create or replace function public.authorize_messaging_realtime(p_conversation_id uuid)
 returns boolean
 language sql
@@ -44,10 +47,53 @@ begin
 end;
 $$;
 
-create or replace function public.list_conversation_presence(p_conversation_id uuid)
+create or replace function public.touch_messaging_presence(p_conversation_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  if not public.can_access_conversation(p_conversation_id) then
+    return false;
+  end if;
+
+  insert into public.conversation_preferences (conversation_id, user_id, last_seen_at)
+  values (p_conversation_id, auth.uid(), timezone('utc', now()))
+  on conflict (conversation_id, user_id) do update
+    set last_seen_at = case
+      when public.conversation_preferences.presence_hidden then null
+      else timezone('utc', now())
+    end,
+    updated_at = timezone('utc', now());
+
+  return true;
+end;
+$$;
+
+create or replace function public.clear_messaging_presence(p_conversation_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  update public.conversation_preferences
+  set last_seen_at = null,
+      updated_at = timezone('utc', now())
+  where conversation_id = p_conversation_id
+    and user_id = auth.uid();
+  return true;
+end;
+$$;
+
+drop function if exists public.list_conversation_presence(uuid);
+
+create function public.list_conversation_presence(p_conversation_id uuid)
 returns table (
   user_id uuid,
-  presence_hidden boolean
+  presence_hidden boolean,
+  online boolean
 )
 language plpgsql
 stable
@@ -60,7 +106,14 @@ begin
   end if;
 
   return query
-  select participants.user_id, coalesce(prefs.presence_hidden, false)
+  select
+    participants.user_id,
+    coalesce(prefs.presence_hidden, false),
+    (
+      coalesce(prefs.presence_hidden, false) = false
+      and prefs.last_seen_at is not null
+      and prefs.last_seen_at > timezone('utc', now()) - interval '45 seconds'
+    )
   from public.list_conversation_participants(p_conversation_id) as participants
   left join public.conversation_preferences as prefs
     on prefs.conversation_id = p_conversation_id
@@ -405,6 +458,8 @@ $$;
 
 alter function public.authorize_messaging_realtime(uuid) owner to postgres;
 alter function public.authorize_messaging_typing(uuid) owner to postgres;
+alter function public.touch_messaging_presence(uuid) owner to postgres;
+alter function public.clear_messaging_presence(uuid) owner to postgres;
 alter function public.list_conversation_presence(uuid) owner to postgres;
 alter function public.messaging_realtime_conversation_id() owner to postgres;
 alter function public.send_project_message(integer, text, uuid, text) owner to postgres;
@@ -414,6 +469,8 @@ alter function public.notify_conversation_message() owner to postgres;
 
 revoke all on function public.authorize_messaging_realtime(uuid) from public, anon;
 revoke all on function public.authorize_messaging_typing(uuid) from public, anon;
+revoke all on function public.touch_messaging_presence(uuid) from public, anon;
+revoke all on function public.clear_messaging_presence(uuid) from public, anon;
 revoke all on function public.list_conversation_presence(uuid) from public, anon;
 revoke all on function public.messaging_realtime_conversation_id() from public, anon;
 revoke all on function public.send_project_message(integer, text, uuid, text) from public, anon;
@@ -423,6 +480,8 @@ revoke all on function public.notify_conversation_message() from public, anon, a
 
 grant execute on function public.authorize_messaging_realtime(uuid) to authenticated;
 grant execute on function public.authorize_messaging_typing(uuid) to authenticated;
+grant execute on function public.touch_messaging_presence(uuid) to authenticated;
+grant execute on function public.clear_messaging_presence(uuid) to authenticated;
 grant execute on function public.list_conversation_presence(uuid) to authenticated;
 grant execute on function public.messaging_realtime_conversation_id() to authenticated;
 grant execute on function public.send_project_message(integer, text, uuid, text) to authenticated;

@@ -17,9 +17,12 @@ $preflight$;
 drop policy if exists messaging_realtime_insert on realtime.messages;
 drop policy if exists messaging_realtime_select on realtime.messages;
 drop function if exists public.list_conversation_presence(uuid);
+drop function if exists public.clear_messaging_presence(uuid);
+drop function if exists public.touch_messaging_presence(uuid);
 drop function if exists public.authorize_messaging_typing(uuid);
 drop function if exists public.authorize_messaging_realtime(uuid);
 drop function if exists public.messaging_realtime_conversation_id();
+alter table public.conversation_preferences drop column if exists last_seen_at;
 
 alter table public.project_messages replica identity default;
 alter table public.project_message_reads replica identity default;

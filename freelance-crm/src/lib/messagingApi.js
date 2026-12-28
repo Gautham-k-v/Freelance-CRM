@@ -62,6 +62,24 @@ export async function loadInbox() {
   return { ok: true, rows: data ?? [] }
 }
 
+export async function recoverConversationMessages(conversationId, knownIds = []) {
+  const known = new Set(knownIds)
+  let cursor = null
+  let collected = []
+  let hasOlder = false
+  for (let page = 0; page < 20; page += 1) {
+    const result = await loadMessages(conversationId, cursor)
+    if (!result.ok) return result
+    collected = mergeMessages(result.rows, collected)
+    hasOlder = result.hasOlder
+    const oldest = result.rows[0]
+    const overlap = result.rows.some((row) => known.has(row.id))
+    if (!result.hasOlder || overlap || !oldest) break
+    cursor = { createdAt: oldest.created_at, id: oldest.id }
+  }
+  return { ok: true, rows: collected, hasOlder }
+}
+
 export async function loadMessages(conversationId, cursor = null) {
   const { data, error } = await supabase.rpc("list_conversation_messages", {
     p_conversation_id: conversationId,
@@ -166,6 +184,15 @@ export async function listConversationPresence(conversationId) {
   return { ok: true, rows: data ?? [] }
 }
 
+export async function touchMessagingPresence(conversationId) {
+  const { data, error } = await supabase.rpc("touch_messaging_presence", { p_conversation_id: conversationId })
+  return !error && data === true
+}
+
+export async function clearMessagingPresence(conversationId) {
+  await supabase.rpc("clear_messaging_presence", { p_conversation_id: conversationId })
+}
+
 export async function addGroupMembers(conversationId, memberIds) {
   const { error } = await supabase.rpc("add_group_members", {
     p_conversation_id: conversationId,
@@ -198,6 +225,20 @@ export async function transferGroupOwnership(conversationId, userId) {
 export async function archiveGroupConversation(conversationId) {
   const { error } = await supabase.rpc("archive_group_conversation", { p_conversation_id: conversationId })
   return { ok: !error, message: error ? "The group could not be archived." : "" }
+}
+
+export async function setGroupMemberRole(conversationId, userId, memberRole) {
+  const { error } = await supabase.rpc("set_group_member_role", {
+    p_conversation_id: conversationId,
+    p_user_id: userId,
+    p_member_role: memberRole,
+  })
+  return { ok: !error, message: error ? "That member role could not be changed." : "" }
+}
+
+export async function authorizeMessagingRealtime(conversationId) {
+  const { data, error } = await supabase.rpc("authorize_messaging_realtime", { p_conversation_id: conversationId })
+  return !error && data === true
 }
 
 export async function editOwnMessage(source, messageId, body) {
@@ -311,7 +352,7 @@ export function subscribeConversation(conversation, handlers) {
   if (!supabase || !conversation?.conversation_id) return { stop() {}, sendTyping() {}, trackPresence() {} }
   const id = conversation.conversation_id
   const channel = supabase.channel(`messaging:${id}`, {
-    config: { private: true, broadcast: { self: false }, presence: { key: handlers.userId || "member" } },
+    config: { private: true, broadcast: { self: false } },
   })
   const table = conversation.kind === "project" ? "project_messages" : "conversation_messages"
   const receiptTable = conversation.kind === "project" ? "project_message_reads" : "conversation_message_reads"
@@ -326,26 +367,43 @@ export function subscribeConversation(conversation, handlers) {
     (payload) => handlers.onReceipt?.(payload),
   )
   channel.on("broadcast", { event: "typing" }, (payload) => handlers.onTyping?.(payload))
-  channel.on("presence", { event: "sync" }, () => handlers.onPresence?.(channel.presenceState()))
+  const refreshPresence = async () => {
+    const listed = await listConversationPresence(id)
+    if (!listed.ok) return
+    const next = {}
+    listed.rows.forEach((row) => {
+      if (row.online && !row.presence_hidden) next[row.user_id] = true
+    })
+    handlers.onPresence?.(next)
+  }
+  const heartbeat = setInterval(async () => {
+    if (handlers.presenceHidden !== true) await touchMessagingPresence(id)
+    await refreshPresence()
+  }, 15000)
+  const reauth = setInterval(async () => {
+    const allowed = await authorizeMessagingRealtime(id)
+    if (!allowed) handlers.onRevoked?.()
+  }, 5000)
   channel.subscribe(async (status) => {
     handlers.onStatus?.(status)
     if (status === "SUBSCRIBED") {
       handlers.onRecover?.()
-      if (handlers.userId && handlers.presenceHidden !== true) {
-        await channel.track({ userId: handlers.userId, onlineAt: Date.now() })
-      }
+      if (handlers.presenceHidden !== true) await touchMessagingPresence(id)
+      await refreshPresence()
     }
   })
   return {
     stop() {
-      channel.untrack()
+      clearInterval(reauth)
+      clearInterval(heartbeat)
+      clearMessagingPresence(id)
       supabase.removeChannel(channel)
     },
-    sendTyping(userId, active) {
+    sendTyping(_userId, active) {
       channel.send({
         type: "broadcast",
         event: "typing",
-        payload: { userId, active, expiresAt: Date.now() + 4000 },
+        payload: { active, expiresAt: Date.now() + 4000 },
       })
     },
   }

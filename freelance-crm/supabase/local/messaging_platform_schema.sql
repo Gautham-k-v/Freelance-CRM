@@ -185,6 +185,7 @@ create table if not exists public.conversation_preferences (
   last_read_at timestamptz,
   last_read_message_id uuid,
   presence_hidden boolean not null default false,
+  last_seen_at timestamptz,
   updated_at timestamptz not null default timezone('utc', now()),
   primary key (conversation_id, user_id)
 );

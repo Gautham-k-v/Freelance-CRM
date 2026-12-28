@@ -23,11 +23,13 @@ import {
   loadMessages,
   markConversationRead,
   mergeMessages,
+  recoverConversationMessages,
   openDirectConversation,
   removeGroupMember,
   searchMessaging,
   sendMessage,
   setConversationPreference,
+  setGroupMemberRole,
   subscribeConversation,
   transferGroupOwnership,
   uploadMessageAttachment,
@@ -145,6 +147,7 @@ export default function MessagingWorkspace() {
       setParticipants(people.rows || [])
       setAttachments(files.rows || [])
       setHiddenPresence(Object.fromEntries((hidden.rows || []).map((row) => [row.user_id, row.presence_hidden])))
+      setPresence(Object.fromEntries((hidden.rows || []).filter((row) => row.online && !row.presence_hidden).map((row) => [row.user_id, true])))
       const own = result.rows.filter((item) => item.author_id === userId && !String(item.id).startsWith("pending-")).slice(-12)
       const receiptEntries = await Promise.all(own.map(async (item) => {
         const listed = await listConversationReceipts(conversation.conversation_id, item.id)
@@ -158,11 +161,21 @@ export default function MessagingWorkspace() {
       presenceHidden: conversation.presence_hidden,
       onStatus: setLive,
       onRecover: () => {
-        loadMessages(conversation.conversation_id).then((result) => {
-          if (!active || !result.ok) return
-          setMessages((current) => mergeMessages(current.filter((item) => String(item.id).startsWith("pending-")), result.rows))
-          setHasOlder(result.hasOlder)
+        setMessages((current) => {
+          recoverConversationMessages(conversation.conversation_id, current.map((item) => item.id)).then((result) => {
+            if (!active || !result.ok) return
+            setMessages((latest) => mergeMessages(latest.filter((item) => String(item.id).startsWith("pending-") || item.state === "failed"), result.rows))
+            setHasOlder(result.hasOlder)
+          })
+          return current
         })
+      },
+      onRevoked: () => {
+        if (!active) return
+        setMessages([])
+        setInbox((rows) => rows.filter((item) => item.conversation_id !== conversation.conversation_id))
+        setSelectedId("")
+        setNotice("This conversation is no longer available.")
       },
       onMessage: () => {
         loadMessages(conversation.conversation_id).then((result) => {
@@ -174,17 +187,14 @@ export default function MessagingWorkspace() {
       },
       onReceipt: () => loadThread(),
       onTyping: (payload) => {
-        if (!active || payload?.payload?.userId === userId) return
+        if (!active) return
         setTyping(Boolean(payload?.payload?.active))
         clearTimeout(typingExpiry.current)
         typingExpiry.current = setTimeout(() => setTyping(false), 4000)
       },
       onPresence: (state) => {
-        const next = {}
-        Object.values(state || {}).flat().forEach((entry) => {
-          if (entry?.userId) next[entry.userId] = true
-        })
-        setPresence(next)
+        if (!active) return
+        setPresence(state || {})
       },
     })
     liveRef.current = liveChannel
@@ -554,6 +564,9 @@ export default function MessagingWorkspace() {
                       <span className="messaging-actions">
                         <button type="button" onClick={() => removeGroupMember(selected.conversation_id, person.user_id).then(refreshInbox)}>Remove</button>
                         <button type="button" onClick={() => transferGroupOwnership(selected.conversation_id, person.user_id).then(refreshInbox)}>Make owner</button>
+                        <button type="button" onClick={() => setGroupMemberRole(selected.conversation_id, person.user_id, person.member_role === "manager" ? "member" : "manager").then(refreshInbox)}>
+                          {person.member_role === "manager" ? "Make member" : "Make manager"}
+                        </button>
                       </span>
                     ) : null}
                   </li>
