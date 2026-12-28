@@ -61,6 +61,8 @@ describe("design tokens", () => {
     expect(css).toContain(".readiness-compact .readiness-list {\n  grid-template-columns: 1fr;")
     expect(css).toContain(".data td:has(.readiness-compact) {\n  min-width: 12.5rem;")
     expect(css).toContain("@container table-region (max-width: 1319px)")
+    expect(css).toContain("@media (min-width: 1440px)")
     expect(css).toContain(".content {\n    max-width: none;")
+    expect(css).toContain(".data td:not(.col-actions):not(.col-date):not(:has(.readiness-compact)):not(:has(.badge)) {\n  max-width: 16rem;")
   })
 })

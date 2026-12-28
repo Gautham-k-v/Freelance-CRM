@@ -1108,7 +1108,11 @@ img {
   border-bottom: 1px solid var(--border);
   font-size: 14px;
   vertical-align: middle;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+}
+
+.data td:not(.col-actions):not(.col-date):not(:has(.readiness-compact)):not(:has(.badge)) {
+  max-width: 16rem;
 }
 
 .data th.col-date,
@@ -1863,6 +1867,11 @@ img {
     flex: none;
   }
 
+  .toolbar .filter input[type="month"],
+  .toolbar .filter input[type="date"] {
+    min-width: 11.5rem;
+  }
+
   .form-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -1882,7 +1891,7 @@ img {
   }
 }
 
-@media (min-width: 1280px) {
+@media (min-width: 1440px) {
   .only-table {
     display: block;
     overflow-x: auto;
@@ -1897,7 +1906,7 @@ img {
   }
 }
 
-@media (min-width: 1024px) and (max-width: 1279px) {
+@media (min-width: 1024px) and (max-width: 1439px) {
   .only-cards {
     display: grid;
   }
@@ -2322,15 +2331,16 @@ button.record-card.is-selected {
 
 .plain-list li {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   min-width: 0;
-  flex-wrap: wrap;
 }
 
 .plain-list strong,
 .plain-list span {
   min-width: 0;
+  flex: 1 1 12rem;
   overflow-wrap: anywhere;
 }
 

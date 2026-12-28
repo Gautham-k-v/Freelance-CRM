@@ -31,7 +31,7 @@ export default function TaskRoster({ tasks, onEdit, onDelete, hideProject = fals
               <th>Developer</th>
               <th>Status</th>
               <th className="col-secondary">Priority</th>
-              <th>Due</th>
+              <th className="col-date">Due</th>
               <th className="col-actions">Actions</th>
             </tr>
           </thead>
@@ -50,7 +50,7 @@ export default function TaskRoster({ tasks, onEdit, onDelete, hideProject = fals
                 <td className="col-secondary">
                   <StatusBadge status={taskPriorityLabel(task.priority)} />
                 </td>
-                <td>{dueLabel(task)}</td>
+                <td className="col-date">{dueLabel(task)}</td>
                 <td className="col-actions">
                   <TaskActions task={task} onEdit={onEdit} onDelete={onDelete} />
                 </td>
