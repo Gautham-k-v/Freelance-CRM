@@ -4,9 +4,9 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: 14P-UI-A visual audit
+- Subphase: 14P-UI implementation and regression
 - Branch: `feature/advanced-meeting-platform`
-- Local and remote HEAD before UI commits: `6735370de9364dfff5d4766fb3d7396f0a739930`
+- Audit commit: `21e5bec9f70d6b9530f1c9c07edda22219b65cd9`
 - Pull request: https://github.com/Gautham-k-v/Freelance-CRM/pull/9
 - `origin/develop`: `2200ce2c0d8fa9930f973da749472285897c6dec`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
@@ -15,26 +15,22 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Working-local meetings: 0
 - Working-local notifications: 4
 - Working-local outbox rows: 4
-- Next operation: implement 14P-UI-B through 14P-UI-J on this branch. Do not merge, deploy, or start Phase 15.
+- Next operation: commit and push remaining 14P-UI work, then wait for visual review and separate merge authorization. Do not merge, deploy, or start Phase 15.
 - Production: unchanged
 - Phase 15: not started
 
 ## Completed this checkpoint
 
-- Conversation chat is available inside an active meeting
-- Scheduled meetings can invite current conversation participants
-- Meeting controls stay clickable above the media canvas
-- Role denials, concurrency, signed webhook dedupe, and media-admin retry passed
-- Eight synthetic participants connected; ninth join denied
-- Two-session synthetic audio and video transport rerun
-- Connected participant removal measured at 163 ms; replacement token denied
-- Local reminder worker delivered 2 notices; a second run delivered 0
+- Phase 14P-UI visual audit recorded from disposable-fixture browser screenshots
+- Meeting workspace, control bar, pre-join, calling dialogs, chat, participants, history, and waiting-room presentation refined
+- Two-session synthetic audio and video transport passed 13/13
+- Headed screen-share publication and remote reception passed
+- Connected participant removal measured at 170 ms; replacement token denied
 - Four-role meeting entry and six viewports passed
-- Runtime RPC/HTTP acceptance 38/38
-- Messaging runtime 19/19
-- Vitest 183/183
+- ESLint passed; Vitest 183/183
 - Local and GitHub Pages production builds passed
-- Original message notifications deleted by the existing messaging cleanup were restored from the protected local backup
+- App chunk 715.55 kB; LiveKit chunk 613.10 kB; MeetingStage 20.90 kB
+- Tracking production chunk contains no LiveKit
 
 ## Evidence limits
 
