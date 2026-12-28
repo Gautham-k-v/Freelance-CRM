@@ -4,13 +4,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: 14U-A complete
+- Subphase: 14U-B complete
 - Branch: `feature/ui-design-system-refinement`
 - Starting `develop`: `ab357ed52946428e996a5f8142dd97dc45779533`
 - Accepted Phase 14 merge: `84e6385a12ed4c438c324c3b3fd891aa507e858f`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Working-local users: 8 original plus disposable Phase 14U fixtures while visual testing is in progress
-- Next operation: 14U-B global design tokens
+- Next operation: 14U-C buttons and reusable components
 - Production: unchanged
 - Phase 14P: not started
 - Phase 15: not started
@@ -26,6 +26,8 @@ The accepted Phase 14O checkpoint recorded 6 Google identities, 0 project messag
 - Feature branch created from synchronized `develop`
 - Visual audit, issue inventory, and consistency baseline recorded
 - Representative before screenshots captured
+- Semantic design tokens added from the existing indigo brand
+- Duplicated body hex colors replaced with shared tokens
 
 ## Remaining
 
