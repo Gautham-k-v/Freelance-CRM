@@ -1,10 +1,16 @@
 import { supabase } from "./supabase.js"
 
+function unavailable(extra = {}) {
+  return { ok: false, error: "Meetings are not available.", ...extra }
+}
+
 async function reconcileMeetingMedia() {
+  if (!supabase) return
   await supabase.functions.invoke("reconcile-meeting-media", { body: {} })
 }
 
 export async function startDirectCall(conversationId, mediaMode) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("start_direct_call", {
     p_conversation_id: conversationId,
     p_media_mode: mediaMode,
@@ -14,6 +20,7 @@ export async function startDirectCall(conversationId, mediaMode) {
 }
 
 export async function acceptDirectCall(callId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("accept_direct_call", {
     p_call_id: callId,
     p_session_key: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
@@ -23,6 +30,7 @@ export async function acceptDirectCall(callId) {
 }
 
 export async function declineDirectCall(callId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("decline_direct_call", { p_call_id: callId })
   if (error) return { ok: false, error: error.message }
   await reconcileMeetingMedia()
@@ -30,6 +38,7 @@ export async function declineDirectCall(callId) {
 }
 
 export async function cancelDirectCall(callId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("cancel_direct_call", { p_call_id: callId })
   if (error) return { ok: false, error: error.message }
   await reconcileMeetingMedia()
@@ -37,6 +46,7 @@ export async function cancelDirectCall(callId) {
 }
 
 export async function endDirectCall(callId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("end_direct_call", { p_call_id: callId })
   if (error) return { ok: false, error: error.message }
   await reconcileMeetingMedia()
@@ -44,6 +54,7 @@ export async function endDirectCall(callId) {
 }
 
 export async function startConversationMeeting(conversationId, mediaMode, waitingRoom = true) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("start_conversation_meeting", {
     p_conversation_id: conversationId,
     p_media_mode: mediaMode,
@@ -54,18 +65,21 @@ export async function startConversationMeeting(conversationId, mediaMode, waitin
 }
 
 export async function joinMeeting(meetingId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("join_meeting", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
   return { ok: true, participant: data }
 }
 
 export async function leaveMeeting(meetingId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("leave_meeting", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
   return { ok: true, participant: data }
 }
 
 export async function admitMeetingParticipant(meetingId, userId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("admit_meeting_participant", {
     p_meeting_id: meetingId,
     p_user_id: userId,
@@ -75,6 +89,7 @@ export async function admitMeetingParticipant(meetingId, userId) {
 }
 
 export async function rejectMeetingParticipant(meetingId, userId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("reject_meeting_participant", {
     p_meeting_id: meetingId,
     p_user_id: userId,
@@ -84,6 +99,7 @@ export async function rejectMeetingParticipant(meetingId, userId) {
 }
 
 export async function endMeetingForEveryone(meetingId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("end_meeting_for_everyone", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
   await reconcileMeetingMedia()
@@ -91,6 +107,7 @@ export async function endMeetingForEveryone(meetingId) {
 }
 
 export async function setMeetingLock(meetingId, locked) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("set_meeting_lock", {
     p_meeting_id: meetingId,
     p_locked: locked,
@@ -100,12 +117,14 @@ export async function setMeetingLock(meetingId, locked) {
 }
 
 export async function cancelMeetingAdmission(meetingId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("cancel_meeting_admission", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
   return { ok: true, participant: data }
 }
 
 export async function setMeetingScreenSharePolicy(meetingId, policy) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("set_meeting_screen_share_policy", {
     p_meeting_id: meetingId,
     p_policy: policy,
@@ -115,6 +134,7 @@ export async function setMeetingScreenSharePolicy(meetingId, policy) {
 }
 
 export async function updateScheduledMeeting({ meetingId, title, agenda, start, end, timeZone, waitingRoom }) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("update_scheduled_meeting", {
     p_meeting_id: meetingId,
     p_title: title,
@@ -129,6 +149,7 @@ export async function updateScheduledMeeting({ meetingId, title, agenda, start, 
 }
 
 export async function cancelMeeting(meetingId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("cancel_meeting", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
   await reconcileMeetingMedia()
@@ -136,6 +157,7 @@ export async function cancelMeeting(meetingId) {
 }
 
 export async function respondMeetingInvitation(meetingId, accept) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("respond_meeting_invitation", {
     p_meeting_id: meetingId,
     p_accept: accept,
@@ -145,6 +167,7 @@ export async function respondMeetingInvitation(meetingId, accept) {
 }
 
 export async function removeMeetingParticipant(meetingId, userId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("remove_meeting_participant", {
     p_meeting_id: meetingId,
     p_user_id: userId,
@@ -155,6 +178,7 @@ export async function removeMeetingParticipant(meetingId, userId) {
 }
 
 export async function transferMeetingHost(meetingId, userId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("transfer_meeting_host", {
     p_meeting_id: meetingId,
     p_user_id: userId,
@@ -164,6 +188,7 @@ export async function transferMeetingHost(meetingId, userId) {
 }
 
 export async function setMeetingCohost(meetingId, userId, enabled) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("set_meeting_cohost", {
     p_meeting_id: meetingId,
     p_user_id: userId,
@@ -174,12 +199,14 @@ export async function setMeetingCohost(meetingId, userId, enabled) {
 }
 
 export async function getMeeting(meetingId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("get_meeting", { p_meeting_id: meetingId })
   if (error) return { ok: false, error: error.message }
   return { ok: true, meeting: data }
 }
 
 export async function listMeetingInvitations(meetingId) {
+  if (!supabase) return unavailable({ invitations: [] })
   const { data, error } = await supabase
     .from("meeting_invitations")
     .select("id, meeting_id, invitee_id, status, responded_at")
@@ -189,6 +216,7 @@ export async function listMeetingInvitations(meetingId) {
 }
 
 export async function listCallHistory(conversationId) {
+  if (!supabase) return unavailable({ calls: [] })
   const { data, error } = await supabase
     .from("call_sessions")
     .select("id, meeting_id, conversation_id, caller_id, callee_id, status, media_mode, started_at, ended_at, created_at")
@@ -200,6 +228,7 @@ export async function listCallHistory(conversationId) {
 }
 
 export async function setRaiseHand(meetingId, raised) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("set_raise_hand", {
     p_meeting_id: meetingId,
     p_raised: raised,
@@ -209,6 +238,7 @@ export async function setRaiseHand(meetingId, raised) {
 }
 
 export async function scheduleMeeting({ conversationId, title, agenda, start, end, timeZone, inviteeIds = [] }) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.rpc("schedule_meeting", {
     p_conversation_id: conversationId,
     p_title: title,
@@ -224,6 +254,7 @@ export async function scheduleMeeting({ conversationId, title, agenda, start, en
 }
 
 export async function listMeetings(conversationId) {
+  if (!supabase) return unavailable({ meetings: [] })
   const { data, error } = await supabase.rpc("list_meetings", {
     p_conversation_id: conversationId,
     p_limit: 20,
@@ -233,6 +264,7 @@ export async function listMeetings(conversationId) {
 }
 
 export async function listOpenCalls() {
+  if (!supabase) return unavailable({ calls: [] })
   const { data, error } = await supabase
     .from("call_sessions")
     .select("id, meeting_id, conversation_id, caller_id, callee_id, status, media_mode, timeout_at, started_at")
@@ -242,6 +274,7 @@ export async function listOpenCalls() {
 }
 
 export async function listWaitingParticipants(meetingId) {
+  if (!supabase) return unavailable({ participants: [] })
   const { data, error } = await supabase
     .from("meeting_participants")
     .select("user_id, admission_state, participant_role, hand_raised")
@@ -251,6 +284,7 @@ export async function listWaitingParticipants(meetingId) {
 }
 
 export async function issueMeetingToken(meetingId) {
+  if (!supabase) return unavailable()
   const { data, error } = await supabase.functions.invoke("issue-meeting-token", {
     body: { meetingId },
   })
@@ -262,10 +296,12 @@ export async function issueMeetingToken(meetingId) {
 }
 
 export async function reconcileMeetingTimeouts() {
+  if (!supabase) return
   await supabase.rpc("reconcile_meeting_timeouts")
 }
 
 export function subscribeCalls(onChange) {
+  if (!supabase) return () => {}
   const channel = supabase
     .channel("meeting-calls")
     .on("postgres_changes", { event: "*", schema: "public", table: "call_sessions" }, onChange)
