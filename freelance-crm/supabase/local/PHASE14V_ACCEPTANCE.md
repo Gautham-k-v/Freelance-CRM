@@ -1,0 +1,39 @@
+# Phase 14V acceptance
+
+Sanitized. Screenshots stay in the gitignored local directory because they can include original account names.
+
+## Result
+
+Confirmed visual defects were corrected against the Phase 14U design system. PR `#9` remains open. `main` is unchanged. Production was not deployed. Phase 15 was not started.
+
+## Evidence
+
+- Unique implemented path patterns inventoried: 53
+- Visual surfaces including four role logins: 56
+- Before-correction browser review: all inventoried public and authenticated surfaces at 1440 and 375
+- Confirmed issues corrected: 14
+- Remaining confirmed unintended unstyled controls: 0
+- Intentional native-control exceptions: documented in `PHASE14V_DESIGN_SYSTEM.md`
+- Six-width overflow matrix after correction: 26 representative routes, 0 document overflow
+- axe on administrator dashboard and login: 0 violations
+- ESLint: pass
+- Vitest: 34 files, 184 tests, pass
+- Local production build: pass
+- GitHub Pages production-base build: pass
+- Push CI and PR CI: pass
+- Original users restored to 8 after fixture cleanup
+
+## Score
+
+Before-state: 7.0 / 16 = 43.75%
+Final evidence score: 15.5 / 16 = 96.9%
+
+The remaining half-point is accessibility: automated checks passed on representative routes, and VoiceOver or NVDA testing remains deferred.
+
+## Remaining limitations
+
+- No dedicated not-found page is implemented
+- VoiceOver and NVDA remain deferred
+- Physical camera and microphone verification remain deferred
+- Full-page screenshots can misplace sticky navigation; viewport measurements were used for overflow
+- Broader production performance work remains Phase 19

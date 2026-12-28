@@ -44,11 +44,11 @@ Before-state total: 7.0 / 16 = 43.75%.
 | V-09 | Feedback states | 0.5 | Shared empty and error states observed; no new feedback system added |
 | V-10 | Navigation shells | 1 | Developer sidebar Logout restored |
 | V-11 | Messaging and meetings | 1 | 14P surfaces retained; remaining control styling corrected |
-| V-12 | Responsive acceptance | 0.5 | Representative 1440 and 375 review completed; full six-width matrix still needs final recording |
-| V-13 | Accessibility acceptance | 0.5 | Token and control checks updated; full axe pass pending final regression |
-| V-14 | Design-system enforcement | 0.5 | Usage document and Cursor rule drafted |
-| V-15 | Functional and security preservation | 0.5 | Visual-only source changes; full regression pending |
-| V-16 | Git delivery | 0.5 | Specification and visual corrections pushed; final evidence pending |
+| V-12 | Responsive acceptance | 1 | Six-width overflow matrix passed on 26 representative routes after the mobile wrap correction |
+| V-13 | Accessibility acceptance | 0.5 | axe reported 0 violations on dashboard and login; VoiceOver and NVDA remain deferred |
+| V-14 | Design-system enforcement | 1 | Usage document, Cursor rule, and token tests updated |
+| V-15 | Functional and security preservation | 1 | Lint, 184 tests, local build, Pages build, and CI passed; original data restored |
+| V-16 | Git delivery | 1 | Verified commits pushed; PR `#9` remains open |
 
 ## Counts at matrix creation
 
