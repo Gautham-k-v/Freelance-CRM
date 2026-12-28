@@ -1,0 +1,34 @@
+# Phase 14U recovery
+
+Sanitized checkpoint log. Do not record credentials, tokens, original message bodies, or original account emails here.
+
+## Current checkpoint
+
+- Subphase: 14U-A complete
+- Branch: `feature/ui-design-system-refinement`
+- Starting `develop`: `ab357ed52946428e996a5f8142dd97dc45779533`
+- Accepted Phase 14 merge: `84e6385a12ed4c438c324c3b3fd891aa507e858f`
+- `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
+- Working-local users: 8 original plus disposable Phase 14U fixtures while visual testing is in progress
+- Next operation: 14U-B global design tokens
+- Production: unchanged
+- Phase 14P: not started
+- Phase 15: not started
+
+## Original-data notes
+
+The accepted Phase 14O checkpoint recorded 6 Google identities, 0 project messages, 2 notifications, and 2 outbox rows. At Phase 14U start the working-local database had 7 Google identities, 2 project messages on project 1, 4 notifications, and 4 outbox rows. Those later authorized records were preserved.
+
+## Completed
+
+- Git identities verified
+- Working-local Vite, REST, Auth, and messaging installation verified
+- Feature branch created from synchronized `develop`
+- Visual audit, issue inventory, and consistency baseline recorded
+- Representative before screenshots captured
+
+## Remaining
+
+- 14U-B through 14U-G
+- Disposable fixture cleanup
+- Pull request against `develop`
