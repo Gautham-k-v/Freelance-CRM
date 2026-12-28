@@ -3439,6 +3439,27 @@ a.record-card {
   background: var(--media-canvas);
 }
 
+.meeting-panel {
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  background: var(--surface);
+}
+
+.meeting-panel-row,
+.meeting-waiting-list li,
+.meeting-history li {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.meeting-schedule {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
 .meeting-error {
   margin: 0;
   padding: 8px 16px;

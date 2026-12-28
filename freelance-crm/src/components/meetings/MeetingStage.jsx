@@ -39,6 +39,11 @@ export default function MeetingStage({
       room.on(livekit.RoomEvent.ConnectionStateChanged, (state) => {
         setStatus(String(state))
       })
+      room.on(livekit.RoomEvent.ConnectionQualityChanged, (quality) => {
+        setStatus(`Connected · ${quality}`)
+      })
+      room.on(livekit.RoomEvent.Reconnecting, () => setStatus("Reconnecting"))
+      room.on(livekit.RoomEvent.Reconnected, () => setStatus("Connected"))
       room.on(livekit.RoomEvent.TrackSubscribed, (track) => {
         const node = track.attach()
         node.autoplay = true

@@ -100,6 +100,21 @@ export async function setRaiseHand(meetingId, raised) {
   return { ok: true, participant: data }
 }
 
+export async function scheduleMeeting({ conversationId, title, agenda, start, end, timeZone, inviteeIds = [] }) {
+  const { data, error } = await supabase.rpc("schedule_meeting", {
+    p_conversation_id: conversationId,
+    p_title: title,
+    p_agenda: agenda || null,
+    p_start: start,
+    p_end: end,
+    p_time_zone: timeZone,
+    p_waiting_room: true,
+    p_invitee_ids: inviteeIds,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, meeting: data }
+}
+
 export async function listMeetings(conversationId) {
   const { data, error } = await supabase.rpc("list_meetings", {
     p_conversation_id: conversationId,

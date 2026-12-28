@@ -41,6 +41,7 @@ import Skeleton from "../Skeleton.jsx"
 import { initials } from "../../utils/format.js"
 import { startConversationMeeting, startDirectCall } from "../../lib/meetingApi.js"
 import { requestMeetingStart } from "../../lib/meetingEvents.js"
+import MeetingPanel from "../meetings/MeetingPanel.jsx"
 
 const FILTERS = [
   ["all", "All"],
@@ -518,6 +519,7 @@ export default function MessagingWorkspace() {
                 </button>
               </div>
             </header>
+            <MeetingPanel conversation={selected} userId={userId} />
             <div className="chat-log" ref={logRef} aria-live="polite">
               {hasOlder ? <button type="button" className="btn btn-secondary" onClick={loadOlder}>Load older messages</button> : null}
               {threadLoading ? <div className="messaging-status"><Skeleton label="Loading messages" /><p>Loading messages…</p></div> : null}
