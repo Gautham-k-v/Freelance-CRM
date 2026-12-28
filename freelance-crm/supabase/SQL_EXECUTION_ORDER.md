@@ -338,11 +338,14 @@ In-app message notifications use `create_notification` and do not include privat
 Rollback files, in reverse order, are allowed only on `freelance_crm_concurrency_test`:
 
 1. `supabase/local/messaging_realtime_rollback.sql`
-2. `supabase/local/messaging_attachment_ops_rollback.sql`
-3. `supabase/local/messaging_group_management_rollback.sql`
-4. `supabase/local/messaging_platform_queries_rollback.sql`
-5. `supabase/local/messaging_platform_access_rollback.sql`
-6. `supabase/local/messaging_platform_schema_rollback.sql`
+2. `supabase/local/messaging_notifications_rollback.sql`
+3. `supabase/local/messaging_attachment_ops_rollback.sql`
+4. `supabase/local/messaging_attachments_rollback.sql`
+5. `supabase/local/messaging_group_management_rollback.sql`
+6. `supabase/local/messaging_employer_access_rollback.sql`
+7. `supabase/local/messaging_platform_queries_rollback.sql`
+8. `supabase/local/messaging_platform_access_rollback.sql`
+9. `supabase/local/messaging_platform_schema_rollback.sql`
 
 Do not roll back working-local merely to demonstrate rollback. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed --public-tracking-installed --messaging-installed`. Older comparator modes fail closed when Phase 14 objects are present. Hosted installation and production deployment remain deferred.
 
