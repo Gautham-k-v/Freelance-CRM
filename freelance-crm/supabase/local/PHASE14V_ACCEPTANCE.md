@@ -24,6 +24,8 @@ Confirmed visual defects were corrected against the Phase 14U design system. PR 
 - Push CI and PR CI: pass on `8476ac999a928cfff1032050bc4982682fd0e963`
 - Original users restored to 8 after fixture cleanup
 - Original Google identities: 7; leads: 2; projects: 2; conversations: 2; project messages: 2; notifications: 6; email outbox: 6; meetings: 1; assignments: 1; invoices: 0; remaining fixtures: 0
+- Original project 1 grant `ebee4b7c-bda6-465e-b878-e93a3bfe5555` and completed meeting `131c8ee7-11dd-4eda-9ef6-ff9c0c92d8d4` remain
+- R69 residual media-token window measured and recorded in `PHASE14V_R69_RECONCILIATION.md`
 
 ## Score
 
@@ -39,3 +41,5 @@ The remaining half-point is accessibility: automated checks passed on representa
 - Physical camera and microphone verification remain deferred
 - Full-page screenshots can misplace sticky navigation; viewport measurements were used for overflow
 - Broader production performance work remains Phase 19
+- Self-hosted residual media-token reconnect remains possible within the 60-second join TTL
+- JWT expiration does not terminate an established media connection

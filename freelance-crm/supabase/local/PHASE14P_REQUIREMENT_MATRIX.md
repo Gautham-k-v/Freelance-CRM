@@ -190,7 +190,7 @@ Weights are unchanged. Runtime, security, design, Git, and hosted readiness rema
 | R66 | 1 | Opaque `mcs_` identity bound to the connection session |
 | R67 | 1 | Ordinary tokens omit room administration |
 | R68 | 1 | Connected guest disconnected after removal |
-| R69 | 0.5 | Residual window remains bounded by the 60-second join TTL; a later unexpired token can reconnect until reconciliation removes it |
+| R69 | 1 | Residual window measured: unauthorized reconnect can succeed within the 60-second TTL; observed exposure 280 ms; reconciliation removed the participant; reconnect after expiration failed; JWT expiry did not terminate an established connection |
 | R70 | 1 | Secrets remain in gitignored local env files |
 | R72 | 1 | Dedicated incoming-call dialog |
 | R73 | 1 | Dark canvas limited to the media stage |
@@ -201,5 +201,7 @@ Weights are unchanged. Runtime, security, design, Git, and hosted readiness rema
 | R79 | 0.5 | Production TLS, TURN, and hosting documented, not activated |
 
 Current source score after 14P-M delivery: **78.5 / 80 = 98.125%**.
+
+R69 was later measured during Phase 14V reconciliation: **79.0 / 80 = 98.75%**. R45 and R79 remain 0.5.
 
 This is not production readiness. Physical camera and microphone, assistive-technology review, hosted TURN/TLS, and the unmerged pull request remain outstanding.
