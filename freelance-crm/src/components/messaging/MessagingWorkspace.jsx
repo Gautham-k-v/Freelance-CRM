@@ -476,8 +476,28 @@ export default function MessagingWorkspace() {
               <div className="messaging-actions messaging-thread-tools">
                 {selected.kind === "direct" ? (
                   <>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => startDirectCall(selected.conversation_id, "audio")}>Voice call</button>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => startDirectCall(selected.conversation_id, "video")}>Video call</button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={async () => {
+                        const result = await startDirectCall(selected.conversation_id, "audio")
+                        if (!result.ok) toast.error(result.error)
+                        else if (result.call?.status === "busy") toast.warning("The other participant is busy.")
+                      }}
+                    >
+                      Voice call
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={async () => {
+                        const result = await startDirectCall(selected.conversation_id, "video")
+                        if (!result.ok) toast.error(result.error)
+                        else if (result.call?.status === "busy") toast.warning("The other participant is busy.")
+                      }}
+                    >
+                      Video call
+                    </button>
                   </>
                 ) : (
                   <button
@@ -485,15 +505,18 @@ export default function MessagingWorkspace() {
                     className="btn btn-secondary btn-sm"
                     onClick={async () => {
                       const result = await startConversationMeeting(selected.conversation_id, "video", true)
-                      if (result.ok) {
-                        requestMeetingStart({
-                          kind: "meeting",
-                          meetingId: result.meeting.id,
-                          mediaMode: "video",
-                          title: selected.title,
-                          canEnd: true,
-                        })
+                      if (!result.ok) {
+                        toast.error(result.error)
+                        return
                       }
+                      requestMeetingStart({
+                        kind: "meeting",
+                        meetingId: result.meeting.id,
+                        conversationId: selected.conversation_id,
+                        mediaMode: "video",
+                        title: selected.title,
+                        canEnd: true,
+                      })
                     }}
                   >
                     Start meeting

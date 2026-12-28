@@ -3403,10 +3403,21 @@ a.record-card {
 
 .meeting-stage {
   inset: 72px 16px 16px;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   border-radius: var(--radius);
   overflow: hidden;
+}
+
+.meeting-stage.is-docked {
+  left: 50%;
+}
+
+.meeting-stage-head,
+.meeting-error,
+.meeting-controls {
+  grid-column: 1 / -1;
 }
 
 .meeting-stage-head,
@@ -3421,13 +3432,46 @@ a.record-card {
 }
 
 .meeting-canvas {
-  flex: 1;
   background: var(--media-canvas);
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   padding: 8px;
   min-height: 240px;
+}
+
+.meeting-canvas.is-presenting {
+  grid-template-columns: minmax(0, 2fr) minmax(160px, 1fr);
+}
+
+.meeting-share-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: var(--media-canvas);
+}
+
+.meeting-side {
+  overflow: auto;
+  padding: 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+
+.meeting-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.meeting-side-actions,
+.meeting-controls label {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
 }
 
 .meeting-local-video,
@@ -3470,9 +3514,11 @@ a.record-card {
   .meeting-stage {
     inset: 64px 0 0;
     border-radius: 0;
+    grid-template-columns: 1fr;
   }
 
-  .meeting-canvas {
+  .meeting-canvas,
+  .meeting-canvas.is-presenting {
     grid-template-columns: 1fr;
   }
 }

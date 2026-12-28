@@ -23,6 +23,12 @@ drop policy if exists meeting_invitations_select on public.meeting_invitations;
 drop policy if exists meeting_waiting_requests_select on public.meeting_waiting_requests;
 drop policy if exists call_sessions_select on public.call_sessions;
 
+drop trigger if exists meeting_invitations_notify on public.meeting_invitations;
+drop function if exists public.notify_meeting_invitation();
+drop function if exists public.deliver_meeting_reminders();
+drop function if exists public.set_meeting_screen_share_policy(uuid, text);
+drop function if exists public.cancel_meeting_admission(uuid);
+drop function if exists public.meeting_join_window_open(public.meetings);
 drop function if exists public.list_meetings(uuid, integer, timestamptz, uuid);
 drop function if exists public.get_meeting(uuid);
 drop function if exists public.issue_meeting_connection_session(uuid);

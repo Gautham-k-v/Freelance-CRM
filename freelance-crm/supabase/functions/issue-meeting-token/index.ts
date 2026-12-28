@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
+import { TrackSource } from "https://esm.sh/@livekit/protocol@1.56.0"
 import { AccessToken } from "https://esm.sh/livekit-server-sdk@2.21.0"
 import { withBrowserCors } from "../_shared/cors.ts"
 
@@ -55,18 +56,21 @@ async function handleIssue(request: Request) {
       media_mode?: string
       screen_share_policy?: string
       host_user_id?: string
+      cohost_user_id?: string
     }
     if (!session.livekit_identity || !meetingRow.room_name) {
       return json({ error: "This meeting is not available." }, 403)
     }
 
-    const sources = ["microphone"]
-    if (meetingRow.media_mode !== "audio") sources.push("camera")
+    const sources = [TrackSource.MICROPHONE]
+    if (meetingRow.media_mode !== "audio") sources.push(TrackSource.CAMERA)
+    const isHost = meetingRow.host_user_id === userData.user.id
+    const isCohost = meetingRow.cohost_user_id === userData.user.id
     if (
       meetingRow.screen_share_policy === "everyone"
-      || (meetingRow.screen_share_policy === "host_only" && meetingRow.host_user_id === userData.user.id)
+      || (meetingRow.screen_share_policy === "host_only" && (isHost || isCohost))
     ) {
-      sources.push("screen_share", "screen_share_audio")
+      sources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO)
     }
 
     const access = new AccessToken(apiKey, apiSecret, {

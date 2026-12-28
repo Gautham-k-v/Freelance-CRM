@@ -35,3 +35,4 @@ supabase/local/livekit.local.env
 # Supabase CLI temporary files
 supabase/.temp/
 supabase/.branches/
+supabase/local/.phase14p_fixture_ids.json

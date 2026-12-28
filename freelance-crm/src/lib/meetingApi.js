@@ -91,6 +91,104 @@ export async function setMeetingLock(meetingId, locked) {
   return { ok: true, meeting: data }
 }
 
+export async function cancelMeetingAdmission(meetingId) {
+  const { data, error } = await supabase.rpc("cancel_meeting_admission", { p_meeting_id: meetingId })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, participant: data }
+}
+
+export async function setMeetingScreenSharePolicy(meetingId, policy) {
+  const { data, error } = await supabase.rpc("set_meeting_screen_share_policy", {
+    p_meeting_id: meetingId,
+    p_policy: policy,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, meeting: data }
+}
+
+export async function updateScheduledMeeting({ meetingId, title, agenda, start, end, timeZone, waitingRoom }) {
+  const { data, error } = await supabase.rpc("update_scheduled_meeting", {
+    p_meeting_id: meetingId,
+    p_title: title,
+    p_agenda: agenda || null,
+    p_start: start,
+    p_end: end,
+    p_time_zone: timeZone,
+    p_waiting_room: waitingRoom,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, meeting: data }
+}
+
+export async function cancelMeeting(meetingId) {
+  const { data, error } = await supabase.rpc("cancel_meeting", { p_meeting_id: meetingId })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, meeting: data }
+}
+
+export async function respondMeetingInvitation(meetingId, accept) {
+  const { data, error } = await supabase.rpc("respond_meeting_invitation", {
+    p_meeting_id: meetingId,
+    p_accept: accept,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, invitation: data }
+}
+
+export async function removeMeetingParticipant(meetingId, userId) {
+  const { data, error } = await supabase.rpc("remove_meeting_participant", {
+    p_meeting_id: meetingId,
+    p_user_id: userId,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, participant: data }
+}
+
+export async function transferMeetingHost(meetingId, userId) {
+  const { data, error } = await supabase.rpc("transfer_meeting_host", {
+    p_meeting_id: meetingId,
+    p_user_id: userId,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, meeting: data }
+}
+
+export async function setMeetingCohost(meetingId, userId, enabled) {
+  const { data, error } = await supabase.rpc("set_meeting_cohost", {
+    p_meeting_id: meetingId,
+    p_user_id: userId,
+    p_enabled: enabled,
+  })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, meeting: data }
+}
+
+export async function getMeeting(meetingId) {
+  const { data, error } = await supabase.rpc("get_meeting", { p_meeting_id: meetingId })
+  if (error) return { ok: false, error: error.message }
+  return { ok: true, meeting: data }
+}
+
+export async function listMeetingInvitations(meetingId) {
+  const { data, error } = await supabase
+    .from("meeting_invitations")
+    .select("id, meeting_id, invitee_id, status, responded_at")
+    .eq("meeting_id", meetingId)
+  if (error) return { ok: false, error: error.message, invitations: [] }
+  return { ok: true, invitations: data || [] }
+}
+
+export async function listCallHistory(conversationId) {
+  const { data, error } = await supabase
+    .from("call_sessions")
+    .select("id, meeting_id, conversation_id, caller_id, callee_id, status, media_mode, started_at, ended_at, created_at")
+    .eq("conversation_id", conversationId)
+    .order("created_at", { ascending: false })
+    .limit(20)
+  if (error) return { ok: false, error: error.message, calls: [] }
+  return { ok: true, calls: data || [] }
+}
+
 export async function setRaiseHand(meetingId, raised) {
   const { data, error } = await supabase.rpc("set_raise_hand", {
     p_meeting_id: meetingId,

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { useAuth } from "../../context/AuthContext.jsx"
 import Button from "../Button.jsx"
 import {
@@ -22,6 +22,8 @@ export default function MeetingHost() {
   const [active, setActive] = useState(null)
   const [notice, setNotice] = useState("")
   const [audioOnly, setAudioOnly] = useState(false)
+  const incomingRef = useRef(null)
+  const previousFocus = useRef(null)
 
   const refresh = useCallback(async () => {
     if (!userId || profile?.status !== "active") {
@@ -37,8 +39,10 @@ export default function MeetingHost() {
         kind: "call",
         callId: accepted.id,
         meetingId: accepted.meeting_id,
+        conversationId: accepted.conversation_id,
         mediaMode: accepted.media_mode,
         title: accepted.media_mode === "audio" ? "Voice call" : "Video call",
+        startedAt: accepted.started_at,
       })
     }
   }, [userId, profile?.status])
@@ -50,6 +54,7 @@ export default function MeetingHost() {
         setActive({
           kind: detail.kind || "meeting",
           meetingId: detail.meetingId,
+          conversationId: detail.conversationId || null,
           callId: detail.callId || null,
           mediaMode: detail.mediaMode || "video",
           title: detail.title || "Meeting",
@@ -76,10 +81,23 @@ export default function MeetingHost() {
     }
   }, [refresh])
 
-  if (!userId || profile?.status !== "active") return null
-
   const incoming = calls.find((call) => call.status === "ringing" && call.callee_id === userId)
   const outgoing = calls.find((call) => call.status === "ringing" && call.caller_id === userId)
+
+  useEffect(() => {
+    if (incoming) {
+      previousFocus.current = document.activeElement
+      incomingRef.current?.querySelector("button")?.focus()
+      return undefined
+    }
+    if (previousFocus.current && typeof previousFocus.current.focus === "function") {
+      previousFocus.current.focus()
+      previousFocus.current = null
+    }
+    return undefined
+  }, [incoming])
+
+  if (!userId || profile?.status !== "active") return null
 
   async function accept(call, onlyAudio) {
     setAudioOnly(onlyAudio)
@@ -92,6 +110,7 @@ export default function MeetingHost() {
       kind: "call",
       callId: call.id,
       meetingId: call.meeting_id,
+      conversationId: call.conversation_id,
       mediaMode: onlyAudio ? "audio" : call.media_mode,
       title: onlyAudio || call.media_mode === "audio" ? "Voice call" : "Video call",
     })
@@ -114,7 +133,13 @@ export default function MeetingHost() {
   return (
     <>
       {incoming ? (
-        <div className="incoming-call" role="dialog" aria-modal="true" aria-labelledby="incoming-call-title">
+        <div
+          ref={incomingRef}
+          className="incoming-call"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="incoming-call-title"
+        >
           <h2 id="incoming-call-title">Incoming {incoming.media_mode === "audio" ? "voice" : "video"} call</h2>
           <p>Accept only if you want to start camera or microphone access.</p>
           {notice ? <p role="alert">{notice}</p> : null}
@@ -138,9 +163,11 @@ export default function MeetingHost() {
         <Suspense fallback={<p>Loading meeting…</p>}>
           <MeetingStage
             meetingId={active.meetingId}
+            conversationId={active.conversationId}
             mediaMode={active.mediaMode}
             audioOnly={audioOnly || active.mediaMode === "audio"}
             title={active.title}
+            userId={userId}
             canEnd={active.kind !== "call"}
             onLeave={leaveActive}
             onEnd={endActive}
