@@ -4,7 +4,6 @@ import { copyText } from "../../lib/clipboard.js"
 import {
   addGroupMembers,
   archiveGroupConversation,
-  authorizeTyping,
   bindMessageAttachment,
   cancelMessageAttachment,
   createGroupConversation,
