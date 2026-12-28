@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import EmptyState from "../components/EmptyState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
+import TableRegion from "../components/TableRegion.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { fetchMySalaryRecords } from "../lib/salaryApi.js"
@@ -149,20 +150,20 @@ function SalaryHistory({ rows }) {
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Salary records table">
         <table className="data">
           <thead>
             <tr>
               <th>Period</th>
               <th>Type</th>
               <th>Gross</th>
-              <th>Bonus</th>
-              <th>Deduction</th>
+              <th className="col-secondary">Bonus</th>
+              <th className="col-secondary">Deduction</th>
               <th>Net</th>
               <th>Status</th>
               <th>Paid</th>
-              <th>Method</th>
-              <th>Notes</th>
+              <th className="col-secondary">Method</th>
+              <th className="col-secondary">Notes</th>
             </tr>
           </thead>
           <tbody>
@@ -171,18 +172,18 @@ function SalaryHistory({ rows }) {
                 <td>{periodLabel(row)}</td>
                 <td>{salaryPayTypeLabel(row.pay_type)}</td>
                 <td>{formatInr(row.gross_amount)}</td>
-                <td>{formatInr(row.bonus)}</td>
-                <td>{formatInr(row.deduction)}</td>
+                <td className="col-secondary">{formatInr(row.bonus)}</td>
+                <td className="col-secondary">{formatInr(row.deduction)}</td>
                 <td>{formatInr(row.net_amount)}</td>
                 <td><StatusBadge status={salaryStatusLabel(row.status)} /></td>
                 <td>{row.status === "paid" ? (row.paid_on ? formatDate(row.paid_on) : "No date stored") : "—"}</td>
-                <td>{row.status === "paid" ? salaryPaymentMethodLabel(row.payment_method) : "—"}</td>
-                <td>{noteText(row) || "—"}</td>
+                <td className="col-secondary">{row.status === "paid" ? salaryPaymentMethodLabel(row.payment_method) : "—"}</td>
+                <td className="col-secondary">{noteText(row) || "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

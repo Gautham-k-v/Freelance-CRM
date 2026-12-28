@@ -28,6 +28,8 @@ describe("design tokens", () => {
       "--control-height:",
       "--content-width:",
       "--z-dialog:",
+      "--z-menu:",
+      "--z-toast:",
     ]) {
       expect(css).toContain(token)
     }

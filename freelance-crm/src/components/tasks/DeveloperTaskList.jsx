@@ -1,4 +1,5 @@
 import StatusBadge from "../StatusBadge.jsx"
+import TableRegion from "../TableRegion.jsx"
 import { TASK_STATUSES, taskPriorityLabel, taskStatusLabel } from "../../lib/taskValidation.js"
 import { formatDate } from "../../utils/format.js"
 
@@ -20,15 +21,15 @@ export default function DeveloperTaskList({ tasks, drafts, savingId, onStatus })
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Assigned tasks table">
         <table className="data">
           <thead>
             <tr>
               <th>Task</th>
               <th>Project</th>
-              <th>Priority</th>
+              <th className="col-secondary">Priority</th>
               <th>Due</th>
-              <th>Status</th>
+              <th className="col-actions">Status</th>
             </tr>
           </thead>
           <tbody>
@@ -39,18 +40,18 @@ export default function DeveloperTaskList({ tasks, drafts, savingId, onStatus })
                   <span className="cell-note">{task.description || "No description stored."}</span>
                 </td>
                 <td>{projectLabel(task)}</td>
-                <td>
+                <td className="col-secondary">
                   <StatusBadge status={taskPriorityLabel(task.priority)} />
                 </td>
                 <td>{dueLabel(task)}</td>
-                <td>
+                <td className="col-actions">
                   <StatusControl task={task} drafts={drafts} savingId={savingId} onStatus={onStatus} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

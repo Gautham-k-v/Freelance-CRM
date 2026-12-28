@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom"
 import StatusBadge from "../StatusBadge.jsx"
+import TableRegion from "../TableRegion.jsx"
 import { projectName } from "../../lib/projectFields.js"
 import { invoiceDisplayLabel, invoiceDisplayStatus } from "../../lib/invoicesApi.js"
 import { formatDate, formatInr } from "../../utils/format.js"
@@ -15,18 +16,18 @@ export default function InvoiceRoster({ invoices }) {
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Invoices table">
         <table className="data">
           <thead>
             <tr>
               <th>Invoice number</th>
               <th>Client</th>
               <th>Project</th>
-              <th>Issue date</th>
-              <th>Due date</th>
+              <th className="col-secondary">Issue date</th>
+              <th className="col-secondary">Due date</th>
               <th>Total amount</th>
               <th>Status</th>
-              <th>Actions</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -39,16 +40,16 @@ export default function InvoiceRoster({ invoices }) {
                   <span className="stat-hint">{clientEmail(invoice)}</span>
                 </td>
                 <td>{projectLabel(invoice)}</td>
-                <td>{invoice.issue_date ? formatDate(invoice.issue_date) : "—"}</td>
-                <td>{invoice.due_date ? formatDate(invoice.due_date) : "—"}</td>
+                <td className="col-secondary">{invoice.issue_date ? formatDate(invoice.issue_date) : "—"}</td>
+                <td className="col-secondary">{invoice.due_date ? formatDate(invoice.due_date) : "—"}</td>
                 <td>{formatInr(invoice.total_amount)}</td>
                 <td><InvoiceStatus invoice={invoice} /></td>
-                <td><InvoiceActions invoice={invoice} /></td>
+                <td className="col-actions"><InvoiceActions invoice={invoice} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

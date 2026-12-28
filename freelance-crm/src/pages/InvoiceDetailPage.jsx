@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import Modal from "../components/Modal.jsx"
+import TableRegion from "../components/TableRegion.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
@@ -544,17 +545,17 @@ function PaymentHistory({ rows, disabled, onEdit, onVoid }) {
       <div className="only-cards">
         {rows.map((row) => <PaymentCard key={row.id} row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} />)}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Payments table">
         <table className="data">
           <thead>
             <tr>
               <th>Amount</th>
               <th>Date</th>
               <th>Method</th>
-              <th>Reference</th>
-              <th>Notes</th>
+              <th className="col-secondary">Reference</th>
+              <th className="col-secondary">Notes</th>
               <th>Status</th>
-              <th>Actions</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -563,15 +564,15 @@ function PaymentHistory({ rows, disabled, onEdit, onVoid }) {
                 <td>{formatInr(row.amount)}</td>
                 <td>{row.paid_on ? formatDate(row.paid_on) : "—"}</td>
                 <td>{methodLabel(row.method)}</td>
-                <td>{row.reference?.trim() || "—"}</td>
-                <td style={{ whiteSpace: "pre-line" }}>{row.notes?.trim() || "—"}</td>
+                <td className="col-secondary">{row.reference?.trim() || "—"}</td>
+                <td className="col-secondary" style={{ whiteSpace: "pre-line" }}>{row.notes?.trim() || "—"}</td>
                 <td><StatusBadge status={paymentStatusLabel(row.status)} /></td>
-                <td>{row.status === "recorded" ? <PaymentActions row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} /> : null}</td>
+                <td className="col-actions">{row.status === "recorded" ? <PaymentActions row={row} disabled={disabled} onEdit={onEdit} onVoid={onVoid} /> : null}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }
@@ -695,7 +696,7 @@ function InvoiceLines({ items }) {
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Invoice line items">
         <table className="data">
           <thead>
             <tr>
@@ -716,7 +717,7 @@ function InvoiceLines({ items }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

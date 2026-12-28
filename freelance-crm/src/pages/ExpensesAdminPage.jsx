@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import ExpenseForm from "../components/expenses/ExpenseForm.jsx"
 import EmptyState from "../components/EmptyState.jsx"
 import Modal from "../components/Modal.jsx"
+import TableRegion from "../components/TableRegion.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
@@ -223,7 +224,7 @@ function ExpenseList({ rows, onEdit, onDelete }) {
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Expenses table">
         <table className="data">
           <thead>
             <tr>
@@ -231,8 +232,8 @@ function ExpenseList({ rows, onEdit, onDelete }) {
               <th>Category</th>
               <th>Amount</th>
               <th>Date</th>
-              <th>Method</th>
-              <th>Actions</th>
+              <th className="col-secondary">Method</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -245,13 +246,13 @@ function ExpenseList({ rows, onEdit, onDelete }) {
                 <td>{categoryLabel(row.category)}</td>
                 <td>{formatInr(row.amount)}</td>
                 <td>{row.expense_date ? formatDate(row.expense_date) : "—"}</td>
-                <td>{paymentMethodLabel(row.payment_method)}</td>
-                <td><ExpenseActions row={row} onEdit={onEdit} onDelete={onDelete} /></td>
+                <td className="col-secondary">{paymentMethodLabel(row.payment_method)}</td>
+                <td className="col-actions"><ExpenseActions row={row} onEdit={onEdit} onDelete={onDelete} /></td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }

@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom"
 import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
 import { canResendInvite, originIsVerified } from "../../lib/accountReadiness.js"
+import ActionMenu from "../ActionMenu.jsx"
 import StatusBadge from "../StatusBadge.jsx"
+import TableRegion from "../TableRegion.jsx"
 import AccountReadinessIndicators, { AccountOriginText } from "../approval/AccountReadinessIndicators.jsx"
 import { formatDate } from "../../utils/format.js"
 
@@ -16,19 +18,19 @@ export default function EmployerRoster({ employers, projectCounts, readinessStat
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Employers table">
         <table className="data">
           <thead>
             <tr>
               <th>Employer</th>
               <th>Email</th>
-              <th>Origin</th>
-              <th>Company</th>
+              <th className="col-secondary">Origin</th>
+              <th className="col-secondary">Company</th>
               <th>Projects</th>
               <th>Status</th>
               <th>Readiness</th>
-              <th>Created</th>
-              <th>Actions</th>
+              <th className="col-secondary">Created</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -40,10 +42,10 @@ export default function EmployerRoster({ employers, projectCounts, readinessStat
                   </Link>
                 </td>
                 <td>{employer.profile?.email || "—"}</td>
-                <td>
+                <td className="col-secondary">
                   <AccountOriginText origin={employer.profile?.account_origin} verified={originIsVerified(employer.profile)} />
                 </td>
-                <td>{employer.company_name || "—"}</td>
+                <td className="col-secondary">{employer.company_name || "—"}</td>
                 <td>{countLabel(projectCounts, employer.user_id)}</td>
                 <td>
                   <StatusBadge status={statusLabel(employer)} />
@@ -55,15 +57,15 @@ export default function EmployerRoster({ employers, projectCounts, readinessStat
                     readinessStatus={readinessState?.status}
                   />
                 </td>
-                <td>{employer.created_at ? formatDate(employer.created_at) : "—"}</td>
-                <td>
-                  <EmployerActions employer={employer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
+                <td className="col-secondary">{employer.created_at ? formatDate(employer.created_at) : "—"}</td>
+                <td className="col-actions">
+                  <EmployerTableActions employer={employer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }
@@ -118,6 +120,32 @@ function EmployerActions({ employer, onEdit, onStatus, onResend, onReview }) {
           {action.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+function EmployerTableActions({ employer, onEdit, onStatus, onResend, onReview }) {
+  const pending = employer.profile?.status === "pending_approval"
+  const actions = accountStatusActions(employer.profile?.status).filter((action) => !pending || (action.status !== "active" && action.status !== "rejected"))
+  return (
+    <div className="table-actions">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(employer)}>
+        Edit
+      </button>
+      <ActionMenu
+        label="More"
+        items={[
+          pending && onReview ? { id: "review", label: "Review", onSelect: () => onReview(employer) } : null,
+          canResendInvite(employer.profile) && onResend
+            ? { id: "resend", label: "Resend invite", onSelect: () => onResend(employer) }
+            : null,
+          ...actions.map((action) => ({
+            id: action.status,
+            label: action.label,
+            onSelect: () => onStatus(employer, action),
+          })),
+        ]}
+      />
     </div>
   )
 }

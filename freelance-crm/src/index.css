@@ -87,6 +87,8 @@
   --z-mobile-nav: 30;
   --z-backdrop: 40;
   --z-drawer: 45;
+  --z-toast: 80;
+  --z-menu: 85;
   --z-dialog: 90;
   --bp-sm: 640px;
   --bp-md: 800px;
@@ -1072,6 +1074,89 @@ img {
   background: var(--row-hover);
 }
 
+.data th.col-actions,
+.data td.col-actions {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  min-width: 148px;
+  background: var(--surface);
+  box-shadow: -10px 0 12px -12px rgba(16, 24, 40, 0.28);
+}
+
+.data thead th.col-actions {
+  z-index: 3;
+  background: var(--table-header);
+}
+
+.data tbody tr:hover td.col-actions {
+  background: var(--row-hover);
+}
+
+.table-actions,
+.only-table .card-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: auto;
+}
+
+.only-table .card-actions .btn,
+.table-actions .btn {
+  width: auto;
+  min-height: var(--control-height-sm);
+  padding: 0 10px;
+  font-size: var(--font-size-sm);
+}
+
+.action-menu {
+  position: fixed;
+  z-index: var(--z-menu);
+  display: grid;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-elevated);
+  box-shadow: var(--shadow-md);
+}
+
+.action-menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.action-menu-item:hover,
+.action-menu-item:focus-visible {
+  background: var(--surface-hover);
+}
+
+.action-menu-item.is-danger {
+  color: var(--danger);
+}
+
+.action-menu-item:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+.only-table:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
+}
+
 .strong {
   font-weight: 600;
 }
@@ -1695,17 +1780,23 @@ img {
   }
 }
 
-@media (min-width: 1240px) {
+@media (min-width: 1024px) {
   .only-table {
     display: block;
     overflow-x: auto;
   }
 
   .data {
-    min-width: 860px;
+    min-width: 720px;
   }
 
   .only-cards {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .col-secondary {
     display: none;
   }
 }

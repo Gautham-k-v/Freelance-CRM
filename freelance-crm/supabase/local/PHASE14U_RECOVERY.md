@@ -4,13 +4,14 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: 14U-G complete
+- Subphase: 14U-H table action usability
 - Branch: `feature/ui-design-system-refinement`
 - Starting `develop`: `ab357ed52946428e996a5f8142dd97dc45779533`
 - Accepted Phase 14 merge: `84e6385a12ed4c438c324c3b3fd891aa507e858f`
+- Feature HEAD before 14U-H: `ed5d25df7e8d9656205a2c357ff5c50501137197`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Working-local users: 8
-- Next operation: wait for visual review and merge authorization
+- Next operation: unify the project conversation composer
 - Production: unchanged
 - Phase 14P: not started
 - Phase 15: not started
@@ -42,6 +43,8 @@ The accepted Phase 14O checkpoint recorded 6 Google identities, 0 project messag
 
 ## Remaining
 
-- 14U-B through 14U-G
-- Disposable fixture cleanup
-- Pull request against `develop`
+- Project conversation composer alignment
+- Shared toast system
+- Loading and empty-state standardization
+- Final component consistency and accessibility
+- Browser acceptance, regression, and PR update

@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom"
 import { accountStatusActions, accountStatusLabel } from "../../lib/accountStatus.js"
 import { canResendInvite } from "../../lib/accountReadiness.js"
+import ActionMenu from "../ActionMenu.jsx"
 import StatusBadge from "../StatusBadge.jsx"
+import TableRegion from "../TableRegion.jsx"
 import { formatDate } from "../../utils/format.js"
 
 export default function ClientRoster({ clients, projectCounts, onEdit, onStatus, onResend }) {
@@ -15,18 +17,18 @@ export default function ClientRoster({ clients, projectCounts, onEdit, onStatus,
           </article>
         ))}
       </div>
-      <div className="only-table card">
+      <TableRegion label="Clients table">
         <table className="data">
           <thead>
             <tr>
               <th>Client</th>
               <th>Email</th>
-              <th>Phone</th>
-              <th>Company</th>
+              <th className="col-secondary">Phone</th>
+              <th className="col-secondary">Company</th>
               <th>Projects</th>
               <th>Status</th>
-              <th>Created</th>
-              <th>Actions</th>
+              <th className="col-secondary">Created</th>
+              <th className="col-actions">Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -38,21 +40,21 @@ export default function ClientRoster({ clients, projectCounts, onEdit, onStatus,
                   </Link>
                 </td>
                 <td>{client.profile?.email || "—"}</td>
-                <td>{client.profile?.phone || "—"}</td>
-                <td>{client.company_name || "—"}</td>
+                <td className="col-secondary">{client.profile?.phone || "—"}</td>
+                <td className="col-secondary">{client.company_name || "—"}</td>
                 <td>{projectLabel(projectCounts, client.user_id)}</td>
                 <td>
                   <StatusBadge status={statusLabel(client)} />
                 </td>
-                <td>{client.created_at ? formatDate(client.created_at) : "—"}</td>
-                <td>
-                  <ClientActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
+                <td className="col-secondary">{client.created_at ? formatDate(client.created_at) : "—"}</td>
+                <td className="col-actions">
+                  <ClientTableActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      </div>
+      </TableRegion>
     </>
   )
 }
@@ -93,6 +95,30 @@ function ClientActions({ client, onEdit, onStatus, onResend }) {
           {action.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+function ClientTableActions({ client, onEdit, onStatus, onResend }) {
+  const actions = accountStatusActions(client.profile?.status)
+  return (
+    <div className="table-actions">
+      <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(client)}>
+        Edit
+      </button>
+      <ActionMenu
+        label="More"
+        items={[
+          canResendInvite(client.profile) && onResend
+            ? { id: "resend", label: "Resend invite", onSelect: () => onResend(client) }
+            : null,
+          ...actions.map((action) => ({
+            id: action.status,
+            label: action.label,
+            onSelect: () => onStatus(client, action),
+          })),
+        ]}
+      />
     </div>
   )
 }
