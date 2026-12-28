@@ -31,6 +31,8 @@ After the muted-text correction:
 
 ## Limits
 
-- Screen-reader announcement quality was not fully audited with assistive technology.
+- VoiceOver and NVDA verification is deferred to Phase 18.
+- Broader manual accessibility review is deferred to Phase 18.
 - Contrast checks used token values, not every rendered pixel pair.
 - Reduced-motion rules now cover the button spinner, messaging workspace, and drawer transition. Other incidental transitions were not exhaustively inventoried.
+- Full WCAG compliance is not claimed.
