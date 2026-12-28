@@ -116,7 +116,7 @@ begin
         profiles.role = 'admin'
         or public.messaging_user_on_project(profiles.id, project_ref)
       )
-    order by coalesce(profiles.full_name, profiles.email), profiles.id;
+    order by profiles.full_name, profiles.email, profiles.id;
     return;
   end if;
 
