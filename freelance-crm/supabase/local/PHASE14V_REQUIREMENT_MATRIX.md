@@ -50,13 +50,13 @@ Before-state total: 7.0 / 16 = 43.75%.
 | V-15 | Functional and security preservation | 1 | Lint, 184 tests, local build, Pages build, and CI passed; original data restored |
 | V-16 | Git delivery | 1 | Verified commits pushed; PR `#9` remains open |
 
-## Counts at matrix creation
+## Counts after acceptance
 
 - Unique implemented path patterns inventoried: 53
 - Visual surfaces including four role logins: 56
-- Audited routes: 0 browser-reviewed in this phase
+- Audited routes: 56 surfaces reviewed at 1440 and 375 before correction; corrected surfaces recaptured afterward
 - Source candidate issues: 7
-- Confirmed visual issues: pending browser review
-- Corrected issues: 0
-- Remaining unresolved issues: pending
-- Intentional native-control exceptions: pending allowlist
+- Confirmed visual issues: 14
+- Corrected issues: 14
+- Remaining unresolved confirmed visual issues: 0
+- Intentional native-control exceptions: documented in `PHASE14V_DESIGN_SYSTEM.md`

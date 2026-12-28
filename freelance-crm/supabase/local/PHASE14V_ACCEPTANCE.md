@@ -15,13 +15,15 @@ Confirmed visual defects were corrected against the Phase 14U design system. PR 
 - Remaining confirmed unintended unstyled controls: 0
 - Intentional native-control exceptions: documented in `PHASE14V_DESIGN_SYSTEM.md`
 - Six-width overflow matrix after correction: 26 representative routes, 0 document overflow
+- Post-fix viewport recapture at 320 and 375: dashboard, settings, clients, and payments remained within the viewport
 - axe on administrator dashboard and login: 0 violations
 - ESLint: pass
 - Vitest: 34 files, 184 tests, pass
 - Local production build: pass
 - GitHub Pages production-base build: pass
-- Push CI and PR CI: pass
+- Push CI and PR CI: pass on `8476ac999a928cfff1032050bc4982682fd0e963`
 - Original users restored to 8 after fixture cleanup
+- Original Google identities: 7; leads: 2; projects: 2; conversations: 2; project messages: 2; notifications: 6; email outbox: 6; meetings: 1; assignments: 1; invoices: 0; remaining fixtures: 0
 
 ## Score
 
