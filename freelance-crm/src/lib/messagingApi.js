@@ -366,7 +366,14 @@ export function subscribeConversation(conversation, handlers) {
     { event: "*", schema: "public", table: receiptTable },
     (payload) => handlers.onReceipt?.(payload),
   )
-  channel.on("broadcast", { event: "typing" }, (payload) => handlers.onTyping?.(payload))
+  channel.on(
+    "postgres_changes",
+    { event: "*", schema: "public", table: "messaging_typing", filter: `conversation_id=eq.${id}` },
+    (payload) => {
+      if (payload?.new?.user_id && payload.new.user_id === handlers.userId) return
+      handlers.onTyping?.({ payload: { active: Boolean(payload?.new?.active) } })
+    },
+  )
   const refreshPresence = async () => {
     const listed = await listConversationPresence(id)
     if (!listed.ok) return
@@ -400,10 +407,9 @@ export function subscribeConversation(conversation, handlers) {
       supabase.removeChannel(channel)
     },
     sendTyping(_userId, active) {
-      channel.send({
-        type: "broadcast",
-        event: "typing",
-        payload: { active, expiresAt: Date.now() + 4000 },
+      supabase.rpc("publish_messaging_typing", {
+        p_conversation_id: id,
+        p_active: Boolean(active),
       })
     },
   }

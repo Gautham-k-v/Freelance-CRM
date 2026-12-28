@@ -545,8 +545,7 @@ export default function MessagingWorkspace() {
                   setDraft(event.target.value)
                   clearTimeout(typingTimer.current)
                   typingTimer.current = setTimeout(async () => {
-                    const allowed = await authorizeTyping(selected.conversation_id)
-                    if (allowed) liveRef.current?.sendTyping(userId, event.target.value.trim().length > 0)
+                    liveRef.current?.sendTyping(userId, event.target.value.trim().length > 0)
                   }, 350)
                 }}
               />

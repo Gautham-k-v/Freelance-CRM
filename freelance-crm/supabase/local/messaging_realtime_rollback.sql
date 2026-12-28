@@ -16,6 +16,8 @@ $preflight$;
 
 drop policy if exists messaging_realtime_insert on realtime.messages;
 drop policy if exists messaging_realtime_select on realtime.messages;
+drop function if exists public.publish_messaging_typing(uuid, boolean);
+drop table if exists public.messaging_typing;
 drop function if exists public.list_conversation_presence(uuid);
 drop function if exists public.clear_messaging_presence(uuid);
 drop function if exists public.touch_messaging_presence(uuid);

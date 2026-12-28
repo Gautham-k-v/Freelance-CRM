@@ -47,6 +47,44 @@ begin
 end;
 $$;
 
+create table if not exists public.messaging_typing (
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  active boolean not null default false,
+  updated_at timestamptz not null default timezone('utc', now()),
+  primary key (conversation_id, user_id)
+);
+
+alter table public.messaging_typing replica identity full;
+alter table public.messaging_typing enable row level security;
+revoke all on table public.messaging_typing from public, anon, authenticated;
+grant select on table public.messaging_typing to authenticated;
+
+drop policy if exists messaging_typing_select on public.messaging_typing;
+create policy messaging_typing_select on public.messaging_typing
+  for select to authenticated
+  using (public.can_access_conversation(conversation_id));
+
+create or replace function public.publish_messaging_typing(p_conversation_id uuid, p_active boolean)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  if not public.authorize_messaging_typing(p_conversation_id) then
+    return false;
+  end if;
+
+  insert into public.messaging_typing (conversation_id, user_id, active, updated_at)
+  values (p_conversation_id, auth.uid(), coalesce(p_active, false), timezone('utc', now()))
+  on conflict (conversation_id, user_id) do update
+    set active = excluded.active,
+        updated_at = excluded.updated_at;
+  return true;
+end;
+$$;
+
 create or replace function public.touch_messaging_presence(p_conversation_id uuid)
 returns boolean
 language plpgsql
@@ -160,10 +198,7 @@ create policy messaging_realtime_select on realtime.messages
 drop policy if exists messaging_realtime_insert on realtime.messages;
 create policy messaging_realtime_insert on realtime.messages
   for insert to authenticated
-  with check (
-    public.messaging_realtime_conversation_id() is not null
-    and public.can_write_conversation(public.messaging_realtime_conversation_id())
-  );
+  with check (false);
 
 create or replace function public.send_project_message(
   p_project_id integer,
@@ -458,6 +493,7 @@ $$;
 
 alter function public.authorize_messaging_realtime(uuid) owner to postgres;
 alter function public.authorize_messaging_typing(uuid) owner to postgres;
+alter function public.publish_messaging_typing(uuid, boolean) owner to postgres;
 alter function public.touch_messaging_presence(uuid) owner to postgres;
 alter function public.clear_messaging_presence(uuid) owner to postgres;
 alter function public.list_conversation_presence(uuid) owner to postgres;
@@ -469,6 +505,7 @@ alter function public.notify_conversation_message() owner to postgres;
 
 revoke all on function public.authorize_messaging_realtime(uuid) from public, anon;
 revoke all on function public.authorize_messaging_typing(uuid) from public, anon;
+revoke all on function public.publish_messaging_typing(uuid, boolean) from public, anon;
 revoke all on function public.touch_messaging_presence(uuid) from public, anon;
 revoke all on function public.clear_messaging_presence(uuid) from public, anon;
 revoke all on function public.list_conversation_presence(uuid) from public, anon;
@@ -480,11 +517,24 @@ revoke all on function public.notify_conversation_message() from public, anon, a
 
 grant execute on function public.authorize_messaging_realtime(uuid) to authenticated;
 grant execute on function public.authorize_messaging_typing(uuid) to authenticated;
+grant execute on function public.publish_messaging_typing(uuid, boolean) to authenticated;
 grant execute on function public.touch_messaging_presence(uuid) to authenticated;
 grant execute on function public.clear_messaging_presence(uuid) to authenticated;
 grant execute on function public.list_conversation_presence(uuid) to authenticated;
 grant execute on function public.messaging_realtime_conversation_id() to authenticated;
 grant execute on function public.send_project_message(integer, text, uuid, text) to authenticated;
 grant execute on function public.search_messaging(text, text, boolean) to authenticated;
+
+do $publication$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    begin
+      alter publication supabase_realtime add table public.messaging_typing;
+    exception
+      when duplicate_object then null;
+    end;
+  end if;
+end
+$publication$;
 
 commit;
