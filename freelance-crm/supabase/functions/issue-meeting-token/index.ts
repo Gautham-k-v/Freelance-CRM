@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
 import { TrackSource } from "https://esm.sh/@livekit/protocol@1.56.0"
 import { AccessToken } from "https://esm.sh/livekit-server-sdk@2.21.0"
 import { withBrowserCors } from "../_shared/cors.ts"
+import { reconcileMeetingMediaCommands } from "../_shared/meetingMedia.ts"
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -49,6 +50,8 @@ async function handleIssue(request: Request) {
     if (meeting.error || !meeting.data) {
       return json({ error: "This meeting is not available." }, 403)
     }
+
+    await reconcileMeetingMediaCommands().catch(() => ({ confirmed: 0, failed: 1, examined: 0 }))
 
     const session = issued.data as { livekit_identity?: string }
     const meetingRow = meeting.data as {

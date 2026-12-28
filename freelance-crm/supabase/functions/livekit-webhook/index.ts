@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
 import { WebhookReceiver } from "https://esm.sh/livekit-server-sdk@2.21.0"
+import { reconcileMeetingMediaCommands } from "../_shared/meetingMedia.ts"
 
 const MAX_BYTES = 64 * 1024
 
@@ -38,6 +39,7 @@ Deno.serve(async (request) => {
       p_identity: event.participant?.identity ?? null,
     })
     if (recorded.error) return json({ error: "Webhook could not be recorded." }, 500)
+    await reconcileMeetingMediaCommands().catch(() => ({ confirmed: 0, failed: 1, examined: 0 }))
     return json({ ok: true, duplicate: recorded.data === false })
   } catch {
     return json({ error: "Webhook signature is not valid." }, 401)

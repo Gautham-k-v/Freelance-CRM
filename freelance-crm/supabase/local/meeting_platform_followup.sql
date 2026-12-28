@@ -186,6 +186,16 @@ begin
     raise exception 'This meeting is locked.';
   end if;
 
+  for identity in
+    select livekit_identity
+    from public.meeting_connection_sessions
+    where meeting_id = p_meeting_id
+      and user_id = auth.uid()
+      and status in ('issued', 'connected')
+  loop
+    perform public.meeting_enqueue_media_command(p_meeting_id, 'remove_participant', identity);
+  end loop;
+
   update public.meeting_connection_sessions
   set status = 'revoked', revoked_at = timezone('utc', now())
   where meeting_id = p_meeting_id

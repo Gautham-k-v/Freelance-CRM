@@ -29,6 +29,8 @@ drop function if exists public.deliver_meeting_reminders();
 drop function if exists public.set_meeting_screen_share_policy(uuid, text);
 drop function if exists public.cancel_meeting_admission(uuid);
 drop function if exists public.meeting_join_window_open(public.meetings);
+drop function if exists public.list_allowed_meeting_identities();
+drop function if exists public.list_open_meeting_rooms();
 drop function if exists public.list_meetings(uuid, integer, timestamptz, uuid);
 drop function if exists public.get_meeting(uuid);
 drop function if exists public.issue_meeting_connection_session(uuid);
