@@ -314,6 +314,32 @@ After these files are installed, the catalog comparator mode is `--hardened --pr
 
 Local verification covers working-local Auth, REST, Edge Function, Vite, and the disposable comparator database. Hosted Supabase gateway behavior, hosted IP-header provenance, hosted platform logs, GitHub Pages cache headers, and production CORS remain unverified until an authorized deployment. Hosted logging must be inspected later without printing raw tracking tokens or token hashes. This document does not claim production readiness.
 
+## Local Phase 14 messaging platform
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 13 public tracking files installed.
+2. `supabase/local/messaging_platform_schema.sql`
+3. `supabase/local/messaging_platform_access.sql`
+4. `supabase/local/messaging_platform_queries.sql`
+5. `supabase/local/messaging_employer_access.sql`
+6. `supabase/local/messaging_attachments.sql`
+7. `supabase/local/messaging_notifications.sql`
+
+Project conversations are created for existing projects and for later project inserts. Direct and group writes go through SECURITY DEFINER functions. Project chat still uses `project_messages`, with tighter grants and conversation binding. Employers may access only project conversations for projects they own. Direct and group membership never grants unrelated CRM records.
+
+The private attachment bucket is `message-attachments`. Allowed types are JPEG, PNG, WebP, GIF, and PDF, with a 10 MiB limit. Malware scanning is not implemented. Signed URL expiry remains a documented revocation limit.
+
+In-app message notifications use `create_notification` and do not include private message text. Email sending is not enabled. Phase 15 remains responsible for email-worker activation.
+
+Rollback files, in reverse order, are allowed only on `freelance_crm_concurrency_test`:
+
+1. `supabase/local/messaging_platform_queries_rollback.sql`
+2. `supabase/local/messaging_platform_access_rollback.sql`
+3. `supabase/local/messaging_platform_schema_rollback.sql`
+
+Do not roll back working-local merely to demonstrate rollback. After these files are installed, older catalog comparator modes must fail closed until a messaging comparator mode is added. Hosted installation and production deployment remain deferred.
+
 ## Local atomic project save
 
 
