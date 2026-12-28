@@ -169,6 +169,9 @@ export default function MessagingWorkspace() {
           })
           return current
         })
+        listMessageAttachments(conversation.conversation_id).then((files) => {
+          if (active) setAttachments(files.rows || [])
+        })
       },
       onRevoked: () => {
         if (!active) return
@@ -182,6 +185,9 @@ export default function MessagingWorkspace() {
           if (!active || !result.ok) return
           setMessages((current) => mergeMessages(current.filter((item) => String(item.id).startsWith("pending-") || item.state === "failed"), result.rows))
           setHasOlder(result.hasOlder)
+        })
+        listMessageAttachments(conversation.conversation_id).then((files) => {
+          if (active) setAttachments(files.rows || [])
         })
         refreshInbox()
       },
