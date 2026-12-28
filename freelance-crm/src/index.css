@@ -2420,12 +2420,20 @@ button.record-card.is-selected {
   flex-direction: column;
   min-height: 420px;
   overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
 }
 
 .chat-head,
 .chat-composer,
 .chat-shell .form-banner {
-  padding: 14px 16px;
+  padding: 16px;
+}
+
+.chat-head h2 {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  overflow-wrap: anywhere;
 }
 
 .chat-head p,
@@ -2434,6 +2442,12 @@ button.record-card.is-selected {
 .bubble time {
   color: var(--muted);
   font-size: 12px;
+}
+
+.chat-shell .empty,
+.chat-shell .error-state,
+.chat-shell .messaging-status {
+  padding: 16px;
 }
 
 .chat-log {
@@ -2481,10 +2495,25 @@ button.record-card.is-selected {
 
 .chat-composer {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 10px;
   align-items: end;
   border-top: 1px solid var(--border);
+}
+
+.chat-composer textarea:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: not-allowed;
+}
+
+@media (max-width: 639px) {
+  .chat-composer {
+    grid-template-columns: 1fr;
+  }
+
+  .chat-composer .btn {
+    width: 100%;
+  }
 }
 
 .chat-composer textarea {
