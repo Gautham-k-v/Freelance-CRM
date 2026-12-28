@@ -344,7 +344,7 @@ Rollback files, in reverse order, are allowed only on `freelance_crm_concurrency
 5. `supabase/local/messaging_platform_access_rollback.sql`
 6. `supabase/local/messaging_platform_schema_rollback.sql`
 
-Do not roll back working-local merely to demonstrate rollback. After these files are installed, older catalog comparator modes must fail closed until a messaging comparator mode is added. Hosted installation and production deployment remain deferred.
+Do not roll back working-local merely to demonstrate rollback. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed --public-tracking-installed --messaging-installed`. Older comparator modes fail closed when Phase 14 objects are present. Hosted installation and production deployment remain deferred.
 
 ## Local atomic project save
 

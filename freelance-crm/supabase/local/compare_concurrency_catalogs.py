@@ -13,6 +13,9 @@ lead-project linking RPCs, atomic project creation, and the project INSERT
 column restrictions. --public-tracking-installed is the explicit Phase 13B
 post-install mode: both databases must contain the approved public visibility
 contract, hash-only tracking links, restricted reader, and abuse limiter.
+--messaging-installed is the explicit Phase 14 post-install mode: both
+databases must contain the approved conversation, membership, and messaging
+authorization objects.
 """
 
 from __future__ import annotations
@@ -1253,6 +1256,110 @@ def public_tracking_tables(catalog: dict) -> set[tuple[str, str]]:
     return found
 
 
+MESSAGING_TABLES = (
+    "conversations",
+    "conversation_members",
+    "conversation_messages",
+    "conversation_message_reads",
+    "conversation_preferences",
+    "message_attachments",
+    "messaging_rate_limits",
+)
+MESSAGING_FUNCTIONS = (
+    "can_access_conversation",
+    "list_messaging_inbox",
+    "send_conversation_message",
+    "open_direct_conversation",
+    "create_group_conversation",
+)
+
+
+def probe_messaging(database: str) -> dict:
+    if database not in (SOURCE_DB, DEST_DB):
+        raise CatalogError("Refusing a database other than the working or disposable database.")
+    sql = """
+    select json_build_object(
+      'tables', (
+        select coalesce(json_agg(table_name order by table_name), '[]'::json)
+        from information_schema.tables
+        where table_schema = 'public'
+          and table_name in (
+            'conversations', 'conversation_members', 'conversation_messages',
+            'conversation_message_reads', 'conversation_preferences',
+            'message_attachments', 'messaging_rate_limits'
+          )
+      ),
+      'functions', (
+        select coalesce(json_agg(proname order by proname), '[]'::json)
+        from pg_proc
+        join pg_namespace on pg_namespace.oid = pg_proc.pronamespace
+        where nspname = 'public'
+          and proname in (
+            'can_access_conversation', 'list_messaging_inbox',
+            'send_conversation_message', 'open_direct_conversation',
+            'create_group_conversation'
+          )
+      ),
+      'rls', (
+        select coalesce(json_object_agg(relname, relrowsecurity), '{}'::json)
+        from pg_class
+        join pg_namespace on pg_namespace.oid = pg_class.relnamespace
+        where nspname = 'public'
+          and relname in (
+            'conversations', 'conversation_members', 'conversation_messages',
+            'conversation_message_reads', 'conversation_preferences',
+            'message_attachments', 'messaging_rate_limits'
+          )
+      )
+    )::text;
+    """
+    completed = subprocess.run(
+        ["docker", "exec", "-i", CONTAINER, "psql", "-X", "-U", DB_USER, "-d", database, "-v", "ON_ERROR_STOP=1", "-A", "-t", "-q"],
+        input=sql,
+        text=True,
+        capture_output=True,
+        timeout=TIMEOUT_SECONDS,
+        check=False,
+    )
+    if completed.returncode != 0:
+        raise CatalogError("Messaging catalog probe failed.")
+    return json.loads(completed.stdout.strip() or "{}")
+
+
+def reject_unapproved_messaging(source_probe: dict, dest_probe: dict) -> list[str]:
+    details = []
+    if source_probe.get("tables") or source_probe.get("functions"):
+        details.append("working database contains unexpected Phase 14 messaging objects")
+    if dest_probe.get("tables") or dest_probe.get("functions"):
+        details.append(
+            "destination contains Phase 14 messaging objects that require "
+            "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
+            "--atomic-project-save-installed --relationship-integrity-installed "
+            "--public-tracking-installed --messaging-installed"
+        )
+    return details
+
+
+def validate_installed_messaging(source_probe: dict, dest_probe: dict) -> list[str]:
+    details = []
+    expected_tables = set(MESSAGING_TABLES)
+    expected_functions = set(MESSAGING_FUNCTIONS)
+    for location, probe in (("working database", source_probe), ("destination", dest_probe)):
+        tables = set(probe.get("tables") or [])
+        functions = set(probe.get("functions") or [])
+        missing_tables = sorted(expected_tables - tables)
+        missing_functions = sorted(expected_functions - functions)
+        if missing_tables:
+            details.append(f"{location} is missing messaging tables: {', '.join(missing_tables)}")
+        if missing_functions:
+            details.append(f"{location} is missing messaging functions: {', '.join(missing_functions)}")
+        rls = probe.get("rls") or {}
+        for table in MESSAGING_TABLES:
+            if rls.get(table) is not True:
+                details.append(f"{location} RLS is not enabled on public.{table}")
+    return details
+
+
 def reject_unapproved_public_tracking(source: dict, dest: dict) -> list[str]:
     details = []
     if public_tracking_functions(source) or public_tracking_tables(source):
@@ -2046,31 +2153,31 @@ def compare_constraints_profile_grant_integrity(source: dict, dest: dict) -> lis
     return details
 
 
-def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, bool, bool, bool]:
+def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, bool, bool, bool, bool]:
     if args is None:
         args = sys.argv[1:]
     if not args:
-        return False, False, False, False, False, False, False
+        return False, False, False, False, False, False, False, False
     if args == ["--hardened"]:
-        return True, False, False, False, False, False, False
+        return True, False, False, False, False, False, False, False
     if args == ["--hardened", "--profile-grant-integrity"]:
-        return True, True, False, False, False, False, False
+        return True, True, False, False, False, False, False, False
     if args == ["--hardened", "--profile-grant-integrity", "--profile-eligibility-concurrency"]:
-        return True, True, True, False, False, False, False
+        return True, True, True, False, False, False, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
         "--profile-eligibility-concurrency",
         "--atomic-project-save",
     ]:
-        return True, True, True, True, False, False, False
+        return True, True, True, True, False, False, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
         "--profile-eligibility-concurrency",
         "--atomic-project-save-installed",
     ]:
-        return True, True, True, False, True, False, False
+        return True, True, True, False, True, False, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
@@ -2078,7 +2185,7 @@ def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, b
         "--atomic-project-save-installed",
         "--relationship-integrity-installed",
     ]:
-        return True, True, True, False, True, True, False
+        return True, True, True, False, True, True, False, False
     if args == [
         "--hardened",
         "--profile-grant-integrity",
@@ -2087,7 +2194,17 @@ def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, b
         "--relationship-integrity-installed",
         "--public-tracking-installed",
     ]:
-        return True, True, True, False, True, True, True
+        return True, True, True, False, True, True, True, False
+    if args == [
+        "--hardened",
+        "--profile-grant-integrity",
+        "--profile-eligibility-concurrency",
+        "--atomic-project-save-installed",
+        "--relationship-integrity-installed",
+        "--public-tracking-installed",
+        "--messaging-installed",
+    ]:
+        return True, True, True, False, True, True, True, True
     raise CatalogError(
         "This script accepts only an optional --hardened flag, "
         "--hardened --profile-grant-integrity, "
@@ -2097,10 +2214,13 @@ def parse_mode(args: list[str] | None = None) -> tuple[bool, bool, bool, bool, b
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
         "--atomic-project-save-installed, "
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
-        "--atomic-project-save-installed --relationship-integrity-installed, or "
+        "--atomic-project-save-installed --relationship-integrity-installed, "
         "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
         "--atomic-project-save-installed --relationship-integrity-installed "
-        "--public-tracking-installed."
+        "--public-tracking-installed, or "
+        "--hardened --profile-grant-integrity --profile-eligibility-concurrency "
+        "--atomic-project-save-installed --relationship-integrity-installed "
+        "--public-tracking-installed --messaging-installed."
     )
 
 
@@ -2114,6 +2234,7 @@ def main() -> int:
             atomic_project_save_installed,
             relationship_integrity_installed,
             public_tracking_installed,
+            messaging_installed,
         ) = parse_mode()
         source = run_catalog(SOURCE_DB)
         dest = run_catalog(DEST_DB)
@@ -2246,6 +2367,25 @@ def main() -> int:
                 3,
                 reject_unapproved_public_tracking(source, dest),
             )
+        source_messaging = probe_messaging(SOURCE_DB)
+        dest_messaging = probe_messaging(DEST_DB)
+        if messaging_installed:
+            messaging_issues = validate_installed_messaging(source_messaging, dest_messaging)
+            add_row(
+                rows,
+                "installed messaging",
+                7,
+                7,
+                messaging_issues,
+            )
+        else:
+            add_row(
+                rows,
+                "unapproved messaging",
+                0,
+                7,
+                reject_unapproved_messaging(source_messaging, dest_messaging),
+            )
 
     if not hardened:
         add_row(
@@ -2275,6 +2415,13 @@ def main() -> int:
             0,
             3,
             reject_unapproved_public_tracking(source, dest),
+        )
+        add_row(
+            rows,
+            "unapproved messaging",
+            0,
+            7,
+            reject_unapproved_messaging(probe_messaging(SOURCE_DB), probe_messaging(DEST_DB)),
         )
 
     source_rpcs = functions_named(source, RPC_NAMES)
