@@ -1171,6 +1171,61 @@ img {
   font-weight: 600;
 }
 
+.tracking-panel,
+.tracking-section,
+.public-tracking-view {
+  min-width: 0;
+}
+
+.tracking-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tracking-section {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.tracking-section summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tracking-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.tracking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tracking-url {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13px;
+}
+
+.public-tracking-view p,
+.public-tracking-view li {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 800px) {
+  .tracking-heading {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+  }
+}
+
 .settings-layout,
 .form-page {
   max-width: 720px;
@@ -2488,5 +2543,56 @@ a.record-card {
   .invoice-notes {
     break-inside: auto;
     page-break-inside: auto;
+  }
+}
+
+.public-track-page {
+  min-height: 100vh;
+  padding: 24px 16px 40px;
+  background: var(--bg);
+}
+
+.public-track-brand,
+.public-track-main {
+  width: min(760px, 100%);
+  margin: 0 auto;
+}
+
+.public-track-brand {
+  margin-bottom: 20px;
+}
+
+.public-track-kicker {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.public-track-main {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  min-width: 0;
+}
+
+.public-track-main h1,
+.public-track-main h2,
+.public-tracking-view h1,
+.public-tracking-view h2,
+.public-tracking-view p,
+.public-tracking-view li {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .public-track-page {
+    padding: 16px 12px 28px;
+  }
+
+  .public-track-main {
+    padding: 16px;
   }
 }

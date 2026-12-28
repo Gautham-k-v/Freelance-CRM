@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import ProjectDetail from "../components/ProjectDetail.jsx"
 import ProjectEditor from "../components/projects/ProjectEditor.jsx"
+import ProjectTrackingPanel from "../components/projects/ProjectTrackingPanel.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { projectName } from "../lib/projectFields.js"
 import { fetchAdminProject, fetchLeadLabel } from "../lib/projectsApi.js"
@@ -98,6 +99,7 @@ export default function AdminProjectPage() {
           setEditing(true)
         }}
       />
+      <ProjectTrackingPanel key={project.id} projectId={project.id} />
       {editing ? (
         <ProjectEditor
           mode="edit"

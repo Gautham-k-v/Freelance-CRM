@@ -275,6 +275,45 @@ Restore the previous project `INSERT` column list before dropping `create_projec
 
 The targeted runtime suite is `supabase/local/lead_project_client_linking_runtime_test.sql`. It ends with `ROLLBACK`. The read-only classification audit is `supabase/local/relationship_integrity_audit.sql`. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed`. Do not add these files to the 12-migration list.
 
+## Local Phase 13B public project tracking backend
+
+These files are local working-database steps. Apply them only on working-local and the approved comparator database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 12 relationship integrity files installed.
+2. `supabase/local/project_public_visibility.sql`
+3. `supabase/local/project_tracking_links.sql`
+4. `supabase/local/project_public_tracking_reader.sql`
+5. `supabase/local/project_tracking_abuse.sql`
+6. `supabase/local/project_public_tracking_admin_cas.sql`
+
+`pgcrypto` must already be installed in the `extensions` schema. Token generation uses `extensions.gen_random_bytes(integer)` and `extensions.digest(bytea, text)`. Raw tokens are returned once to an active administrator and are never stored.
+
+The public reader Edge Function is `supabase/functions/read-project-tracking/`. Working-local serves it with `supabase functions serve --env-file supabase/functions/.env.local`. `[functions.read-project-tracking] verify_jwt = false` applies only to this function. `ALLOWED_ORIGINS` must include `http://127.0.0.1:5173` and `http://localhost:5173`. Production CORS must allow only the deployed GitHub Pages origin. Do not add a persistent local rehearsal origin such as `http://127.0.0.1:4174` to the working-local allowlist. Production GitHub Pages origin configuration is deferred.
+
+Anonymous abuse protection keys on the working-local Kong `X-Real-IP` value after hashing. That header is overwritten with the TCP peer. `X-Forwarded-For` is ignored. Limits are 120 reads and 40 malformed requests per network identity per 60 seconds, plus a 600-read global ceiling. Request bodies are capped at 1024 bytes before JSON parsing. Hosted IP-header provenance remains unverified until deployment.
+
+Recommended tracking URL for later interface work: `/track#<token>`. The fragment stays in the browser and is sent only in the approved POST body. Path tokens remain a documented alternative. Fragments do not protect browser history, extensions, or malicious scripts.
+
+Tracking-link lifecycle: sharing is disabled by default. Enabling sharing does not create a link. An active administrator generates a link, sees the raw URL once, and can later rotate or revoke it. Rotation and revocation require the confirmed link identity. Disabling sharing revokes usable links. Re-enabling sharing does not restore old links. Existing projects stay private until an administrator saves a public title and enables sharing.
+
+The public page sets `noindex, nofollow`. That metadata is not an access-control mechanism. Possession of a valid tracking token is the public-read control.
+
+The Phase 13C file replaces rotate, revoke, configuration save, and sharing with expected-state arguments, and adds `admin_read_project_public_content(integer)` so administrators can read public milestone and update fields without direct column grants. The targeted runtime suite is `supabase/local/project_public_tracking_admin_cas_runtime_test.sql`. It ends with `ROLLBACK`.
+
+Rollback files, in reverse installation order:
+
+1. `supabase/local/project_public_tracking_admin_cas_rollback.sql`. Re-apply the Phase 13B visibility and tracking-link files only when stopping at the Phase 13B signatures. A complete Phase 13 rollback continues with the remaining reverse files and does not re-apply Phase 13B.
+2. `supabase/local/project_tracking_abuse_rollback.sql`
+3. `supabase/local/project_public_tracking_reader_rollback.sql`
+4. `supabase/local/project_tracking_links_rollback.sql`
+5. `supabase/local/project_public_visibility_rollback.sql`
+
+Rollback removes tracking configuration, public text, hashes, and limiter rows. It preserves internal projects, milestones, and updates. Apply rollback only on a disposable database. Do not roll back working-local merely to demonstrate rollback.
+
+After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed --public-tracking-installed`. Older comparator modes fail closed when Phase 13 objects are present. The two-database comparator uses working-local as the source, so a Phase 12-only mode cannot pass while working-local still has Phase 13 installed. After a disposable-only rollback, verify the disposable catalog directly and keep working-local unchanged. Do not add these files to the 12-migration list. Hosted installation and production deployment remain deferred.
+
+Local verification covers working-local Auth, REST, Edge Function, Vite, and the disposable comparator database. Hosted Supabase gateway behavior, hosted IP-header provenance, hosted platform logs, GitHub Pages cache headers, and production CORS remain unverified until an authorized deployment. Hosted logging must be inspected later without printing raw tracking tokens or token hashes. This document does not claim production readiness.
+
 ## Local atomic project save
 
 
