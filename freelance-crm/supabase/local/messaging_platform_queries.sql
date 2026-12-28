@@ -407,7 +407,7 @@ returns table (
   created_at timestamptz
 )
 language plpgsql
-stable
+volatile
 security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
