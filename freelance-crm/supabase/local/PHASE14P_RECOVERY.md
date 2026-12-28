@@ -6,7 +6,9 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 - Subphase: 14P-L acceptance and 14P-M preparation
 - Branch: `feature/advanced-meeting-platform`
-- Local and remote HEAD: `32aef7bcb8f45035043b874ce62decfe295670cf`
+- Local and remote HEAD: `18f6a9129348d944d80fc60a8d753958a44f03ea` before the pull-request checkpoint
+- Pull request: https://github.com/Gautham-k-v/Freelance-CRM/pull/9
+- CI: success on https://github.com/Gautham-k-v/Freelance-CRM/actions/runs/52293654496
 - `origin/develop`: `2200ce2c0d8fa9930f973da749472285897c6dec`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Migration state: meeting schema, follow-up authorization, session-revocation, and identity-reconciliation helpers installed
@@ -15,7 +17,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Working-local meetings: 0
 - Working-local notifications: 4
 - Working-local outbox rows: 4
-- Next operation: commit this recovery checkpoint, wait for CI, and open an unmerged pull request against `develop`
+- Next operation: wait for separate merge authorization. Do not merge, deploy, or start Phase 15.
 - Production: unchanged
 - Phase 15: not started
 
@@ -46,5 +48,5 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Remaining
 
-- Open a pull request against `develop` without merging
-- Final CI verification
+- Separate merge authorization
+- Physical camera and microphone verification

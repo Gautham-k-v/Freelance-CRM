@@ -197,9 +197,9 @@ Weights are unchanged. Runtime, security, design, Git, and hosted readiness rema
 | R74 | 1 | Messaging runtime 19/19; original message notifications restored |
 | R75 | 1 | Vitest 183/183 |
 | R77 | 1 | Incremental feature-branch commits |
-| R78 | 0 | Pull request not yet opened |
+| R78 | 1 | Pull request https://github.com/Gautham-k-v/Freelance-CRM/pull/9 against `develop`, unmerged |
 | R79 | 0.5 | Production TLS, TURN, and hosting documented, not activated |
 
-Current source score after 14P-L evidence: **77.5 / 80 = 96.875%**.
+Current source score after 14P-M delivery: **78.5 / 80 = 98.125%**.
 
 This is not production readiness. Physical camera and microphone, assistive-technology review, hosted TURN/TLS, and the unmerged pull request remain outstanding.
