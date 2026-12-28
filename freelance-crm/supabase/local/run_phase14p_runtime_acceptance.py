@@ -304,6 +304,13 @@ def main():
         status, admitted_token = issue_token(tokens["developer"], group_meeting)
         record(results, "admitted_token", status == 200 and isinstance(admitted_token, dict) and bool(admitted_token.get("token")), f"status {status}")
 
+        status, host_labels = rpc(tokens["client"], "list_meeting_participant_labels", {"p_meeting_id": group_meeting})
+        record(results, "host_participant_labels", status == 200 and isinstance(host_labels, list) and all("email" not in json.dumps(row).lower() for row in host_labels), f"status {status}")
+        status, guest_labels = rpc(tokens["developer"], "list_meeting_participant_labels", {"p_meeting_id": group_meeting})
+        record(results, "admitted_participant_labels", status == 200 and isinstance(guest_labels, list), f"status {status}")
+        status, unrelated_labels = rpc(tokens["other"], "list_meeting_participant_labels", {"p_meeting_id": group_meeting})
+        record(results, "unrelated_participant_labels_denied", status >= 400, f"status {status}")
+
         status, locked = rpc(tokens["client"], "set_meeting_lock", {"p_meeting_id": group_meeting, "p_locked": True})
         record(results, "meeting_lock", status == 200 and isinstance(locked, dict) and locked.get("locked") is True, f"status {status}")
 

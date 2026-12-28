@@ -12,6 +12,7 @@ begin
   end if;
   if to_regclass('public.meeting_connection_sessions') is null
     or to_regprocedure('public.meeting_account_ready()') is null
+    or to_regprocedure('public.can_access_meeting(uuid)') is null
   then
     raise exception 'Meeting helpers are missing.';
   end if;
@@ -32,9 +33,22 @@ stable
 security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
+declare
+  meeting_row public.meetings%rowtype;
+  caller_role text;
+  can_see_waiting boolean;
 begin
-  if not public.meeting_account_ready() then
+  if p_meeting_id is null or not public.meeting_account_ready() then
     raise exception 'Meetings are not available for this account.';
+  end if;
+
+  if not public.can_access_meeting(p_meeting_id) then
+    raise exception 'This meeting is not available.';
+  end if;
+
+  select * into meeting_row from public.meetings where id = p_meeting_id;
+  if not found or meeting_row.status not in ('waiting', 'active') then
+    raise exception 'This meeting is not available.';
   end if;
 
   if not exists (
@@ -47,6 +61,17 @@ begin
   ) then
     raise exception 'This meeting is not available.';
   end if;
+
+  select participants.participant_role
+    into caller_role
+  from public.meeting_participants as participants
+  where participants.meeting_id = p_meeting_id
+    and participants.user_id = auth.uid()
+    and participants.removed_at is null;
+
+  can_see_waiting := caller_role in ('host', 'cohost')
+    or meeting_row.host_user_id = auth.uid()
+    or meeting_row.cohost_user_id = auth.uid();
 
   return query
   select
@@ -73,7 +98,10 @@ begin
   ) as sessions on true
   where participants.meeting_id = p_meeting_id
     and participants.removed_at is null
-    and participants.admission_state in ('admitted', 'waiting');
+    and (
+      participants.admission_state = 'admitted'
+      or (can_see_waiting and participants.admission_state = 'waiting')
+    );
 end;
 $$;
 
