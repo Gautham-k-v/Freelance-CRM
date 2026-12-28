@@ -4,9 +4,11 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Phase: 14V global visual consistency
+- Phase: 14V-REPAIR global broken-layout audit
 - Branch: `feature/advanced-meeting-platform`
 - Pull request: https://github.com/Gautham-k-v/Freelance-CRM/pull/9
+- Latest layout correction: `e40dafe12255691d04019b86aaa1c2615144cd9e`
+- Repair acceptance: `PHASE14V_REPAIR_ACCEPTANCE.md`
 - `origin/develop`: `2200ce2c0d8fa9930f973da749472285897c6dec`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Starting feature HEAD after 14P-FINAL: `21632aafea919b3560ad9bdf2724fe89e083c3a2`
