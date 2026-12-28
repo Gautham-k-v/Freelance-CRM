@@ -152,7 +152,7 @@ export default function Header({ onOpenNav }) {
           <button
             type="button"
             className="user-chip"
-            aria-label="Account menu"
+            aria-label={`${accountName} account menu`}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((value) => !value)}
           >
