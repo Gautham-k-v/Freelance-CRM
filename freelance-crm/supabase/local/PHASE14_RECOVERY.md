@@ -6,6 +6,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, or private message 
 
 - Subphase: 14N outstanding acceptance
 - Branch: `feature/full-messaging-platform`
+- Feature HEAD: `5c1be829ba63add174a6a145db6c43446edecea2`
 - Base: `develop` `041ad48f6d2be465b6b2534b0877a675a6795817`
 - Fresh Option C baseline: 30.00% (12.0 / 40)
 - Previous reported acceptance: 76.25% (30.5 / 40)
@@ -26,12 +27,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, or private message 
 - Attachment bind and verification, disposable 8/8
 - Private realtime authorization, disposable 5/5
 - Server-side presence heartbeats and authorized typing events
+- Presence is bound to the Auth session so another active session stays online
 - Direct-message access now requires a current authorized relationship
 - Multi-page missed-message recovery
 - Complete disposable rollback files, including notifications, attachments, and employer access
 - Genuine authenticated browser workspace checks for admin, developer, client, and employer at 1440, 768, and 375
-- Two independent browser sessions: live delivery, reply, simultaneous send, typing, reconnect, and more than one page of history
-- Live attachment prepare, upload, verify, bind, receive, download, and integrity
+- Two independent browser sessions: live delivery, reply, simultaneous send, typing, reconnect, failed-send retry, offline recovery, and more than one page of history
+- Live attachment prepare, upload, verify, bind, receive, download, integrity, and cancel
 - Disposable SQL suites: 12/12, 9/9, 9/9, 8/8, 5/5
 - Full disposable install, rollback, and reinstall preserved legacy message IDs, authors, timestamps, project associations, and receipts
 - Catalog comparator `--messaging-installed` passed
