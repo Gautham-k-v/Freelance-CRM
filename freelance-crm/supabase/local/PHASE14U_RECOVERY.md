@@ -9,7 +9,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Starting `develop`: `ab357ed52946428e996a5f8142dd97dc45779533`
 - Accepted Phase 14 merge: `84e6385a12ed4c438c324c3b3fd891aa507e858f`
 - Feature HEAD before 14U-H: `ed5d25df7e8d9656205a2c357ff5c50501137197`
-- Current feature HEAD: `2ec7fa2b43a3a53c292059b8c30c9c15edaca291`
+- Current feature HEAD: `c1cf5f6f2f930b2b5d9cac8418940be9614db814`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Working-local users: 8 original accounts after fixture cleanup
 - Next operation: update PR #8 and wait for CI
