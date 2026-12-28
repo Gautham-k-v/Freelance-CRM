@@ -4,13 +4,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: 14U-C complete
+- Subphase: 14U-D complete
 - Branch: `feature/ui-design-system-refinement`
 - Starting `develop`: `ab357ed52946428e996a5f8142dd97dc45779533`
 - Accepted Phase 14 merge: `84e6385a12ed4c438c324c3b3fd891aa507e858f`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Working-local users: 8 original plus disposable Phase 14U fixtures while visual testing is in progress
-- Next operation: 14U-D messaging interface refinement
+- Next operation: 14U-E four-role dashboard consistency
 - Production: unchanged
 - Phase 14P: not started
 - Phase 15: not started
@@ -30,6 +30,8 @@ The accepted Phase 14O checkpoint recorded 6 Google identities, 0 project messag
 - Duplicated body hex colors replaced with shared tokens
 - Shared button variants, loading, disabled, skeleton, and error-state styles added
 - Lead delete actions now use destructive styling; cancel remains secondary
+- Messaging workspace now uses CRM buttons, fields, unread badges, and page headings
+- Messaging header leaves room for later call controls without adding inactive call buttons
 
 ## Remaining
 
