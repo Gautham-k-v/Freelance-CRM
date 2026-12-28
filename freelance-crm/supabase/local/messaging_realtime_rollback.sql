@@ -21,6 +21,8 @@ drop table if exists public.messaging_typing;
 drop function if exists public.list_conversation_presence(uuid);
 drop function if exists public.clear_messaging_presence(uuid);
 drop function if exists public.touch_messaging_presence(uuid);
+drop function if exists public.messaging_auth_session_id();
+drop table if exists public.messaging_presence_sessions;
 drop function if exists public.authorize_messaging_typing(uuid);
 drop function if exists public.authorize_messaging_realtime(uuid);
 drop function if exists public.messaging_realtime_conversation_id();

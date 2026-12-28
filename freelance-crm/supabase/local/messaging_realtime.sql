@@ -65,6 +65,38 @@ create policy messaging_typing_select on public.messaging_typing
   for select to authenticated
   using (public.can_access_conversation(conversation_id));
 
+create table if not exists public.messaging_presence_sessions (
+  conversation_id uuid not null references public.conversations(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  session_id uuid not null,
+  last_seen_at timestamptz not null default timezone('utc', now()),
+  primary key (conversation_id, user_id, session_id)
+);
+
+alter table public.messaging_presence_sessions enable row level security;
+revoke all on table public.messaging_presence_sessions from public, anon, authenticated;
+
+create or replace function public.messaging_auth_session_id()
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  raw text;
+begin
+  raw := nullif(auth.jwt() ->> 'session_id', '');
+  if raw is null then
+    return null;
+  end if;
+  return raw::uuid;
+exception
+  when invalid_text_representation then
+    return null;
+end;
+$$;
+
 create or replace function public.publish_messaging_typing(p_conversation_id uuid, p_active boolean)
 returns boolean
 language plpgsql
@@ -91,19 +123,51 @@ language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
+declare
+  current_session uuid;
+  hidden boolean;
 begin
   if not public.can_access_conversation(p_conversation_id) then
     return false;
   end if;
 
+  current_session := public.messaging_auth_session_id();
+  if current_session is null then
+    return false;
+  end if;
+
   insert into public.conversation_preferences (conversation_id, user_id, last_seen_at)
   values (p_conversation_id, auth.uid(), timezone('utc', now()))
-  on conflict (conversation_id, user_id) do update
-    set last_seen_at = case
-      when public.conversation_preferences.presence_hidden then null
-      else timezone('utc', now())
-    end,
-    updated_at = timezone('utc', now());
+  on conflict (conversation_id, user_id) do nothing;
+
+  select coalesce(prefs.presence_hidden, false)
+    into hidden
+  from public.conversation_preferences as prefs
+  where prefs.conversation_id = p_conversation_id
+    and prefs.user_id = auth.uid();
+
+  if hidden then
+    delete from public.messaging_presence_sessions
+    where conversation_id = p_conversation_id
+      and user_id = auth.uid();
+    update public.conversation_preferences
+    set last_seen_at = null,
+        updated_at = timezone('utc', now())
+    where conversation_id = p_conversation_id
+      and user_id = auth.uid();
+    return true;
+  end if;
+
+  insert into public.messaging_presence_sessions (conversation_id, user_id, session_id, last_seen_at)
+  values (p_conversation_id, auth.uid(), current_session, timezone('utc', now()))
+  on conflict (conversation_id, user_id, session_id) do update
+    set last_seen_at = timezone('utc', now());
+
+  update public.conversation_preferences
+  set last_seen_at = timezone('utc', now()),
+      updated_at = timezone('utc', now())
+  where conversation_id = p_conversation_id
+    and user_id = auth.uid();
 
   return true;
 end;
@@ -115,9 +179,27 @@ language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
+declare
+  current_session uuid;
+  remaining timestamptz;
 begin
+  current_session := public.messaging_auth_session_id();
+  if current_session is not null then
+    delete from public.messaging_presence_sessions
+    where conversation_id = p_conversation_id
+      and user_id = auth.uid()
+      and session_id = current_session;
+  end if;
+
+  select max(sessions.last_seen_at)
+    into remaining
+  from public.messaging_presence_sessions as sessions
+  where sessions.conversation_id = p_conversation_id
+    and sessions.user_id = auth.uid()
+    and sessions.last_seen_at > timezone('utc', now()) - interval '45 seconds';
+
   update public.conversation_preferences
-  set last_seen_at = null,
+  set last_seen_at = remaining,
       updated_at = timezone('utc', now())
   where conversation_id = p_conversation_id
     and user_id = auth.uid();
@@ -149,8 +231,13 @@ begin
     coalesce(prefs.presence_hidden, false),
     (
       coalesce(prefs.presence_hidden, false) = false
-      and prefs.last_seen_at is not null
-      and prefs.last_seen_at > timezone('utc', now()) - interval '45 seconds'
+      and exists (
+        select 1
+        from public.messaging_presence_sessions as sessions
+        where sessions.conversation_id = p_conversation_id
+          and sessions.user_id = participants.user_id
+          and sessions.last_seen_at > timezone('utc', now()) - interval '45 seconds'
+      )
     )
   from public.list_conversation_participants(p_conversation_id) as participants
   left join public.conversation_preferences as prefs
@@ -494,6 +581,7 @@ $$;
 alter function public.authorize_messaging_realtime(uuid) owner to postgres;
 alter function public.authorize_messaging_typing(uuid) owner to postgres;
 alter function public.publish_messaging_typing(uuid, boolean) owner to postgres;
+alter function public.messaging_auth_session_id() owner to postgres;
 alter function public.touch_messaging_presence(uuid) owner to postgres;
 alter function public.clear_messaging_presence(uuid) owner to postgres;
 alter function public.list_conversation_presence(uuid) owner to postgres;
@@ -506,6 +594,7 @@ alter function public.notify_conversation_message() owner to postgres;
 revoke all on function public.authorize_messaging_realtime(uuid) from public, anon;
 revoke all on function public.authorize_messaging_typing(uuid) from public, anon;
 revoke all on function public.publish_messaging_typing(uuid, boolean) from public, anon;
+revoke all on function public.messaging_auth_session_id() from public, anon, authenticated;
 revoke all on function public.touch_messaging_presence(uuid) from public, anon;
 revoke all on function public.clear_messaging_presence(uuid) from public, anon;
 revoke all on function public.list_conversation_presence(uuid) from public, anon;
