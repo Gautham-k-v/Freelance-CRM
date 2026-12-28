@@ -389,6 +389,7 @@ img {
 }
 
 .stat-card {
+  min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -410,6 +411,12 @@ img {
 .result-count {
   color: var(--muted);
   font-size: 13px;
+}
+
+.stat-label,
+.stat-hint,
+.stat-value {
+  overflow-wrap: anywhere;
 }
 
 .stat-icon {
@@ -1581,8 +1588,9 @@ img {
 @media (min-width: 640px) {
   .stat-grid,
   .stat-grid.cols-3,
-  .stat-grid.cols-4 {
-    grid-template-columns: 1fr 1fr;
+  .stat-grid.cols-4,
+  .admin-stats {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
 
   .page-header {
@@ -2272,7 +2280,7 @@ button.record-card.is-selected {
 }
 
 .admin-stats {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .admin-shell .content {
@@ -2285,7 +2293,7 @@ button.record-card.is-selected {
   }
 
   .admin-stats {
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

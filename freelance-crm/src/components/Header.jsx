@@ -152,7 +152,6 @@ export default function Header({ onOpenNav }) {
           <button
             type="button"
             className="user-chip"
-            aria-label={`${accountName} account menu`}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((value) => !value)}
           >
@@ -161,6 +160,7 @@ export default function Header({ onOpenNav }) {
               <strong>{accountName}</strong>
               <small>{roleLabel(account?.role)}</small>
             </span>
+            <span className="sr-only">account menu</span>
           </button>
           {menuOpen ? (
             <div className="notif-pop account-menu">

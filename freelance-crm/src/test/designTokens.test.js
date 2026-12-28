@@ -39,4 +39,9 @@ describe("design tokens", () => {
     const body = css.split("*,", 2)[1]
     expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
   })
+
+  it("keeps admin dashboard stats in a single column on the narrowest phones", () => {
+    expect(css).toContain(".admin-stats {\n  grid-template-columns: minmax(0, 1fr);")
+    expect(css).toContain(".stat-card {\n  min-width: 0;")
+  })
 })
