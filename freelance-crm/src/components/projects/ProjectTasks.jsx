@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import EmptyState from "../EmptyState.jsx"
+import LoadingState from "../LoadingState.jsx"
 import Modal from "../Modal.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
 import TaskEditor from "../tasks/TaskEditor.jsx"
@@ -71,7 +72,7 @@ export default function ProjectTasks({ project }) {
           ))}
         </dl>
       ) : null}
-      {result.status === "loading" ? <p>Loading tasks…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading tasks" /> : null}
       {isError ? <EmptyState title="Tasks could not be loaded" text={result.message} /> : null}
       {result.message && result.status === "ready" ? <p className="stat-hint">{result.message}</p> : null}
       {result.status === "ready" && result.rows.length === 0 ? (

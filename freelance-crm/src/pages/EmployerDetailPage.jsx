@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom"
 import AccountAuditHistory from "../components/approval/AccountAuditHistory.jsx"
 import AccountReadinessIndicators, { AccountOriginText } from "../components/approval/AccountReadinessIndicators.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { useAccountReadiness } from "../hooks/useAccountReadiness.js"
 import { originIsVerified } from "../lib/accountReadiness.js"
@@ -43,11 +45,11 @@ export default function EmployerDetailPage() {
     }
   }, [employerId])
 
-  if (state === "loading") return <p>Loading employer…</p>
+  if (state === "loading") return <LoadingState label="Loading employer" />
   if (state !== "ready") {
     return (
       <div className="card card-pad">
-        <EmptyState title="Employer unavailable" text="This employer could not be loaded from Supabase." />
+        <ErrorState title="Employer unavailable" text="This employer could not be loaded from Supabase." />
       </div>
     )
   }
@@ -102,7 +104,7 @@ export default function EmployerDetailPage() {
       </section>
       <section className="card card-pad stack">
         <h2>Projects</h2>
-        {!projects ? <p>Loading projects…</p> : null}
+        {!projects ? <LoadingState label="Loading projects" /> : null}
         {projects && !projects.connected ? <EmptyState title="Projects are not linked" text="Project rows do not have an employer field yet, so no projects are shown." /> : null}
         {projects?.connected && projects.rows.length === 0 ? <EmptyState title="No projects yet" text="No projects are stored for this employer." /> : null}
         {projects?.connected && projects.rows.length > 0 ? (
@@ -118,7 +120,7 @@ export default function EmployerDetailPage() {
       <section className="card card-pad stack">
         <h2>Milestone payments</h2>
         <p className="stat-hint">These amounts come from milestone payment records. They are not invoice revenue.</p>
-        {!payments ? <p>Loading milestone payments…</p> : null}
+        {!payments ? <LoadingState label="Loading milestone payments" /> : null}
         {payments && !payments.connected ? <EmptyState title="Milestone payments could not be loaded" text="Milestone payment rows could not be read for this employer." /> : null}
         {payments?.connected && payments.total == null ? <EmptyState title="No milestone payments" text="No milestone payment amount is stored for this employer." /> : null}
         {payments?.connected && payments.total != null ? <p>{formatMoney(payments.total)} in milestone payments</p> : null}

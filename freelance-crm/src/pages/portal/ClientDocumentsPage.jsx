@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
+import LoadingState from "../../components/LoadingState.jsx"
 import PageHeader from "../../components/PageHeader.jsx"
 import ProjectFilesSection from "../../components/projects/ProjectFilesSection.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
@@ -24,7 +25,7 @@ export default function ClientDocumentsPage() {
         title="Documents"
         subtitle="Files stored for your projects. This page does not invent documents."
       />
-      {projects.status === "loading" ? <p>Loading projects…</p> : null}
+      {projects.status === "loading" ? <LoadingState label="Loading projects" /> : null}
       {projects.status === "unavailable" || projects.status === "missing" ? (
         <div className="card card-pad">
           <EmptyState title="Projects could not be loaded" text="Files stay hidden until this account can read its projects." />

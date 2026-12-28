@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useNavigate, useParams } from "react-router-dom"
 import InvoiceForm from "../components/invoices/InvoiceForm.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { fetchClients } from "../lib/clientsApi.js"
@@ -25,8 +26,8 @@ export default function InvoiceEditPage() {
     return () => { active = false }
   }, [invoiceId])
 
-  if (!ready && result.invoiceId !== invoiceId) return <p>Loading invoice…</p>
-  if (result.status === "loading") return <p>Loading invoice…</p>
+  if (!ready && result.invoiceId !== invoiceId) return <LoadingState label="Loading invoice" />
+  if (result.status === "loading") return <LoadingState label="Loading invoice" />
   if (result.status === "missing") {
     return (
       <Unavailable title="Invoice not found" text="This invoice is not stored." to="/invoices" link="Back to invoices" />

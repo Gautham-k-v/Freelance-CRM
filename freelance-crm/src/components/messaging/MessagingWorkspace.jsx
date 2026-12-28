@@ -58,6 +58,7 @@ export default function MessagingWorkspace() {
   const [results, setResults] = useState([])
   const [selectedId, setSelectedId] = useState("")
   const [messages, setMessages] = useState([])
+  const [threadLoading, setThreadLoading] = useState(false)
   const [hasOlder, setHasOlder] = useState(false)
   const [draft, setDraft] = useState("")
   const [notice, setNotice] = useState("")
@@ -129,8 +130,10 @@ export default function MessagingWorkspace() {
     if (!conversation) return undefined
     let active = true
     async function loadThread() {
+      setThreadLoading(true)
       const result = await loadMessages(conversation.conversation_id)
       if (!active) return
+      setThreadLoading(false)
       if (!result.ok) {
         setNotice(result.message)
         setMessages([])
@@ -490,7 +493,8 @@ export default function MessagingWorkspace() {
             </header>
             <div className="chat-log" ref={logRef} aria-live="polite">
               {hasOlder ? <button type="button" className="btn btn-secondary" onClick={loadOlder}>Load older messages</button> : null}
-              {messages.length === 0 ? <p className="chat-empty">No messages in this conversation yet.</p> : null}
+              {threadLoading ? <div className="messaging-status"><Skeleton label="Loading messages" /><p>Loading messages…</p></div> : null}
+              {!threadLoading && messages.length === 0 ? <p className="chat-empty">No messages in this conversation yet.</p> : null}
               {messages.map((item, index) => {
                 const mine = item.author_id === userId
                 const reply = quoted(item)

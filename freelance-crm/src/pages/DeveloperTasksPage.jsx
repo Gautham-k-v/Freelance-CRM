@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import DeveloperTaskList from "../components/tasks/DeveloperTaskList.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
@@ -78,7 +79,7 @@ export default function DeveloperTasksPage() {
         subtitle="Tasks assigned to this account. You can change the status of your own tasks."
       />
       {notice ? <p className="form-banner">{notice}</p> : null}
-      {isLoading ? <p>Loading tasks…</p> : null}
+      {isLoading ? <LoadingState label="Loading tasks" /> : null}
       {isError ? (
         <div className="card card-pad">
           <EmptyState title="Tasks could not be loaded" text={result.message} />

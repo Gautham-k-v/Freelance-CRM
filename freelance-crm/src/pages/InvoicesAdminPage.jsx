@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react"
 import { useLocation } from "react-router-dom"
 import InvoiceRoster from "../components/invoices/InvoiceRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import { IconInvoices } from "../components/icons.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import SearchInput from "../components/SearchInput.jsx"
@@ -113,10 +115,10 @@ export default function InvoicesAdminPage() {
           </select>
         </div>
       </div>
-      {result.status === "loading" ? <p>Loading invoices…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading invoices" /> : null}
       {result.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Invoices could not be loaded" text={result.message} />
+          <ErrorState title="Invoices could not be loaded" text={result.message} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import TableRegion from "../components/TableRegion.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
@@ -354,8 +355,8 @@ export default function InvoiceDetailPage() {
     }
   }
 
-  if (!ready && result.invoiceId !== invoiceId) return <p>Loading invoice…</p>
-  if (result.status === "loading") return <p>Loading invoice…</p>
+  if (!ready && result.invoiceId !== invoiceId) return <LoadingState label="Loading invoice" />
+  if (result.status === "loading") return <LoadingState label="Loading invoice" />
   if (result.status === "missing") {
     return (
       <div className="stack">
@@ -456,7 +457,7 @@ export default function InvoiceDetailPage() {
       </section>
       <section className="card card-pad stack">
         <h2>Payments</h2>
-        {payments.invoiceId !== invoiceId || payments.status === "loading" ? <p>Loading payments…</p> : null}
+        {payments.invoiceId !== invoiceId || payments.status === "loading" ? <LoadingState label="Loading payments" /> : null}
         {payments.invoiceId === invoiceId && payments.status === "error" ? <div className="form-banner">{payments.message}</div> : null}
         {paymentsReady ? (
           <dl className="meta-grid">

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import TableRegion from "../components/TableRegion.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
@@ -54,7 +55,7 @@ export default function DeveloperSalaryPage() {
         title="Salary"
         subtitle="Salary records stored for this account. Project payments stay on My work."
       />
-      {isLoading ? <p>Loading salary records…</p> : null}
+      {isLoading ? <LoadingState label="Loading salary records" /> : null}
       {isError ? (
         <div className="card card-pad">
           <EmptyState title="Salary records could not be loaded" text={result.message || "Your salary history could not be loaded."} />

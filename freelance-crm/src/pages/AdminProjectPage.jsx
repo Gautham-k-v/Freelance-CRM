@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react"
 import { useParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import ProjectDetail from "../components/ProjectDetail.jsx"
 import ProjectEditor from "../components/projects/ProjectEditor.jsx"
 import ProjectTrackingPanel from "../components/projects/ProjectTrackingPanel.jsx"
@@ -66,11 +68,11 @@ export default function AdminProjectPage() {
     }
   }, [project])
 
-  if (state === "loading") return <p>Loading this project…</p>
+  if (state === "loading") return <LoadingState label="Loading this project" />
   if (state === "error") {
     return (
       <div className="card card-pad">
-        <EmptyState title="Could not load this project" text="Supabase did not return the project." />
+        <ErrorState title="Could not load this project" text="Supabase did not return the project." />
       </div>
     )
   }

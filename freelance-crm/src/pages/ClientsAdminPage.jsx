@@ -5,6 +5,8 @@ import { useToast } from "../context/ToastContext.jsx"
 import ClientForm from "../components/clients/ClientForm.jsx"
 import ClientRoster from "../components/clients/ClientRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
@@ -176,10 +178,10 @@ export default function ClientsAdminPage() {
           </select>
         </div>
       </div>
-      {result.status === "loading" ? <p>Loading clients…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading clients" /> : null}
       {result.status === "missing" || result.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Clients could not be loaded" text={result.message} />
+          <ErrorState title="Clients could not be loaded" text={result.message} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (

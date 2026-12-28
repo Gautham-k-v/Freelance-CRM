@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
@@ -135,7 +136,7 @@ export default function AdminModulePage({ moduleKey }) {
       <p className="stat-hint">The button is visible for the layout. Saving new records is not connected yet, so it does not write to Supabase.</p>
       {note ? <p className="stat-hint">{note}</p> : null}
       <SearchInput id={`${moduleKey}-search`} label={`Search ${module.title}`} value={query} onChange={setQuery} placeholder={`Search ${module.title.toLowerCase()}`} />
-      {isLoading ? <p>Loading…</p> : null}
+      {isLoading ? <LoadingState label="Loading records" /> : null}
       {isError ? (
         <div className="card card-pad">
           <EmptyState title="Could not load records" text="Supabase did not return this list. Nothing is filled in to replace it." />

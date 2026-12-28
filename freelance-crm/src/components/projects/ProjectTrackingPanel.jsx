@@ -20,6 +20,7 @@ import {
 } from "../../lib/projectTrackingApi.js"
 import { currentTrackingUrl } from "../../lib/projectTrackingUrl.js"
 import { formatDateTime } from "../../utils/format.js"
+import LoadingState from "../LoadingState.jsx"
 import Modal from "../Modal.jsx"
 import ProjectTrackingContent from "./ProjectTrackingContent.jsx"
 import PublicProjectTrackingView from "./PublicProjectTrackingView.jsx"
@@ -523,7 +524,7 @@ export default function ProjectTrackingPanel({ projectId }) {
     return (
       <section className="card card-pad stack tracking-panel">
         <h2>Public project tracking</h2>
-        <p>Loading public tracking settings…</p>
+        <LoadingState label="Loading public tracking settings" />
       </section>
     )
   }

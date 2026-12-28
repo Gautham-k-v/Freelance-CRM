@@ -15,6 +15,7 @@ import { supabase } from "../lib/supabase.js"
 import { formatDateTime } from "../utils/format.js"
 import ActivityNotifications from "./ActivityNotifications.jsx"
 import EmptyState from "./EmptyState.jsx"
+import LoadingState from "./LoadingState.jsx"
 import PageHeader from "./PageHeader.jsx"
 
 function preview(body) {
@@ -125,7 +126,7 @@ export default function UnreadMessagesPage({ subtitle, projectPath }) {
         </div>
       {notice ? <p className="form-banner">{notice}</p> : null}
       {marked && !marking ? <p className="limit-note">The listed messages were marked read.</p> : null}
-      {!items ? <p>Checking unread project messages…</p> : null}
+      {!items ? <LoadingState label="Checking unread project messages" /> : null}
       {items?.status === "error" ? (
         <div className="card card-pad">
           <EmptyState

@@ -1,4 +1,5 @@
 import EmptyState from "../EmptyState.jsx"
+import LoadingState from "../LoadingState.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
 import StatusBadge from "../StatusBadge.jsx"
 import { humanStatus } from "../../lib/projectFields.js"
@@ -26,7 +27,7 @@ export default function LeadProjectReview({
   const selectedCount = selectedIds.length
 
   if (review.status === "loading") {
-    return <p>Loading associated projects…</p>
+    return <LoadingState label="Loading associated projects" />
   }
 
   if (review.status === "error" || review.status === "missing") {

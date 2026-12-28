@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
+import LoadingState from "../../components/LoadingState.jsx"
 import ProjectDetail from "../../components/ProjectDetail.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
 import { projectName } from "../../lib/projectFields.js"
@@ -35,7 +36,7 @@ export default function ClientProjectPage() {
     }
   }, [projectId])
 
-  if (state === "loading") return <p>Loading this project…</p>
+  if (state === "loading") return <LoadingState label="Loading this project" />
   if (state === "missing") {
     return (
       <div className="card card-pad">

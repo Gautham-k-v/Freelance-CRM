@@ -10,6 +10,7 @@ import {
   validatePublicMilestoneTitle,
   validatePublicUpdateBody,
 } from "../../lib/projectTrackingApi.js"
+import LoadingState from "../LoadingState.jsx"
 
 function emptyDrafts(rows) {
   return Object.fromEntries((rows || []).map((row) => [row.item_id, row.public_text || ""]))
@@ -180,7 +181,7 @@ export default function ProjectTrackingContent({ projectId, disabled = false }) 
     <>
       <details className="tracking-section" open>
         <summary>Public milestones</summary>
-        {loadState === "loading" ? <p>Loading public milestones…</p> : null}
+        {loadState === "loading" ? <LoadingState label="Loading public milestones" /> : null}
         {notice ? <p className="form-banner">{notice}</p> : null}
         {loadState === "ready" && milestones.length === 0 ? (
           <p>This project has no milestones to approve for public tracking.</p>

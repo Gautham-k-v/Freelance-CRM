@@ -3,6 +3,8 @@ import ActionMenu from "../components/ActionMenu.jsx"
 import LeadForm from "../components/leads/LeadForm.jsx"
 import LeadProjectReview from "../components/leads/LeadProjectReview.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import TableRegion from "../components/TableRegion.jsx"
 import PageHeader from "../components/PageHeader.jsx"
@@ -362,10 +364,10 @@ export default function LeadsAdminPage() {
         ) : null}
       </div>
       {result.status === "ready" ? <p className="stat-hint">{visible.length} of {result.rows.length} leads</p> : null}
-      {isLoading ? <p>Loading leads…</p> : null}
+      {isLoading ? <LoadingState label="Loading leads" /> : null}
       {isError ? (
         <div className="card card-pad">
-          <EmptyState title="Leads could not be loaded" text={result.message || "The lead list could not be loaded."} />
+          <ErrorState title="Leads could not be loaded" text={result.message || "The lead list could not be loaded."} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (

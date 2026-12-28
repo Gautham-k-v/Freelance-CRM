@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import TaskEditor from "../components/tasks/TaskEditor.jsx"
 import TaskRoster from "../components/tasks/TaskRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
@@ -105,7 +106,7 @@ export default function TasksAdminPage() {
         <p className="stat-hint">{visible.length} of {result.rows.length} tasks</p>
       ) : null}
       {result.message && result.status === "ready" ? <p className="stat-hint">{result.message}</p> : null}
-      {isLoading ? <p>Loading tasks…</p> : null}
+      {isLoading ? <LoadingState label="Loading tasks" /> : null}
       {isError ? (
         <div className="card card-pad">
           <EmptyState title="Tasks could not be loaded" text={result.message} />

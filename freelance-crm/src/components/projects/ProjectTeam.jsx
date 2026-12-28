@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import EmptyState from "../EmptyState.jsx"
+import LoadingState from "../LoadingState.jsx"
 import Modal from "../Modal.jsx"
 import PrimaryButton from "../PrimaryButton.jsx"
 import { assignDevelopersToProject, fetchDevelopers, fetchProjectTeam, removeDeveloperAssignment } from "../../lib/developersApi.js"
@@ -100,7 +101,7 @@ export default function ProjectTeam({ projectId }) {
         </div>
       </div>
       {notice && !assigning && !removing ? <p className="form-banner">{notice}</p> : null}
-      {!team ? <p>Loading assigned developers…</p> : null}
+      {!team ? <LoadingState label="Loading assigned developers" /> : null}
       {team && !team.connected ? (
         <EmptyState title="Assignments could not be loaded" text="The project assignment list did not load. Nothing was changed." />
       ) : null}
@@ -136,7 +137,7 @@ export default function ProjectTeam({ projectId }) {
       {assigning ? (
         <Modal title="Assign developers" subtitle="Selected employees are added to this project. Their accounts are not changed." onClose={() => { if (!saving) setAssigning(false) }}>
           <form className="stack" onSubmit={assign}>
-            {!developers ? <p>Loading developers…</p> : null}
+            {!developers ? <LoadingState label="Loading developers" /> : null}
             {developers && developers.status !== "ready" ? <p className="form-banner">{developers.message || "Developers could not be loaded."}</p> : null}
             {developers?.status === "ready" && available.length === 0 ? (
               <EmptyState

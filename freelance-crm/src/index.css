@@ -1157,6 +1157,17 @@ img {
   outline-offset: 2px;
 }
 
+.loading-state {
+  display: grid;
+  gap: 8px;
+  min-height: 96px;
+}
+
+.loading-state p {
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
 .strong {
   font-weight: 600;
 }

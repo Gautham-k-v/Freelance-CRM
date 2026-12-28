@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
+import LoadingState from "../../components/LoadingState.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
 import { fetchClientInvoice } from "../../lib/invoicesApi.js"
@@ -23,7 +24,7 @@ export default function ClientInvoiceDetailPage() {
     }
   }, [invoiceId])
 
-  if (!ready && (result.invoiceId !== invoiceId || result.status === "loading")) return <p>Loading invoice…</p>
+  if (!ready && (result.invoiceId !== invoiceId || result.status === "loading")) return <LoadingState label="Loading invoice" />
   if (result.status === "unavailable") {
     return (
       <div className="stack">

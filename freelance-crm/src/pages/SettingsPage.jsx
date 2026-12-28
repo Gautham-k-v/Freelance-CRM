@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Navigate, useNavigate } from "react-router-dom"
+import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import FailedEmailQueue from "../components/FailedEmailQueue.jsx"
@@ -130,7 +131,7 @@ function InvoiceTaxSettings() {
     <section className="card card-pad stack">
       <h2>Invoice Tax Settings</h2>
       <p className="stat-hint">This default applies to a new invoice. Saved invoices keep the tax rate stored on them.</p>
-      {status === "loading" ? <p>Loading tax settings…</p> : null}
+      {status === "loading" ? <LoadingState label="Loading tax settings" /> : null}
       {status === "error" ? <div className="form-banner">{message}</div> : null}
       {status === "ready" ? (
         <form className="stack" onSubmit={save}>

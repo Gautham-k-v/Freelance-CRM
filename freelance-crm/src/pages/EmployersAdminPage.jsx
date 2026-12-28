@@ -6,6 +6,8 @@ import AccountReviewDialog from "../components/approval/AccountReviewDialog.jsx"
 import EmployerForm from "../components/employers/EmployerForm.jsx"
 import EmployerRoster from "../components/employers/EmployerRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
+import ErrorState from "../components/ErrorState.jsx"
+import LoadingState from "../components/LoadingState.jsx"
 import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
@@ -196,10 +198,10 @@ export default function EmployersAdminPage() {
           </select>
         </div>
       </div>
-      {result.status === "loading" ? <p>Loading employers…</p> : null}
+      {result.status === "loading" ? <LoadingState label="Loading employers" /> : null}
       {result.status === "missing" || result.status === "error" ? (
         <div className="card card-pad">
-          <EmptyState title="Employers could not be loaded" text={result.message} />
+          <ErrorState title="Employers could not be loaded" text={result.message} />
         </div>
       ) : null}
       {result.status === "ready" && visible.length === 0 ? (

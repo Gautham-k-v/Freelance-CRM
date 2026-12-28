@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import LoadingState from "../LoadingState.jsx"
 import { useAuth } from "../../context/AuthContext.jsx"
 import { projectFileAccept, validateProjectFile } from "../../lib/fileValidation.js"
 import { downloadProjectFile, formatFileSize, listProjectFiles, openProjectFile, uploadProjectFile } from "../../lib/projectFilesApi.js"
@@ -102,7 +103,7 @@ export default function ProjectFilesSection({ projectId }) {
       </div>
       {uploading ? <p className="stat-hint">Uploading…</p> : null}
       {notice ? <p className="form-banner">{notice}</p> : null}
-      {listStatus === "loading" ? <p>Loading files…</p> : null}
+      {listStatus === "loading" ? <LoadingState label="Loading files" /> : null}
       {listStatus === "error" ? <p>The file list could not be loaded.</p> : null}
       {listStatus === "ready" && files.length === 0 ? <p>No files are stored for this project yet.</p> : null}
       {truncated ? <p className="stat-hint">This list shows the first 100 items in a folder. Older files may be omitted.</p> : null}
