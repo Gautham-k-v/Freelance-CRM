@@ -50,7 +50,7 @@ export default function Header({ onOpenNav }) {
   const isClient = account?.role === "client"
   const isDeveloper = account?.role === "developer"
   const isEmployer = account?.role === "employer"
-  const usesDrawer = isAdmin || isClient
+  const usesDrawer = Boolean(account?.role)
   const showBell = isAdmin || isClient || isDeveloper || isEmployer
   const bellTo = isClient ? "/portal/notifications" : isDeveloper ? "/work/notifications" : isEmployer ? "/company/messages" : "/notifications"
 

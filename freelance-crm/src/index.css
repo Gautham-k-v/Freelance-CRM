@@ -2064,6 +2064,26 @@ button.record-card.is-selected {
   color: var(--indigo-text);
 }
 
+.admin-shell .sidebar-user {
+  margin-top: auto;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+
+.admin-shell .sidebar-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin-shell .sidebar-user strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .nav-label {
   margin: 0 10px 4px;
   color: var(--faint);
@@ -3131,5 +3151,9 @@ a.record-card {
     animation: none;
     border-right-color: currentColor;
     opacity: 0.7;
+  }
+
+  .admin-shell .sidebar {
+    transition: none;
   }
 }
