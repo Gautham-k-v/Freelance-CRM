@@ -862,6 +862,43 @@ def normalize_sql(text: str) -> str:
     return " ".join((text or "").split())
 
 
+def sql_bodies_equivalent(left: str, right: str) -> bool:
+    """Compare function bodies after whitespace and unquoted keyword case folding.
+
+    PostgreSQL pg_get_functiondef lowercases unquoted keywords. Reviewed SQL files
+    may keep uppercase keywords. Quoted identifiers and string literals stay
+    case-sensitive.
+    """
+    return _fold_unquoted_sql(left) == _fold_unquoted_sql(right)
+
+
+def _fold_unquoted_sql(text: str) -> str:
+    source = normalize_sql(text)
+    folded = []
+    index = 0
+    length = len(source)
+    while index < length:
+        char = source[index]
+        if char in ("'", '"'):
+            quote = char
+            folded.append(char)
+            index += 1
+            while index < length:
+                folded.append(source[index])
+                if source[index] == quote:
+                    if index + 1 < length and source[index + 1] == quote:
+                        folded.append(source[index + 1])
+                        index += 2
+                        continue
+                    index += 1
+                    break
+                index += 1
+            continue
+        folded.append(char.lower())
+        index += 1
+    return "".join(folded)
+
+
 def extract_function_body(definition: str) -> str:
     match = re.search(
         r"AS\s+(\$[A-Za-z0-9_]*\$)(.*?)\1",
@@ -1544,7 +1581,10 @@ def validate_eligibility_concurrency_destination(dest: dict, reviewed_bodies: di
             details.append("eligibility concurrency destination is not SECURITY INVOKER")
         if search_path_setting(eligibility.get("config")) != "public":
             details.append("eligibility concurrency destination search_path differs: eligibility trigger")
-        if extract_function_body(eligibility.get("definition") or "") != reviewed_bodies.get(ELIGIBILITY_SIGNATURE):
+        if not sql_bodies_equivalent(
+            extract_function_body(eligibility.get("definition") or ""),
+            reviewed_bodies.get(ELIGIBILITY_SIGNATURE) or "",
+        ):
             details.append("eligibility concurrency destination body differs from the reviewed locking definition")
         execute = eligibility.get("execute") or {}
         if execute.get("authenticated") is not True or execute.get("postgres") is not True:
@@ -1604,7 +1644,7 @@ def compare_access_functions_eligibility_concurrency(
         dest_row.get("owner") == "postgres"
         and dest_row.get("security_definer") is False
         and search_path_setting(dest_row.get("config")) == "public"
-        and dest_body == reviewed_bodies.get(eligibility_key)
+        and sql_bodies_equivalent(dest_body, reviewed_bodies.get(eligibility_key) or "")
     )
     changed = field_differences(
         source_row,
