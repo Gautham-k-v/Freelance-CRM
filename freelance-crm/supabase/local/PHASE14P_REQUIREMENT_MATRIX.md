@@ -123,3 +123,83 @@ Current source score after 14P-A docs: **12.5 / 80 = 15.625%**.
 | R63 | 1 | Disposable test hid private direct calls from administrators |
 
 Current source score after 14P-B: **20.0 / 80 = 25.000%**.
+
+## Current scores after 14P-L acceptance evidence
+
+Weights are unchanged. Runtime, security, design, Git, and hosted readiness remain separate from this source score.
+
+| ID | Score | Evidence |
+| --- | --- | --- |
+| R01 | 1 | Architecture, threat model, diagrams, and this matrix |
+| R02 | 1 | LiveKit server 1.14.1, livekit-client 2.26.3, server SDK 2.21.0 |
+| R08 | 1 | Local LiveKit healthy on `127.0.0.1:7880` |
+| R09 | 1 | Trusted 60-second token issuance |
+| R10 | 1 | Forged webhook 401; signed duplicate stored once |
+| R11 | 1 | Outbox retry: LiveKit stop marked failed, restart confirmed |
+| R12 | 1 | Direct voice path implemented |
+| R13 | 1 | Two-session video 1280/640 and bidirectional audio |
+| R14 | 1 | Incoming dialog, accept, decline, cancel |
+| R15 | 1 | Busy, missed, timeout, end |
+| R16 | 1 | Server timeout reconciliation |
+| R17 | 1 | Cross-call left one open session; multi-device accept |
+| R18 | 1 | Media starts only after call or meeting action |
+| R19 | 1 | Project and group meetings |
+| R20 | 1 | Participant list, remote grid, active-speaker highlight |
+| R21 | 1 | Join, leave, raise hand, reconnect path |
+| R22 | 1 | Eight connected sessions; ninth join denied |
+| R23 | 1 | Project and group removal denied later tokens |
+| R24 | 1 | History visibility remains membership-based |
+| R25 | 1 | Headed screen share published and received |
+| R26 | 1 | Device selectors, mute, camera toggle |
+| R27 | 1 | Host-only policy omitted screen_share from guest grants |
+| R28 | 1 | Track cleanup after leave |
+| R29 | 1 | Schedule, edit, cancel |
+| R30 | 1 | Join window and local time-zone rendering |
+| R31 | 1 | Invitation accept and decline controls |
+| R32 | 1 | Local worker delivered 2 reminders; second run delivered 0 |
+| R33 | 1 | Waiting participant token denied |
+| R34 | 1 | Admit, reject, cancel request |
+| R35 | 1 | Lock, remove, host transfer, co-host controls |
+| R36 | 1 | End for everyone |
+| R37 | 1 | Call and meeting history in the conversation panel |
+| R38 | 1 | Privacy-safe reminder and invitation notices |
+| R39 | 1 | Recipient isolation covered by messaging and meeting checks |
+| R40 | 1 | SDK connection quality and RTC stats labels |
+| R41 | 1 | Reconnect reissues credentials after authorization |
+| R42 | 1 | Removed participant replacement token denied |
+| R43 | 1 | Admin, developer, client, and employer meeting entry |
+| R44 | 1 | No document overflow at 1920, 1440, 1024, 768, 375, 320 |
+| R45 | 0.5 | Control names and incoming dialog exist; VoiceOver and NVDA remain deferred |
+| R46 | 1 | LiveKit loads only in MeetingStage; tracking bundle has no LiveKit |
+| R47 | 1 | App chunk 715.07 kB; LiveKit chunk 613.10 kB; MeetingStage 12.75 kB |
+| R48 | 1 | Pending, rejected, inactive, incomplete, anonymous, unrelated, admin private denial |
+| R49 | 1 | Synthetic two-session audio and video tracks |
+| R50 | 1 | Headed capture evidence; physical camera unverified |
+| R51 | 1 | Waiting-room token denial, lock, removal, ordinary end denial |
+| R52 | 1 | Connected removal measured at 163 ms |
+| R53 | 1 | Missing session, spoof-resistant identity, webhook signature |
+| R54 | 1 | Fifteen concurrency scenarios recorded individually |
+| R55 | 1 | Call-create limit denied 11 attempts and recovered after reset |
+| R56 | 1 | Eight synthetic participants; LiveKit 21.14% CPU, 190.8 MiB |
+| R57 | 1 | Schedule, invite, join window, cancel, reminder suppression |
+| R58 | 1 | Disposable rollback and reinstall previously 14/14 |
+| R59 | 1 | Original 8 users, 4 notifications, 4 outbox rows restored after messaging cleanup |
+| R60 | 1 | Fixture meetings, users, and rooms removed after tests |
+| R64 | 1 | Public tracking isolation preserved |
+| R65 | 1 | Tracking production chunk contains no LiveKit |
+| R66 | 1 | Opaque `mcs_` identity bound to the connection session |
+| R67 | 1 | Ordinary tokens omit room administration |
+| R68 | 1 | Connected guest disconnected after removal |
+| R69 | 0.5 | Residual window remains bounded by the 60-second join TTL; reuse after removal did not reconnect in the latest run |
+| R70 | 1 | Secrets remain in gitignored local env files |
+| R72 | 1 | Dedicated incoming-call dialog |
+| R73 | 1 | Dark canvas limited to the media stage |
+| R74 | 1 | Messaging runtime 19/19; original message notifications restored |
+| R75 | 1 | Vitest 183/183 |
+| R77 | 1 | Incremental feature-branch commits |
+| R78 | 0 | Pull request not yet opened |
+| R79 | 0.5 | Production TLS, TURN, and hosting documented, not activated |
+
+Current source score after 14P-L evidence: **77.5 / 80 = 96.875%**.
+
+This is not production readiness. Physical camera and microphone, assistive-technology review, hosted TURN/TLS, and the unmerged pull request remain outstanding.
