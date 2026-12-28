@@ -3414,6 +3414,47 @@ a.record-card {
   left: 50%;
 }
 
+.meeting-stage.has-chat {
+  grid-template-columns: minmax(0, 1fr) 240px 260px;
+}
+
+.meeting-chat {
+  grid-column: 3;
+  grid-row: 3;
+  overflow: auto;
+  padding: 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+}
+
+.meeting-chat-log {
+  overflow: auto;
+  display: grid;
+  gap: 8px;
+}
+
+.meeting-chat-composer {
+  display: grid;
+  gap: 8px;
+}
+
+.meeting-remote-grid [data-identity].is-active-speaker,
+.meeting-canvas.has-active-speaker .meeting-local-video.is-active-speaker {
+  outline: 2px solid var(--primary);
+}
+
+.meeting-invitees {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--border);
+  padding: 8px;
+}
+
 .meeting-stage-head,
 .meeting-error,
 .meeting-controls {
@@ -3429,6 +3470,8 @@ a.record-card {
   justify-content: space-between;
   padding: 12px 16px;
   background: var(--surface);
+  position: relative;
+  z-index: 2;
 }
 
 .meeting-canvas {
@@ -3438,6 +3481,9 @@ a.record-card {
   gap: 8px;
   padding: 8px;
   min-height: 240px;
+  overflow: hidden;
+  position: relative;
+  z-index: 0;
 }
 
 .meeting-canvas.is-presenting {
@@ -3511,10 +3557,16 @@ a.record-card {
 }
 
 @media (max-width: 767px) {
-  .meeting-stage {
+  .meeting-stage,
+  .meeting-stage.has-chat {
     inset: 64px 0 0;
     border-radius: 0;
     grid-template-columns: 1fr;
+  }
+
+  .meeting-chat {
+    grid-column: 1;
+    grid-row: auto;
   }
 
   .meeting-canvas,

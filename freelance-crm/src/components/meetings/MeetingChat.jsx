@@ -1,0 +1,82 @@
+import { useEffect, useState } from "react"
+import Button from "../Button.jsx"
+import { createMessageNonce, loadInbox, loadMessages, sendMessage } from "../../lib/messagingApi.js"
+
+export default function MeetingChat({ conversationId, userId }) {
+  const [conversation, setConversation] = useState(null)
+  const [messages, setMessages] = useState([])
+  const [draft, setDraft] = useState("")
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      if (!conversationId) return
+      const inbox = await loadInbox()
+      const match = (inbox.rows || []).find((row) => row.conversation_id === conversationId)
+      if (cancelled) return
+      if (!match) {
+        setError("Conversation chat is not available.")
+        return
+      }
+      setConversation(match)
+      const result = await loadMessages(conversationId)
+      if (cancelled) return
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setMessages(result.rows)
+    }
+    load()
+    const timer = window.setInterval(load, 4000)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [conversationId])
+
+  async function submit(event) {
+    event.preventDefault()
+    const body = draft.trim()
+    if (!conversation || !body) return
+    const result = await sendMessage({
+      conversation,
+      body,
+      replyToId: null,
+      nonce: createMessageNonce(),
+    })
+    if (!result.ok) {
+      setError(result.message)
+      return
+    }
+    setDraft("")
+    const refreshed = await loadMessages(conversationId)
+    if (refreshed.ok) setMessages(refreshed.rows)
+  }
+
+  return (
+    <aside className="meeting-chat" aria-label="Conversation chat">
+      <h3>Chat</h3>
+      {error ? <p role="alert">{error}</p> : null}
+      <div className="meeting-chat-log">
+        {messages.length === 0 ? <p>No messages in this conversation yet.</p> : null}
+        {messages.map((item) => (
+          <article key={item.id} className={item.author_id === userId ? "bubble mine" : "bubble"}>
+            <p>{item.deleted_at ? "This message was deleted." : item.body}</p>
+          </article>
+        ))}
+      </div>
+      <form className="meeting-chat-composer" onSubmit={submit}>
+        <label className="sr-only" htmlFor="meeting-chat-draft">Message</label>
+        <textarea
+          id="meeting-chat-draft"
+          value={draft}
+          maxLength={2000}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <Button type="submit" size="sm">Send</Button>
+      </form>
+    </aside>
+  )
+}

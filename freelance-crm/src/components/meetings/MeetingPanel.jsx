@@ -15,6 +15,7 @@ import {
   updateScheduledMeeting,
 } from "../../lib/meetingApi.js"
 import { requestMeetingStart } from "../../lib/meetingEvents.js"
+import { listConversationParticipants } from "../../lib/messagingApi.js"
 
 function toLocalInput(value) {
   if (!value) return ""
@@ -35,12 +36,16 @@ export default function MeetingPanel({ conversation, userId }) {
   const [editingId, setEditingId] = useState("")
   const [notice, setNotice] = useState("")
   const [waitingSelf, setWaitingSelf] = useState(false)
+  const [invitees, setInvitees] = useState([])
+  const [selectedInvitees, setSelectedInvitees] = useState([])
 
   const refresh = useCallback(async () => {
     if (!conversation?.conversation_id) return
     const result = await listMeetings(conversation.conversation_id)
     if (!result.ok) return
     setMeetings(result.meetings)
+    const people = await listConversationParticipants(conversation.conversation_id)
+    setInvitees((people.rows || []).filter((person) => person.user_id !== userId))
     if (conversation.kind === "direct") {
       const history = await listCallHistory(conversation.conversation_id)
       setCalls(history.calls)
@@ -141,7 +146,7 @@ export default function MeetingPanel({ conversation, userId }) {
             }
             const result = editingId
               ? await updateScheduledMeeting({ meetingId: editingId, waitingRoom: true, ...payload })
-              : await scheduleMeeting({ conversationId: conversation.conversation_id, inviteeIds: [], ...payload })
+              : await scheduleMeeting({ conversationId: conversation.conversation_id, inviteeIds: selectedInvitees, ...payload })
             if (!result.ok) setNotice(result.error)
             else {
               setTitle("")
@@ -170,6 +175,25 @@ export default function MeetingPanel({ conversation, userId }) {
             End
             <input type="datetime-local" value={end} onChange={(event) => setEnd(event.target.value)} required />
           </label>
+          <fieldset className="meeting-invitees">
+            <legend>Invite participants</legend>
+            {invitees.map((person) => (
+              <label key={person.user_id}>
+                <input
+                  type="checkbox"
+                  checked={selectedInvitees.includes(person.user_id)}
+                  onChange={(event) => {
+                    setSelectedInvitees((current) => (
+                      event.target.checked
+                        ? [...current, person.user_id]
+                        : current.filter((id) => id !== person.user_id)
+                    ))
+                  }}
+                />
+                {person.full_name || person.display_name || "Participant"}
+              </label>
+            ))}
+          </fieldset>
           <p>Times are saved in UTC and shown in {zone}.</p>
           <Button type="submit" size="sm">{editingId ? "Save meeting" : "Schedule meeting"}</Button>
           {editingId ? <Button type="button" size="sm" variant="secondary" onClick={() => setEditingId("")}>Cancel edit</Button> : null}

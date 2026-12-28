@@ -14,6 +14,7 @@ import {
   transferMeetingHost,
 } from "../../lib/meetingApi.js"
 import { listConversationParticipants } from "../../lib/messagingApi.js"
+import MeetingChat from "./MeetingChat.jsx"
 
 function qualityLabel(state, quality) {
   if (state === "reconnecting") return "Reconnecting"
@@ -61,6 +62,7 @@ export default function MeetingStage({
   const isHost = meeting?.host_user_id === userId
   const isCohost = meeting?.cohost_user_id === userId
   const canModerate = isHost || isCohost
+  const canShare = meeting?.screen_share_policy !== "host_only" || canModerate
 
   const duration = useMemo(() => {
     if (!startedAt) return "00:00"
@@ -130,7 +132,11 @@ export default function MeetingStage({
       room.on(livekit.RoomEvent.Reconnecting, () => setConnectionState("reconnecting"))
       room.on(livekit.RoomEvent.Reconnected, () => setConnectionState("connected"))
       room.on(livekit.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-        setActiveSpeaker(speakers[0]?.identity || "")
+        const identity = speakers[0]?.identity || ""
+        setActiveSpeaker(identity)
+        remoteRef.current?.querySelectorAll("[data-identity]").forEach((node) => {
+          node.classList.toggle("is-active-speaker", Boolean(identity) && node.dataset.identity === identity)
+        })
       })
       room.on(livekit.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
         const node = track.attach()
@@ -293,7 +299,7 @@ export default function MeetingStage({
   }
 
   return (
-    <section className={showChat ? "meeting-stage is-docked" : "meeting-stage"} aria-label={title || "Meeting"}>
+    <section className={showChat ? "meeting-stage is-docked has-chat" : "meeting-stage"} aria-label={title || "Meeting"}>
       <header className="meeting-stage-head">
         <div>
           <h2>{title || "Meeting"}</h2>
@@ -303,7 +309,7 @@ export default function MeetingStage({
         <p className="meeting-quality">{activeSpeaker ? "Active speaker connected" : status}</p>
       </header>
       {error ? <p className="meeting-error" role="alert">{error}</p> : null}
-      <div className={sharing ? "meeting-canvas is-presenting" : "meeting-canvas"}>
+      <div className={`${sharing ? "meeting-canvas is-presenting" : "meeting-canvas"}${activeSpeaker ? " has-active-speaker" : ""}`}>
         <video ref={localVideoRef} className="meeting-local-video" muted playsInline autoPlay aria-label="Your video" />
         <div ref={remoteRef} className="meeting-remote-grid" />
       </div>
@@ -346,7 +352,11 @@ export default function MeetingStage({
         {mediaMode !== "audio" ? (
           <Button variant="secondary" onClick={toggleCamera} aria-pressed={!cameraOff}>{cameraOff ? "Turn camera on" : "Turn camera off"}</Button>
         ) : null}
-        <Button variant="secondary" onClick={toggleShare}>{sharing ? "Stop sharing" : "Share screen"}</Button>
+        {canShare ? (
+          <Button variant="secondary" onClick={toggleShare}>{sharing ? "Stop sharing" : "Share screen"}</Button>
+        ) : (
+          <p className="meeting-quality">Screen sharing is limited to the host.</p>
+        )}
         <Button
           variant="secondary"
           onClick={async () => {
@@ -409,6 +419,7 @@ export default function MeetingStage({
         <Button variant="secondary" onClick={onLeave}>Leave</Button>
         {canEnd || canModerate ? <Button variant="danger" onClick={onEnd}>End meeting</Button> : null}
       </div>
+      {showChat ? <MeetingChat conversationId={conversationId} userId={userId} /> : null}
     </section>
   )
 }
