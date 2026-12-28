@@ -4,13 +4,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: 14U-F complete
+- Subphase: 14U-G complete
 - Branch: `feature/ui-design-system-refinement`
 - Starting `develop`: `ab357ed52946428e996a5f8142dd97dc45779533`
 - Accepted Phase 14 merge: `84e6385a12ed4c438c324c3b3fd891aa507e858f`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
-- Working-local users: 8 original plus disposable Phase 14U fixtures while visual testing is in progress
-- Next operation: 14U-G final visual and functional acceptance
+- Working-local users: 8
+- Next operation: wait for visual review and merge authorization
 - Production: unchanged
 - Phase 14P: not started
 - Phase 15: not started
@@ -35,6 +35,10 @@ The accepted Phase 14O checkpoint recorded 6 Google identities, 0 project messag
 - All four role workspaces now share the drawer sidebar, nav-link reset, and mobile menu
 - Four-role overflow checks passed at 1920, 1440, 1024, 768, 375, and 320
 - Muted and faint text tokens darkened for AA contrast
+- After screenshots captured
+- Lint clean, Vitest 171/171, local and GitHub Pages builds passed
+- Disposable fixtures removed
+- Original working-local counts restored, with the later authorized records preserved
 
 ## Remaining
 
