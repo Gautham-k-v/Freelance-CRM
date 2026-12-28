@@ -83,6 +83,7 @@ export function navForRole(role) {
   if (role === "developer") {
     return [
       { to: "/work", label: "My work", end: true, icon: IconDashboard },
+      { to: "/work/messages", label: "Messages", icon: IconMessages },
       { to: "/work/tasks", label: "My tasks", icon: IconTasks },
       { to: "/work/salary", label: "Salary", icon: IconPayments },
       { to: "/work/notifications", label: "Notifications", icon: IconBell },
@@ -94,6 +95,7 @@ export function navForRole(role) {
   if (role === "employer") {
     return [
       { to: "/company", label: "Company", end: true, icon: IconDashboard },
+      { to: "/company/messages", label: "Messages", icon: IconMessages },
       { to: "/company/security", label: "Account security", icon: IconSettings },
     ]
   }

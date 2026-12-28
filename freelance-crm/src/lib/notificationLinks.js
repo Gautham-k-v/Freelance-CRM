@@ -19,6 +19,7 @@ const ROLE_PREFIXES = {
   admin: ADMIN_PREFIXES,
   client: ["/portal"],
   developer: ["/work"],
+  employer: ["/company"],
 }
 
 export function notificationHref(path, role) {

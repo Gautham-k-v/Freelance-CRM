@@ -62,7 +62,7 @@ class ParseModeTests(unittest.TestCase):
                     "--atomic-project-save",
                 ]
             ),
-            (True, True, True, True, False, False, False),
+            (True, True, True, True, False, False, False, False),
         )
 
     def test_02_postinstall_atomic_mode_is_accepted(self):
@@ -75,7 +75,7 @@ class ParseModeTests(unittest.TestCase):
                     "--atomic-project-save-installed",
                 ]
             ),
-            (True, True, True, False, True, False, False),
+            (True, True, True, False, True, False, False, False),
         )
 
     def test_02b_relationship_integrity_installed_mode_is_accepted(self):
@@ -89,7 +89,7 @@ class ParseModeTests(unittest.TestCase):
                     "--relationship-integrity-installed",
                 ]
             ),
-            (True, True, True, False, True, True, False),
+            (True, True, True, False, True, True, False, False),
         )
 
     def test_02d_public_tracking_installed_mode_is_accepted(self):
@@ -104,8 +104,37 @@ class ParseModeTests(unittest.TestCase):
                     "--public-tracking-installed",
                 ]
             ),
-            (True, True, True, False, True, True, True),
+            (True, True, True, False, True, True, True, False),
         )
+
+    def test_02f_messaging_installed_mode_is_accepted(self):
+        self.assertEqual(
+            COMPARE.parse_mode(
+                [
+                    "--hardened",
+                    "--profile-grant-integrity",
+                    "--profile-eligibility-concurrency",
+                    "--atomic-project-save-installed",
+                    "--relationship-integrity-installed",
+                    "--public-tracking-installed",
+                    "--messaging-installed",
+                ]
+            ),
+            (True, True, True, False, True, True, True, True),
+        )
+
+    def test_02g_messaging_mode_requires_public_tracking(self):
+        with self.assertRaises(COMPARE.CatalogError):
+            COMPARE.parse_mode(
+                [
+                    "--hardened",
+                    "--profile-grant-integrity",
+                    "--profile-eligibility-concurrency",
+                    "--atomic-project-save-installed",
+                    "--relationship-integrity-installed",
+                    "--messaging-installed",
+                ]
+            )
 
     def test_02e_public_tracking_mode_requires_relationship_integrity(self):
         with self.assertRaises(COMPARE.CatalogError):
