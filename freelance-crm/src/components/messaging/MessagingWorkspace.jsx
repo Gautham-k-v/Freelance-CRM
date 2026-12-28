@@ -39,6 +39,8 @@ import { formatDateTime } from "../../utils/format.js"
 import PrimaryButton from "../PrimaryButton.jsx"
 import Skeleton from "../Skeleton.jsx"
 import { initials } from "../../utils/format.js"
+import { startConversationMeeting, startDirectCall } from "../../lib/meetingApi.js"
+import { requestMeetingStart } from "../../lib/meetingEvents.js"
 
 const FILTERS = [
   ["all", "All"],
@@ -471,6 +473,31 @@ export default function MessagingWorkspace() {
                 <p>{live === "SUBSCRIBED" ? "Live" : "Reconnecting"}</p>
               </div>
               <div className="messaging-actions messaging-thread-tools">
+                {selected.kind === "direct" ? (
+                  <>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => startDirectCall(selected.conversation_id, "audio")}>Voice call</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => startDirectCall(selected.conversation_id, "video")}>Video call</button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={async () => {
+                      const result = await startConversationMeeting(selected.conversation_id, "video", true)
+                      if (result.ok) {
+                        requestMeetingStart({
+                          kind: "meeting",
+                          meetingId: result.meeting.id,
+                          mediaMode: "video",
+                          title: selected.title,
+                          canEnd: true,
+                        })
+                      }
+                    }}
+                  >
+                    Start meeting
+                  </button>
+                )}
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { archived: !selected.archived }).then(refreshInbox)}>
                   {selected.archived ? "Unarchive" : "Archive"}
                 </button>
