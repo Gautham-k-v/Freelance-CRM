@@ -18,6 +18,10 @@ Use the accepted Phase 14U design system. Do not introduce another global theme.
 9. Preserve authorization and business logic.
 10. Commit and push verified improvements.
 
+Future UI work must also verify genuine populated browser layouts, desktop and mobile content widths, internal component overlap, text clipping, table-column compression, long-content behavior, intermediate responsive breakpoints, browser zoom or equivalent reflow, accessible controls, and loading, empty, and error states.
+
+A passing build, passing unit tests, and zero document overflow are not sufficient visual acceptance. Inspect internal component geometry. Do not hide overflow globally, shrink fonts, or use fragile fixed-width patches to conceal layout defects.
+
 Correctly styled semantic native controls may remain. Do not replace them solely to eliminate native HTML.
 
 Shared locations: `src/index.css`, `src/components/Button.jsx`, `PrimaryButton.jsx`, `PageHeader.jsx`, `Modal.jsx`, `SearchInput.jsx`, `FilterDropdown.jsx`.

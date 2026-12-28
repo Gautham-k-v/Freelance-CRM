@@ -29,7 +29,7 @@ export default function EmployerRoster({ employers, projectCounts, readinessStat
               <th>Projects</th>
               <th>Status</th>
               <th>Readiness</th>
-              <th className="col-secondary">Created</th>
+              <th className="col-secondary col-date">Created</th>
               <th className="col-actions">Actions</th>
             </tr>
           </thead>
@@ -53,11 +53,12 @@ export default function EmployerRoster({ employers, projectCounts, readinessStat
                 <td>
                   <AccountReadinessIndicators
                     compact
+                    accountStatus={employer.profile?.status}
                     readiness={readinessState?.byId?.[employer.user_id]}
                     readinessStatus={readinessState?.status}
                   />
                 </td>
-                <td className="col-secondary">{employer.created_at ? formatDate(employer.created_at) : "—"}</td>
+                <td className="col-secondary col-date">{employer.created_at ? formatDate(employer.created_at) : "—"}</td>
                 <td className="col-actions">
                   <EmployerTableActions employer={employer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
                 </td>
@@ -85,6 +86,7 @@ function EmployerFacts({ employer, projectCounts, readinessState }) {
       </p>
       <AccountReadinessIndicators
         compact
+        accountStatus={employer.profile?.status}
         readiness={readinessState?.byId?.[employer.user_id]}
         readinessStatus={readinessState?.status}
       />

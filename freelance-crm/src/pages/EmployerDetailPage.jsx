@@ -88,7 +88,7 @@ export default function EmployerDetailPage() {
             <button type="button" className="btn btn-ghost" onClick={() => readiness.reload()}>Retry readiness</button>
           </p>
         ) : (
-          <AccountReadinessIndicators readiness={readiness.byId[employer.user_id]} readinessStatus={readiness.status} />
+          <AccountReadinessIndicators readiness={readiness.byId[employer.user_id]} readinessStatus={readiness.status} accountStatus={employer.profile?.status} />
         )}
       </section>
       <section className="card card-pad stack">

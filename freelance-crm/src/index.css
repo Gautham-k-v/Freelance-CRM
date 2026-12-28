@@ -981,6 +981,8 @@ img {
   display: none;
   overflow-x: auto;
   max-width: 100%;
+  container-type: inline-size;
+  container-name: table-region;
 }
 
 .only-cards,
@@ -1085,7 +1087,8 @@ img {
 }
 
 .data {
-  width: 100%;
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
 }
 
@@ -1097,6 +1100,7 @@ img {
   padding: 12px 14px;
   background: var(--table-header);
   border-bottom: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .data td {
@@ -1104,6 +1108,18 @@ img {
   border-bottom: 1px solid var(--border);
   font-size: 14px;
   vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+.data th.col-date,
+.data td.col-date {
+  white-space: nowrap;
+  min-width: 7.5rem;
+}
+
+.data td:has(.readiness-compact) {
+  min-width: 12.5rem;
+  white-space: normal;
 }
 
 .data tr:last-child td {
@@ -1412,6 +1428,23 @@ img {
   justify-content: space-between;
   gap: 8px;
   font-size: 13px;
+}
+
+.readiness-compact .readiness-list {
+  grid-template-columns: 1fr;
+  gap: 4px;
+  margin: 0;
+}
+
+.readiness-compact .readiness-list li {
+  justify-content: flex-start;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.readiness-compact .readiness-reason,
+.readiness-compact .readiness-line {
+  max-width: 18rem;
 }
 
 .readiness-line,
@@ -1844,13 +1877,19 @@ img {
 }
 
 @media (min-width: 1024px) {
+  .content {
+    max-width: none;
+  }
+}
+
+@media (min-width: 1280px) {
   .only-table {
     display: block;
     overflow-x: auto;
   }
 
   .data {
-    min-width: 720px;
+    min-width: 100%;
   }
 
   .only-cards {
@@ -1858,7 +1897,13 @@ img {
   }
 }
 
-@media (min-width: 1024px) and (max-width: 1439px) {
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .only-cards {
+    display: grid;
+  }
+}
+
+@container table-region (max-width: 1319px) {
   .col-secondary {
     display: none;
   }

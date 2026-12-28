@@ -52,4 +52,15 @@ describe("design tokens", () => {
     expect(css).toContain(".admin-stats {\n  grid-template-columns: minmax(0, 1fr);")
     expect(css).toContain(".stat-card {\n  min-width: 0;")
   })
+
+  it("keeps tables from compressing readiness and date columns", () => {
+    expect(css).toContain(".data {\n  width: max-content;\n  min-width: 100%;")
+    expect(css).toContain(".data th {\n  text-align: left;")
+    expect(css).toContain("white-space: nowrap;")
+    expect(css).toContain(".data th.col-date,\n.data td.col-date {")
+    expect(css).toContain(".readiness-compact .readiness-list {\n  grid-template-columns: 1fr;")
+    expect(css).toContain(".data td:has(.readiness-compact) {\n  min-width: 12.5rem;")
+    expect(css).toContain("@container table-region (max-width: 1319px)")
+    expect(css).toContain(".content {\n    max-width: none;")
+  })
 })

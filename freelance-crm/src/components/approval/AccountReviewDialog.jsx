@@ -55,7 +55,7 @@ export default function AccountReviewDialog({
         <Info label="Registration date" value={account.registeredAt ? formatDate(account.registeredAt) : ""} />
         <Info label="Current status" value={accountStatusLabel(account.status)} />
       </dl>
-      <AccountReadinessIndicators readiness={readiness} readinessStatus={readinessState?.status} />
+      <AccountReadinessIndicators readiness={readiness} readinessStatus={readinessState?.status} accountStatus={account.status} />
       {account.detailPath ? (
         <p>
           <Link className="text-link" to={account.detailPath}>Open account details</Link>
