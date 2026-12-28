@@ -151,12 +151,41 @@ export default function MeetingStage({
 
       try {
         await room.connect(issued.url, issued.token)
-        await room.localParticipant.setMicrophoneEnabled(true)
+        if (!cancelled) setConnectionState("connected")
+        await room.startAudio().catch(() => {})
         if (!audioOnly && mediaMode !== "audio") {
-          await room.localParticipant.setCameraEnabled(true)
-          const publication = room.localParticipant.getTrackPublication(livekit.Track.Source.Camera)
-          if (publication?.track && localVideoRef.current) {
-            publication.track.attach(localVideoRef.current)
+          try {
+            await room.localParticipant.setCameraEnabled(true)
+            const publication = room.localParticipant.getTrackPublication(livekit.Track.Source.Camera)
+            if (publication?.track && localVideoRef.current) {
+              publication.track.attach(localVideoRef.current)
+            }
+          } catch (cameraError) {
+            const message = String(cameraError?.message || "")
+            setCameraOff(true)
+            if (/permission|notallowed/i.test(message)) {
+              setError("Camera permission was denied.")
+            } else {
+              setError("No camera is available.")
+            }
+          }
+        }
+        try {
+          await Promise.race([
+            room.localParticipant.setMicrophoneEnabled(true),
+            new Promise((_, reject) => {
+              window.setTimeout(() => reject(new Error("microphone-timeout")), 8000)
+            }),
+          ])
+        } catch (microphoneError) {
+          const message = String(microphoneError?.message || "")
+          setMuted(true)
+          if (/permission|notallowed/i.test(message)) {
+            setError("Microphone permission was denied.")
+          } else if (/timeout/i.test(message)) {
+            setError("The microphone did not start.")
+          } else {
+            setError("No microphone is available.")
           }
         }
         const [audioinput, videoinput, audiooutput] = await Promise.all([

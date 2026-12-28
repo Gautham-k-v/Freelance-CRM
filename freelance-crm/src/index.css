@@ -3386,7 +3386,7 @@ a.record-card {
 .incoming-call,
 .meeting-stage {
   position: fixed;
-  z-index: 40;
+  z-index: 100;
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
