@@ -3283,8 +3283,8 @@ a.record-card {
 
 .toast-viewport {
   position: fixed;
+  top: calc(var(--header) + 12px);
   right: 16px;
-  bottom: 16px;
   z-index: var(--z-toast);
   display: grid;
   gap: 8px;
@@ -3339,9 +3339,7 @@ a.record-card {
 
 @media (max-width: 1023px) {
   .toast-viewport {
-    top: calc(var(--header) + 12px);
     right: 16px;
-    bottom: auto;
     left: 16px;
     width: auto;
   }
