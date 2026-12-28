@@ -4,20 +4,18 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: 14P-L acceptance and 14P-M preparation
+- Subphase: 14P-UI-A visual audit
 - Branch: `feature/advanced-meeting-platform`
-- Local and remote HEAD: `18f6a9129348d944d80fc60a8d753958a44f03ea` before the pull-request checkpoint
+- Local and remote HEAD before UI commits: `6735370de9364dfff5d4766fb3d7396f0a739930`
 - Pull request: https://github.com/Gautham-k-v/Freelance-CRM/pull/9
-- CI: success on https://github.com/Gautham-k-v/Freelance-CRM/actions/runs/52293654496
 - `origin/develop`: `2200ce2c0d8fa9930f973da749472285897c6dec`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
-- Migration state: meeting schema, follow-up authorization, session-revocation, and identity-reconciliation helpers installed
-- Local media server: `freelance-crm-livekit-local` on `127.0.0.1:7880`
+- Phase 14P-N: not present; UI work continues from the latest synchronized feature HEAD
 - Working-local users: 8
 - Working-local meetings: 0
 - Working-local notifications: 4
 - Working-local outbox rows: 4
-- Next operation: wait for separate merge authorization. Do not merge, deploy, or start Phase 15.
+- Next operation: implement 14P-UI-B through 14P-UI-J on this branch. Do not merge, deploy, or start Phase 15.
 - Production: unchanged
 - Phase 15: not started
 

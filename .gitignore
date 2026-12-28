@@ -12,3 +12,6 @@ dist/
 .vite/
 # Local database backups
 freelance-crm/supabase/local/.backups/
+# Unsanitized or fixture screenshots that may include original account names
+freelance-crm/supabase/local/phase14p-screens/
+freelance-crm/supabase/local/phase14p-ui-screens/
