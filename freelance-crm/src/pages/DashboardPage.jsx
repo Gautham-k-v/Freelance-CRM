@@ -16,6 +16,7 @@ import {
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loadCount, loadRows, recordFacts, recordTitle } from "../lib/crmAccess.js"
+import { fetchClients } from "../lib/clientsApi.js"
 import { fetchDeveloperStats } from "../lib/developersApi.js"
 import { fetchRecordedInvoiceRevenue, fetchRecordedInvoiceRevenueByMonth, fetchSentInvoiceOutstanding } from "../lib/invoicesApi.js"
 import { fetchSalarySummary } from "../lib/salaryReports.js"
@@ -84,14 +85,22 @@ export default function DashboardPage() {
       loadCount("employers"),
       loadCount("expenses"),
       loadRows("projects", { limit: 5 }),
-      loadRows("clients", { limit: 5 }),
+      fetchClients(),
       loadCount("tasks"),
     ]).then(([clients, projectCount, employeeStats, employers, expenses, projectRows, clientRows, tasks]) => {
       if (!active) return
       setEmployees(employeeStats)
       setStats({ clients, projectCount, employers, expenses, tasks })
       setProjects(projectRows)
-      setClients(clientRows)
+      setClients({
+        status: clientRows.status === "ready" ? "ready" : "unavailable",
+        rows: (clientRows.rows || []).slice(0, 5).map((row) => ({
+          ...row,
+          full_name: row.profile?.full_name || "",
+          email: row.profile?.email || "",
+          status: row.profile?.status || "",
+        })),
+      })
     })
     return () => {
       active = false

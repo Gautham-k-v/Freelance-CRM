@@ -36,8 +36,16 @@ describe("design tokens", () => {
   })
 
   it("does not keep duplicated body hex colors after tokenization", () => {
-    const body = css.split("*,", 2)[1]
+    const body = css.slice(css.indexOf("*,"))
     expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
+  })
+
+  it("styles meeting, team, and filter controls with the shared field system", () => {
+    expect(css).toContain(".meeting-settings select")
+    expect(css).toContain(".meeting-schedule input")
+    expect(css).toContain(".team-list select")
+    expect(css).toContain(".filter input")
+    expect(css).toContain("--media-tile:")
   })
 
   it("keeps admin dashboard stats in a single column on the narrowest phones", () => {

@@ -138,9 +138,11 @@ export default function RoleHomePage() {
                   <label htmlFor="task-note">Note</label>
                   <textarea id="task-note" value={note} onChange={(event) => setNote(event.target.value)} />
                 </div>
-                <PrimaryButton type="submit" disabled={busy}>
-                  Save status
-                </PrimaryButton>
+                <div className="form-actions">
+                  <PrimaryButton type="submit" disabled={busy}>
+                    Save status
+                  </PrimaryButton>
+                </div>
               </form>
               <ProjectUpdateForm projectRef={selected.id} onSaved={() => setRefreshKey((value) => value + 1)} />
               <ProjectChat projectRef={selected.id} />

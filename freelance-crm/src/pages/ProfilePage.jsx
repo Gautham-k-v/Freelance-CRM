@@ -16,7 +16,7 @@ export default function ProfilePage() {
       <section className="card card-pad profile-hero">
         <span className="avatar lg">{initials(name)}</span>
         <div className="profile-ident">
-          <h1>{name}</h1>
+          <p className="profile-name">{name}</p>
           <p>{profile?.email}</p>
           <p>{roleLabel(profile?.role)}</p>
         </div>

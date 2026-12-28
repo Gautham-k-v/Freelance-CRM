@@ -50,12 +50,10 @@ export default function Sidebar({ open = false, onNavigate }) {
             })}
           </div>
         ))}
-        {isAdmin || isClient || isEmployer ? (
-          <button type="button" className="nav-link sign-out" onClick={logout}>
-            <IconLogout />
-            <span>Logout</span>
-          </button>
-        ) : null}
+        <button type="button" className="nav-link sign-out" onClick={logout}>
+          <IconLogout />
+          <span>Logout</span>
+        </button>
       </nav>
       <NavLink
         to={isAdmin ? "/profile" : isClient ? "/portal/profile" : isEmployer ? "/company" : "/settings"}

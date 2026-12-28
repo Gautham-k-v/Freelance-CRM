@@ -50,6 +50,7 @@
   --overlay: rgba(17, 24, 39, 0.4);
   --media-canvas: #111827;
   --media-canvas-text: #f9fafb;
+  --media-tile: #0b1220;
   --disabled-opacity: 0.55;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 2px rgba(16, 24, 40, 0.05);
   --shadow-md: 0 18px 40px rgba(16, 24, 40, 0.16);
@@ -348,7 +349,8 @@ img {
 }
 
 .page-header h1,
-.profile-ident h1 {
+.profile-ident h1,
+.profile-name {
   font-size: var(--font-size-xl);
   line-height: var(--line-tight);
   letter-spacing: -0.03em;
@@ -618,9 +620,15 @@ img {
 
 .search input,
 .filter select,
+.filter input,
 .field input,
 .field select,
-.field textarea {
+.field textarea,
+.team-list select,
+.meeting-prejoin-devices select,
+.meeting-settings select,
+.meeting-schedule input,
+.meeting-schedule textarea {
   width: 100%;
   border: 1px solid var(--border-strong);
   background: var(--surface);
@@ -653,16 +661,22 @@ img {
 }
 
 .filter select,
-.field select {
+.field select,
+.team-list select,
+.meeting-prejoin-devices select,
+.meeting-settings select {
   appearance: none;
   padding: 0 36px 0 12px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23616b78' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 10px center;
 }
 
 .field input,
-.field textarea {
+.field textarea,
+.filter input,
+.meeting-schedule input,
+.meeting-schedule textarea {
   padding: 10px 12px;
 }
 
@@ -673,9 +687,15 @@ img {
 
 .search input:focus,
 .filter select:focus,
+.filter input:focus,
 .field input:focus,
 .field select:focus,
-.field textarea:focus {
+.field textarea:focus,
+.team-list select:focus,
+.meeting-prejoin-devices select:focus,
+.meeting-settings select:focus,
+.meeting-schedule input:focus,
+.meeting-schedule textarea:focus {
   border-color: var(--indigo);
   box-shadow: 0 0 0 3px var(--focus-ring);
   outline: none;
@@ -1310,8 +1330,18 @@ img {
   min-width: 0;
 }
 
-.profile-ident h1 {
+.profile-ident h1,
+.profile-ident .profile-name {
   overflow-wrap: anywhere;
+}
+
+.profile-ident .profile-name {
+  margin-top: 0;
+  color: var(--text);
+  font-size: var(--font-size-xl);
+  line-height: var(--line-tight);
+  letter-spacing: -0.03em;
+  font-weight: var(--font-weight-semibold);
 }
 
 .detail-list {
@@ -1620,7 +1650,8 @@ img {
   }
 
   .page-header h1,
-  .profile-ident h1 {
+  .profile-ident h1,
+  .profile-ident .profile-name {
     font-size: 28px;
   }
 
@@ -2105,6 +2136,16 @@ button.record-card.is-selected {
 .team-list div {
   display: grid;
   min-width: 0;
+}
+
+.team-list select {
+  width: auto;
+  min-width: 148px;
+}
+
+.meeting-schedule textarea {
+  min-height: 96px;
+  resize: vertical;
 }
 
 @media (max-width: 640px) {
@@ -3639,7 +3680,7 @@ a.record-card {
 .meeting-tile {
   position: relative;
   min-height: 0;
-  background: #0b1220;
+  background: var(--media-tile);
   border-radius: var(--radius-sm);
   overflow: hidden;
   display: grid;
@@ -3830,6 +3871,19 @@ a.record-card {
   display: grid;
   gap: 8px;
   margin-top: 12px;
+}
+
+.meeting-schedule label,
+.meeting-prejoin-devices label,
+.meeting-settings label {
+  display: grid;
+  gap: 6px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.period-cell {
+  white-space: nowrap;
 }
 
 .meeting-error {
