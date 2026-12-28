@@ -2686,9 +2686,27 @@ a.record-card {
   border-left: 3px solid var(--border);
 }
 
+.messaging-thread .chat-composer {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.messaging-attach {
+  grid-column: 1 / -1;
+  max-width: 100%;
+  min-width: 0;
+}
+
 .messaging-attach input {
   display: block;
   margin-top: 6px;
+  max-width: 100%;
+  width: 100%;
+}
+
+.messaging-thread-head h2,
+.messaging-inbox strong,
+.bubble p {
+  overflow-wrap: anywhere;
 }
 
 .messaging-people ul {
