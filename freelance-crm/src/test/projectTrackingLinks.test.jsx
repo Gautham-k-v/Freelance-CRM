@@ -227,6 +227,7 @@ describe("administrator tracking link management", () => {
     render(<ProjectTrackingPanel projectId={9} />)
     await user.click(await screen.findByRole("button", { name: "Rotate link" }))
     expect(await screen.findByText("A new link will be generated and must be shared with the intended recipient again.")).toBeInTheDocument()
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true)
     await user.click(screen.getByRole("button", { name: "Cancel" }))
     expect(rotateProjectTrackingLink).not.toHaveBeenCalled()
     await user.click(screen.getByRole("button", { name: "Rotate link" }))

@@ -15,8 +15,16 @@ export default function Modal({ title, subtitle, onClose, children, wide = false
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
     const node = dialogRef.current
-    const field = node?.querySelector("input, select, textarea")
-    field?.focus()
+    const field = node?.querySelector("input:not([disabled]), select:not([disabled]), textarea:not([disabled])")
+    if (field instanceof HTMLElement) {
+      field.focus()
+    } else {
+      const firstControl = node?.querySelector(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )
+      if (firstControl instanceof HTMLElement) firstControl.focus()
+      else if (node instanceof HTMLElement) node.focus()
+    }
 
     function onKeyDown(event) {
       if (event.key === "Escape") onCloseRef.current()
@@ -37,6 +45,7 @@ export default function Modal({ title, subtitle, onClose, children, wide = false
         role="dialog"
         aria-modal="true"
         aria-labelledby="modal-title"
+        tabIndex={-1}
         ref={dialogRef}
         onMouseDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
