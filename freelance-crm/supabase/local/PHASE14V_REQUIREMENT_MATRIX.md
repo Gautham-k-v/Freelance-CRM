@@ -29,6 +29,27 @@ Created before visual corrections. Source inspection is not counted as browser a
 
 Before-state total: 7.0 / 16 = 43.75%.
 
+## After confirmed corrections
+
+| ID | Requirement | After | Evidence |
+| --- | --- | --- | --- |
+| V-01 | Route inventory | 1 | 53 unique path patterns inventoried |
+| V-02 | Source scan for raw controls | 1 | Source scan plus browser confirmation |
+| V-03 | Button standardization | 1 | Shared variants retained; stretched desktop form actions corrected |
+| V-04 | Form standardization | 1 | Meeting, team, schedule, and month-filter controls now use shared field styles |
+| V-05 | Layout and typography | 1 | Profile page now has one `h1` |
+| V-06 | Tables and lists | 1 | Project and dashboard facts use readable labels; salary period no longer wraps mid-range |
+| V-07 | Cards and badges | 0.5 | Existing cards retained; dashboard recent clients now show names |
+| V-08 | Dialogs and menus | 1 | Add-client dialog and meeting pre-join reviewed |
+| V-09 | Feedback states | 0.5 | Shared empty and error states observed; no new feedback system added |
+| V-10 | Navigation shells | 1 | Developer sidebar Logout restored |
+| V-11 | Messaging and meetings | 1 | 14P surfaces retained; remaining control styling corrected |
+| V-12 | Responsive acceptance | 0.5 | Representative 1440 and 375 review completed; full six-width matrix still needs final recording |
+| V-13 | Accessibility acceptance | 0.5 | Token and control checks updated; full axe pass pending final regression |
+| V-14 | Design-system enforcement | 0.5 | Usage document and Cursor rule drafted |
+| V-15 | Functional and security preservation | 0.5 | Visual-only source changes; full regression pending |
+| V-16 | Git delivery | 0.5 | Specification and visual corrections pushed; final evidence pending |
+
 ## Counts at matrix creation
 
 - Unique implemented path patterns inventoried: 53
