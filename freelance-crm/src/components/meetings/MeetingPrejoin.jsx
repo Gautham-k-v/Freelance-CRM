@@ -14,6 +14,7 @@ export default function MeetingPrejoin({
   const streamRef = useRef(null)
   const [cameraOff, setCameraOff] = useState(audioOnly || mediaMode === "audio")
   const [muted, setMuted] = useState(false)
+  const [previewEnabled, setPreviewEnabled] = useState(false)
   const [devices, setDevices] = useState({ audioinput: [], videoinput: [] })
   const [selected, setSelected] = useState({ audioinput: "", videoinput: "" })
   const [error, setError] = useState("")
@@ -23,6 +24,7 @@ export default function MeetingPrejoin({
     let cancelled = false
 
     async function startPreview() {
+      if (!previewEnabled) return
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: selected.audioinput ? { deviceId: { exact: selected.audioinput } } : true,
@@ -63,7 +65,7 @@ export default function MeetingPrejoin({
       streamRef.current?.getTracks().forEach((track) => track.stop())
       streamRef.current = null
     }
-  }, [cameraOff, selected.audioinput, selected.videoinput, wantsVideo])
+  }, [cameraOff, previewEnabled, selected.audioinput, selected.videoinput, wantsVideo])
 
   useEffect(() => {
     streamRef.current?.getAudioTracks().forEach((track) => {
@@ -81,15 +83,18 @@ export default function MeetingPrejoin({
     <section className="meeting-prejoin" aria-labelledby="meeting-prejoin-title">
       <header>
         <h2 id="meeting-prejoin-title">{title || "Join meeting"}</h2>
-        <p>Preview stays on this device. Media is not published until you join.</p>
+        <p>Camera and microphone stay off until you start a preview. Media is not published until you join.</p>
       </header>
       <div className="meeting-prejoin-preview">
-        {wantsVideo && !cameraOff ? (
+        {previewEnabled && wantsVideo && !cameraOff ? (
           <video ref={videoRef} muted playsInline autoPlay aria-label="Camera preview" />
         ) : (
           <div className="meeting-avatar-fallback" aria-hidden="true">{initials(displayName)}</div>
         )}
       </div>
+      {!previewEnabled ? (
+        <Button variant="secondary" onClick={() => setPreviewEnabled(true)}>Start preview</Button>
+      ) : null}
       {error ? <p className="meeting-error" role="alert">{error}</p> : null}
       <div className="meeting-prejoin-controls">
         <Button variant="secondary" aria-pressed={muted} onClick={() => setMuted((value) => !value)}>

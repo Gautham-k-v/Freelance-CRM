@@ -69,6 +69,7 @@ export default function MeetingPanel({ conversation, userId }) {
   const [notice, setNotice] = useState("")
   const [waitingSelf, setWaitingSelf] = useState(false)
   const [invitees, setInvitees] = useState([])
+  const [people, setPeople] = useState([])
   const [selectedInvitees, setSelectedInvitees] = useState([])
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState("")
@@ -83,8 +84,9 @@ export default function MeetingPanel({ conversation, userId }) {
       return
     }
     setMeetings(result.meetings)
-    const people = await listConversationParticipants(conversation.conversation_id)
-    setInvitees((people.rows || []).filter((person) => person.user_id !== userId))
+    const listed = await listConversationParticipants(conversation.conversation_id)
+    setPeople(listed.rows || [])
+    setInvitees((listed.rows || []).filter((person) => person.user_id !== userId))
     if (conversation.kind === "direct") {
       const history = await listCallHistory(conversation.conversation_id)
       setCalls(history.calls)
@@ -123,6 +125,11 @@ export default function MeetingPanel({ conversation, userId }) {
   const upcoming = meetings.filter((item) => item.status === "scheduled")
   const history = meetings.filter((item) => item.status === "completed" || item.status === "cancelled")
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+
+  function organizerName(hostUserId) {
+    if (hostUserId === userId) return "You"
+    return people.find((person) => person.user_id === hostUserId)?.full_name || "Organizer"
+  }
 
   async function joinOpen(meeting) {
     const joined = await joinMeeting(meeting.id)
@@ -260,9 +267,10 @@ export default function MeetingPanel({ conversation, userId }) {
                 <article className="meeting-card">
                   <strong>{item.title}</strong>
                   <span>Scheduled meeting</span>
+                  <span>Organizer {organizerName(item.host_user_id)}</span>
                   {item.scheduled_start ? <time dateTime={item.scheduled_start}>{formatWhen(item.scheduled_start)}</time> : null}
                   {item.scheduled_start && item.scheduled_end ? <span>{durationLabel(item.scheduled_start, item.scheduled_end)}</span> : null}
-                  {invitation ? <span>Invitation {invitation.status}</span> : null}
+                  {invitation ? <span>Invitation {invitation.status}</span> : <span>Invitation not required</span>}
                   <div className="meeting-card-actions">
                     <Button size="sm" onClick={() => joinOpen(item)}>Join</Button>
                     {item.host_user_id === userId ? (
@@ -323,12 +331,13 @@ export default function MeetingPanel({ conversation, userId }) {
           }
           return (
             <li key={item.id}>
-              <article className={`meeting-card ${item.status === "cancelled" ? "is-missed" : "is-complete"}`}>
-                <strong>{item.title || "Meeting"}</strong>
-                <span>{item.status === "cancelled" ? "Cancelled meeting" : "Completed meeting"}</span>
-                {item.scheduled_start ? <time dateTime={item.scheduled_start}>{formatWhen(item.scheduled_start)}</time> : null}
-                {item.started_at && item.ended_at ? <span>{durationLabel(item.started_at, item.ended_at)}</span> : null}
-              </article>
+                <article className={`meeting-card ${item.status === "cancelled" ? "is-missed" : "is-complete"}`}>
+                  <strong>{item.title || "Meeting"}</strong>
+                  <span>{item.status === "cancelled" ? "Cancelled meeting" : "Completed meeting"}</span>
+                  <span>Organizer {organizerName(item.host_user_id)}</span>
+                  {item.started_at || item.scheduled_start ? <time dateTime={item.started_at || item.scheduled_start}>{formatWhen(item.started_at || item.scheduled_start)}</time> : null}
+                  {item.started_at && item.ended_at ? <span>{durationLabel(item.started_at, item.ended_at)}</span> : null}
+                </article>
             </li>
           )
         })}

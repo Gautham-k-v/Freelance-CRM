@@ -114,13 +114,14 @@ export default function MeetingStage({
   const [mediaPeople, setMediaPeople] = useState([])
   const [chatCount, setChatCount] = useState(0)
   const [seenChatCount, setSeenChatCount] = useState(0)
+  const loadPeopleRef = useRef(async () => {})
   const sinkSupported = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
 
   const status = qualityLabel(connectionState, quality)
   const isHost = meeting?.host_user_id === userId
   const isCohost = meeting?.cohost_user_id === userId
   const canModerate = isHost || isCohost
-  const canShare = meeting?.screen_share_policy !== "host_only" || canModerate
+  const canShare = mediaMode !== "audio" && (meeting?.screen_share_policy !== "host_only" || canModerate)
   const labelByIdentity = useMemo(() => {
     const next = {}
     for (const person of labels) {
@@ -164,8 +165,9 @@ export default function MeetingStage({
       if (peopleResult.ok) setParticipants(peopleResult.participants)
       if (labelResult.ok) setLabels(labelResult.participants)
     }
+    loadPeopleRef.current = loadPeople
     loadPeople()
-    const timer = window.setInterval(loadPeople, 4000)
+    const timer = window.setInterval(loadPeople, 2000)
     return () => {
       cancelled = true
       window.clearInterval(timer)
@@ -224,8 +226,14 @@ export default function MeetingStage({
       room.on(livekit.RoomEvent.TrackUnmuted, refreshMedia)
       room.on(livekit.RoomEvent.TrackPublished, refreshMedia)
       room.on(livekit.RoomEvent.TrackUnpublished, refreshMedia)
-      room.on(livekit.RoomEvent.ParticipantConnected, refreshMedia)
-      room.on(livekit.RoomEvent.ParticipantDisconnected, refreshMedia)
+      room.on(livekit.RoomEvent.ParticipantConnected, () => {
+        refreshMedia()
+        loadPeopleRef.current()
+      })
+      room.on(livekit.RoomEvent.ParticipantDisconnected, () => {
+        refreshMedia()
+        loadPeopleRef.current()
+      })
       room.on(livekit.RoomEvent.LocalTrackPublished, refreshMedia)
       room.on(livekit.RoomEvent.LocalTrackUnpublished, (publication) => {
         if (publication.source === livekit.Track.Source.ScreenShare) setSharing(false)
@@ -480,7 +488,7 @@ export default function MeetingStage({
         <div ref={audioSinkRef} className="meeting-audio-sink" hidden />
       </div>
       {peopleOpen ? (
-        <aside className="meeting-side" aria-label="Participants">
+        <section className="meeting-side" aria-label="Participants">
           <header className="meeting-panel-head">
             <h3>Participants</h3>
             <Button size="sm" variant="secondary" onClick={() => { setShowPeople(false); setPeopleClosed(true) }}>Close participants</Button>
@@ -508,8 +516,8 @@ export default function MeetingStage({
                   </span>
                   {canModerate && person.admission_state === "waiting" ? (
                     <span className="meeting-side-actions">
-                      <Button size="sm" onClick={() => admitMeetingParticipant(meetingId, person.user_id)}>Admit</Button>
-                      <Button size="sm" variant="secondary" onClick={() => rejectMeetingParticipant(meetingId, person.user_id)}>Reject</Button>
+                      <Button size="sm" onClick={() => admitMeetingParticipant(meetingId, person.user_id).then(() => loadPeopleRef.current())}>Admit</Button>
+                      <Button size="sm" variant="secondary" onClick={() => rejectMeetingParticipant(meetingId, person.user_id).then(() => loadPeopleRef.current())}>Reject</Button>
                     </span>
                   ) : null}
                   {canModerate && person.user_id !== meeting?.host_user_id && person.admission_state !== "waiting" ? (
@@ -524,7 +532,7 @@ export default function MeetingStage({
                             </Button>
                           </>
                         ) : null}
-                        <Button size="sm" variant="danger" onClick={() => removeMeetingParticipant(meetingId, person.user_id)}>Remove</Button>
+                        <Button size="sm" variant="danger" onClick={() => removeMeetingParticipant(meetingId, person.user_id).then(() => loadPeopleRef.current())}>Remove</Button>
                       </span>
                     </details>
                   ) : null}
@@ -532,7 +540,7 @@ export default function MeetingStage({
               )
             })}
           </ul>
-        </aside>
+        </section>
       ) : null}
       {conversationId ? (
         <div hidden={!showChat} className={showChat ? "meeting-chat-slot" : "meeting-chat-slot is-closed"}>
@@ -557,7 +565,7 @@ export default function MeetingStage({
             <span>{cameraOff ? "Turn camera on" : "Turn camera off"}</span>
           </button>
         ) : null}
-        {canShare ? (
+        {mediaMode === "audio" ? null : canShare ? (
           <button type="button" className={sharing ? "meeting-control is-active" : "meeting-control"} onClick={toggleShare} aria-label={sharing ? "Stop sharing" : "Share screen"}>
             <IconScreenShare />
             <span>{sharing ? "Stop sharing" : "Share screen"}</span>

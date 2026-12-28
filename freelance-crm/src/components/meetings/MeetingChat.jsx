@@ -72,7 +72,7 @@ export default function MeetingChat({ conversationId, userId, onCount }) {
   }
 
   return (
-    <aside className="meeting-chat" aria-label="Conversation chat">
+    <section className="meeting-chat" aria-label="Conversation chat">
       <header className="meeting-panel-head">
         <h3>Chat</h3>
         <p>Messages stay in the associated conversation.</p>
@@ -81,11 +81,21 @@ export default function MeetingChat({ conversationId, userId, onCount }) {
       {error ? <p role="alert">{error}</p> : null}
       <div className="meeting-chat-log">
         {status === "ready" && messages.length === 0 ? <p>No messages in this conversation yet.</p> : null}
-        {messages.map((item) => (
-          <article key={item.id} className={item.author_id === userId ? "bubble mine" : "bubble"}>
-            <p>{item.deleted_at ? "This message was deleted." : item.body}</p>
-          </article>
-        ))}
+        {messages.map((item, index) => {
+          const previous = messages[index - 1]
+          const grouped = Boolean(previous && previous.author_id === item.author_id && !item.reply_to_id)
+          return (
+            <article key={item.id} className={`${item.author_id === userId ? "bubble mine" : "bubble"}${grouped ? " is-grouped" : ""}`}>
+              {grouped ? null : (
+                <header>
+                  <strong>{item.author_id === userId ? "You" : (item.author_name || "Participant")}</strong>
+                  {item.created_at ? <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleTimeString()}</time> : null}
+                </header>
+              )}
+              <p>{item.deleted_at ? "This message was deleted." : item.body}</p>
+            </article>
+          )
+        })}
       </div>
       <form className="meeting-chat-composer" onSubmit={submit}>
         <label className="sr-only" htmlFor="meeting-chat-draft">Message</label>
@@ -97,6 +107,6 @@ export default function MeetingChat({ conversationId, userId, onCount }) {
         />
         <Button type="submit" size="sm">Send</Button>
       </form>
-    </aside>
+    </section>
   )
 }

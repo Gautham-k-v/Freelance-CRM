@@ -1344,7 +1344,7 @@ img {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 50;
+  z-index: 120;
   background: var(--overlay);
   display: flex;
   align-items: center;
@@ -2507,6 +2507,14 @@ button.record-card.is-selected {
   flex-direction: row-reverse;
 }
 
+.bubble.is-grouped header {
+  display: none;
+}
+
+.messaging-log-item:has(.bubble.is-grouped) {
+  margin-top: -6px;
+}
+
 .bubble header {
   display: flex;
   gap: 8px;
@@ -3433,13 +3441,14 @@ a.record-card {
 }
 
 .meeting-prejoin {
-  inset: 72px 16px 16px;
+  inset: 0;
   display: grid;
   gap: 16px;
   align-content: start;
   padding: 20px;
   overflow: auto;
-  border-radius: var(--radius);
+  border: 0;
+  border-radius: 0;
 }
 
 .meeting-prejoin-preview {
@@ -3603,7 +3612,7 @@ a.record-card {
 .meeting-canvas {
   background: var(--media-canvas);
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   position: relative;
   z-index: 0;
   padding: 12px;
@@ -3613,7 +3622,9 @@ a.record-card {
   display: grid;
   gap: 8px;
   height: 100%;
-  min-height: 240px;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+  overflow: auto;
 }
 
 .meeting-grid[data-count="1"] { grid-template-columns: 1fr; }
@@ -3627,7 +3638,7 @@ a.record-card {
 
 .meeting-tile {
   position: relative;
-  min-height: 140px;
+  min-height: 0;
   background: #0b1220;
   border-radius: var(--radius-sm);
   overflow: hidden;
@@ -3890,6 +3901,15 @@ a.record-card {
   .meeting-grid[data-count="7"],
   .meeting-grid[data-count="8"] {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .meeting-tile {
+    min-height: 112px;
+  }
+
+  .meeting-tile-meta strong,
+  .meeting-tile-meta span {
+    overflow-wrap: anywhere;
   }
 
   .meeting-control span,

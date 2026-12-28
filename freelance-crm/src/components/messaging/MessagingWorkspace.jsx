@@ -128,12 +128,17 @@ export default function MessagingWorkspace() {
     }
   }, [])
 
+  const selectedConversationId = inbox.find((item) => item.conversation_id === selectedId)?.conversation_id || ""
+
   useEffect(() => {
     const conversation = inbox.find((item) => item.conversation_id === selectedId)
     if (!conversation) return undefined
     let active = true
     async function loadThread() {
       setThreadLoading(true)
+      setMessages([])
+      setAttachments([])
+      setReceipts({})
       const result = await loadMessages(conversation.conversation_id)
       if (!active) return
       setThreadLoading(false)
@@ -220,7 +225,7 @@ export default function MessagingWorkspace() {
       liveRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- inbox is read only to resolve the selected conversation
-  }, [selectedId, userId])
+  }, [selectedId, selectedConversationId, userId])
 
   useEffect(() => {
     if (!composerOpen) return undefined
@@ -561,10 +566,17 @@ export default function MessagingWorkspace() {
                 const files = attachments.filter((file) => file.project_message_id === item.id || file.conversation_message_id === item.id)
                 const previous = messages[index - 1]
                 const showDay = dayLabel(item.created_at) && dayLabel(item.created_at) !== dayLabel(previous?.created_at)
+                const grouped = Boolean(
+                  previous
+                  && previous.author_id === item.author_id
+                  && !showDay
+                  && !item.reply_to_id
+                  && !previous.deleted_at
+                )
                 return (
                   <div key={item.id} className="messaging-log-item">
                   {showDay ? <p className="messaging-day">{dayLabel(item.created_at)}</p> : null}
-                  <article className={mine ? "bubble mine" : "bubble"}>
+                  <article className={`${mine ? "bubble mine" : "bubble"}${grouped ? " is-grouped" : ""}`}>
                     <div>
                       <header>
                         <strong>{authorName(item, mine)}</strong>
