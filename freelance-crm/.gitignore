@@ -18,6 +18,8 @@ dist-ssr
 !.env.example
 !.env.local.example
 !supabase/functions/.env.local.example
+supabase/local/livekit.local.yaml
+supabase/local/livekit.local.env
 
 # Editor directories and files
 .vscode/*

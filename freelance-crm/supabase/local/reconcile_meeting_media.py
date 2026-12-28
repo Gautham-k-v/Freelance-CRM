@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Retry pending LiveKit administration commands for working-local.
+
+Reads gitignored local secrets. Does not print tokens, keys, or meeting titles.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+ENV_PATH = ROOT / "supabase" / "local" / "livekit.local.env"
+FUNCTIONS_ENV = ROOT / "supabase" / "functions" / ".env.local"
+
+
+def load_env(path: Path) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not path.exists():
+        return values
+    for line in path.read_text().splitlines():
+        trimmed = line.strip()
+        if not trimmed or trimmed.startswith("#") or "=" not in trimmed:
+            continue
+        key, value = trimmed.split("=", 1)
+        values[key] = value
+    return values
+
+
+def b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def livekit_admin_token(api_key: str, api_secret: str, room: str) -> str:
+    header = b64url(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+    now = int(time.time())
+    payload = b64url(json.dumps({
+        "iss": api_key,
+        "nbf": now - 10,
+        "exp": now + 60,
+        "video": {"roomAdmin": True, "roomCreate": True, "roomList": True, "room": room},
+    }, separators=(",", ":")).encode())
+    signature = b64url(hmac.new(api_secret.encode(), f"{header}.{payload}".encode(), hashlib.sha256).digest())
+    return f"{header}.{payload}.{signature}"
+
+
+def request_json(url: str, payload: dict | None, headers: dict[str, str]) -> object:
+    body = None if payload is None else json.dumps(payload).encode()
+    req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    with urllib.request.urlopen(req, timeout=10) as response:
+        raw = response.read().decode()
+        return json.loads(raw) if raw else {}
+
+
+def main() -> int:
+    livekit = load_env(ENV_PATH)
+    functions = load_env(FUNCTIONS_ENV)
+    supabase_url = functions.get("SUPABASE_URL", "http://127.0.0.1:54321")
+    service_key = functions.get("SUPABASE_SERVICE_ROLE_KEY", "")
+    livekit_url = livekit.get("LIVEKIT_URL", "http://127.0.0.1:7880").rstrip("/")
+    api_key = livekit.get("LIVEKIT_API_KEY", "")
+    api_secret = livekit.get("LIVEKIT_API_SECRET", "")
+    if not service_key or not api_key or not api_secret:
+        raise SystemExit("Local meeting media reconciliation is not configured.")
+
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/json",
+    }
+    pending = request_json(
+        f"{supabase_url}/rest/v1/rpc/list_pending_meeting_media_commands",
+        {"p_limit": 20},
+        headers,
+    )
+    if not isinstance(pending, list):
+        pending = []
+
+    confirmed = 0
+    failed = 0
+    for command in pending:
+        command_id = command.get("id")
+        room = command.get("room_name")
+        command_type = command.get("command_type")
+        identity = command.get("target_identity")
+        if not command_id or not room:
+            continue
+        request_json(
+            f"{supabase_url}/rest/v1/rpc/mark_meeting_media_command",
+            {"p_command_id": command_id, "p_status": "pending", "p_error": None},
+            headers,
+        )
+        try:
+            admin_headers = {
+                "Authorization": f"Bearer {livekit_admin_token(api_key, api_secret, room)}",
+                "Content-Type": "application/json",
+            }
+            if command_type == "delete_room":
+                request_json(f"{livekit_url}/twirp/livekit.RoomService/DeleteRoom", {"room": room}, admin_headers)
+            elif command_type == "remove_participant" and identity:
+                request_json(
+                    f"{livekit_url}/twirp/livekit.RoomService/RemoveParticipant",
+                    {"room": room, "identity": identity},
+                    admin_headers,
+                )
+            else:
+                raise RuntimeError("unsupported command")
+            request_json(
+                f"{supabase_url}/rest/v1/rpc/mark_meeting_media_command",
+                {"p_command_id": command_id, "p_status": "confirmed", "p_error": None},
+                headers,
+            )
+            confirmed += 1
+        except (urllib.error.URLError, urllib.error.HTTPError, RuntimeError, TimeoutError):
+            request_json(
+                f"{supabase_url}/rest/v1/rpc/mark_meeting_media_command",
+                {"p_command_id": command_id, "p_status": "failed", "p_error": "Media administration failed."},
+                headers,
+            )
+            failed += 1
+
+    print(f"confirmed={confirmed} failed={failed} examined={len(pending)}")
+    return 0 if failed == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

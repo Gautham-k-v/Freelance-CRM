@@ -97,3 +97,6 @@ verify_jwt = false
 
 [functions.read-project-tracking]
 verify_jwt = false
+
+[functions.livekit-webhook]
+verify_jwt = false
