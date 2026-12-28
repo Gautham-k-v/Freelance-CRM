@@ -50,6 +50,10 @@ A temporary LiveKit administration failure left removal pending, retried, and la
 
 Genuine connected layouts were captured for 1 through 8 participants, including desktop and mobile. Presenter layout, waiting room, pre-join, incoming and outgoing calls, voice call, meeting chat, invitation cards, history, and messaging were captured with fixture names.
 
+Chat-state evidence includes empty, loading, error, edited, deleted, reply, received, unread, typing, upload progress, attachment download, failed send, and retry. Typing indicators previously failed because `publish_messaging_typing` was invoked without executing the lazy Supabase request. That publish now runs, and the received indicator was captured.
+
+Call-history evidence includes incoming and outgoing voice and video, declined, cancelled, missed, and completed calls. Meeting cards include scheduled, active, completed, and cancelled meetings.
+
 Pre-join privacy: `getUserMedia` count was 0 before Start preview and 1 after explicit preview.
 
 axe-core reported no violations on messaging, pre-join, active meeting, waiting room, participant panel, and scheduling. VoiceOver and NVDA remain deferred.
@@ -60,8 +64,6 @@ Opening chat and participant panels left the meeting connected.
 
 - Physical camera, microphone, speaker, and screen capture are unverified.
 - Residual media-token reuse remains bounded by the 60-second join TTL.
-- Some chat states such as attachments, failed send, and typing were not recaptured in this final pass.
-- Not every call outcome was recaptured.
 - Hosted production is not activated.
 - PR `#9` remains unmerged pending separate authorization.
 

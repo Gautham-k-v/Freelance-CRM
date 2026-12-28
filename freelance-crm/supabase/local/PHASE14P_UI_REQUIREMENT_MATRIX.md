@@ -23,12 +23,12 @@ Before-state total: 10.5 / 24 = 43.75%. See the visual audit for the original fi
 | UI-09 | Mobile More menu for secondary controls | 1 | 375px meeting screenshot shows essential icon controls and More |
 | UI-10 | Pre-join preview without publishing or token issue | 1 | Pre-join screenshot shows local preview and Join meeting |
 | UI-11 | Incoming call identity and accessible ringing state | 1 | Incoming dialog shows caller name, avatar, and video designation |
-| UI-12 | Outgoing calling, ringing, cancel, and outcome feedback | 0.5 | Outgoing dialog shows recipient and ringing; not every outcome was recaptured |
+| UI-12 | Outgoing calling, ringing, cancel, and outcome feedback | 1 | Outgoing and incoming voice and video dialogs captured; cancel, decline, miss, and complete outcomes recorded |
 | UI-13 | Presenter-focused screen share with thumbnail strip | 1 | Presenter canvas, thumbnail strip, and headed remote frames captured |
-| UI-14 | Messaging sidebar, header, bubbles, composer | 0.5 | Live fixture messages, grouping, reply quotes, and long URLs captured; attachments, failed send, and typing were not recaptured |
+| UI-14 | Messaging sidebar, header, bubbles, composer | 1 | Fixture empty, loading, error, edited, deleted, reply, received, typing, attachment, upload, failed-send, and retry states captured |
 | UI-15 | Meeting chat reuses authorized conversation | 1 | Meeting chat still uses inbox and conversation message APIs |
 | UI-16 | Participant panel with moderation overflow | 1 | Eight-person participant panel captured with names, roles, and moderation |
-| UI-17 | Call and meeting history distinctions | 0.5 | Completed meeting history captured with organizer, date, and duration; not every call outcome was recaptured |
+| UI-17 | Call and meeting history distinctions | 1 | Incoming and outgoing call outcomes plus scheduled, active, completed, and cancelled meeting cards captured |
 | UI-18 | Invitation cards with authorized actions | 1 | Scheduled invitation cards show organizer, time, duration, status, and authorized actions |
 | UI-19 | Schedule form, upcoming list, waiting room | 1 | Waiting-room screenshot shows admission status and cancel request |
 | UI-20 | Responsive 1920–320 and four roles | 0.5 | Four-role entry and six viewports passed without document overflow; not every meeting surface was recaptured at every width |
@@ -37,6 +37,6 @@ Before-state total: 10.5 / 24 = 43.75%. See the visual audit for the original fi
 | UI-23 | Original-data preservation and disposable fixtures | 1 | After testing: 8 users, 1 preserved completed original meeting, 0 fixtures, original notifications retained, 2 conversations, 2 project messages |
 | UI-24 | Security and media authorization unchanged | 1 | Label, runtime, revocation, and media suites rerun after the UI corrections |
 
-After-state total after 14P-FINAL: 21.5 / 24 = 89.58%. Previous 14P-UI after-state was 18.5 / 24.
+After-state total after 14P-FINAL: 23 / 24 = 95.83%. Previous 14P-UI after-state was 18.5 / 24.
 
 Source completion is higher than genuine browser evidence. Accessibility remains partial. Physical camera and microphone remain unverified.
