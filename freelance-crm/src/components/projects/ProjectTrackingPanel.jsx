@@ -100,6 +100,9 @@ export default function ProjectTrackingPanel({ projectId }) {
   const linkLock = useRef(false)
   const projectIdRef = useRef(projectId)
   const authorizedRef = useRef(authorized)
+  const expectedUpdatedAtRef = useRef(null)
+  const draftRef = useRef(draft)
+  const savedDraftRef = useRef(savedDraft)
   const dirty = !draftsEqual(draft, savedDraft)
   const busy = saving || sharingBusy || linkBusy
   const visibleIssuedUrl = authorized && issuedUrl && String(issuedProjectId) === String(projectId) ? issuedUrl : ""
@@ -134,9 +137,13 @@ export default function ProjectTrackingPanel({ projectId }) {
       return
     }
     const nextDraft = draftFromProfile(profileResult.profile)
+    const draftIsDirty = !draftsEqual(draftRef.current, savedDraftRef.current)
     setProfile(profileResult.profile)
     setSavedDraft(nextDraft)
     if (!preserveDraft) setDraft(nextDraft)
+    if (!preserveDraft || !draftIsDirty) {
+      expectedUpdatedAtRef.current = profileResult.profile.updated_at ?? null
+    }
     setLinks(linkResult.ok ? linkResult.links : [])
     setLoadError(linkResult.ok ? "" : linkResult.message)
     setLoadState("ready")
@@ -147,6 +154,11 @@ export default function ProjectTrackingPanel({ projectId }) {
     authorizedRef.current = authorized
     if (!authorized) issuedRequest.current += 1
   }, [projectId, authorized])
+
+  useEffect(() => {
+    draftRef.current = draft
+    savedDraftRef.current = savedDraft
+  }, [draft, savedDraft])
 
   useEffect(() => {
     let active = true
@@ -169,6 +181,7 @@ export default function ProjectTrackingPanel({ projectId }) {
       setProfile(profileResult.profile)
       setSavedDraft(nextDraft)
       setDraft(nextDraft)
+      expectedUpdatedAtRef.current = profileResult.profile.updated_at ?? null
       setLinks(linkResult.ok ? linkResult.links : [])
       setLoadError(linkResult.ok ? "" : linkResult.message)
       setLoadState("ready")
@@ -219,7 +232,7 @@ export default function ProjectTrackingPanel({ projectId }) {
       publicStatus: draft.publicStatus,
       showProgress: draft.showProgress,
       showDeadline: draft.showDeadline,
-    }, profile?.updated_at ?? null)
+    }, expectedUpdatedAtRef.current)
     if (openedProjectId !== projectIdRef.current) {
       savingLock.current = false
       setSaving(false)
