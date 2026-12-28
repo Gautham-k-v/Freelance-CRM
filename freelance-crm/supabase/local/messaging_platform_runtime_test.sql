@@ -265,9 +265,9 @@ begin
   where kind = 'project' and project_id = ids.project_id;
   perform pg_temp.restore_postgres();
   perform pg_temp.record_result(
-    7, 'employer_project_chat_still_closed', visible_count = 0,
-    'employer cannot read the project conversation yet',
-    'employer saw the project conversation before 14F'
+    7, 'employer_sees_owned_project_conversation', visible_count = 1,
+    'employer can read the owned project conversation',
+    'employer could not read the owned project conversation'
   );
 
   denied := false;
