@@ -527,24 +527,27 @@ export default function MessagingWorkspace() {
                     Start meeting
                   </button>
                 )}
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { archived: !selected.archived }).then(refreshInbox)}>
-                  {selected.archived ? "Unarchive" : "Archive"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { muted: !selected.muted }).then(refreshInbox)}>
-                  {selected.muted ? "Unmute" : "Mute"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { pinned: !selected.pinned }).then(refreshInbox)}>
-                  {selected.pinned ? "Unpin" : "Pin"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { markedUnread: true }).then(refreshInbox)}>
-                  Mark unread
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => markConversationRead(selected.conversation_id).then(refreshInbox)}>
-                  Mark read
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: true }).then(refreshInbox)}>
-                  Hide presence
-                </button>
+                <details className="messaging-more">
+                  <summary>Conversation information</summary>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { archived: !selected.archived }).then(refreshInbox)}>
+                    {selected.archived ? "Unarchive" : "Archive"}
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { muted: !selected.muted }).then(refreshInbox)}>
+                    {selected.muted ? "Unmute" : "Mute"}
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { pinned: !selected.pinned }).then(refreshInbox)}>
+                    {selected.pinned ? "Unpin" : "Pin"}
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { markedUnread: true }).then(refreshInbox)}>
+                    Mark unread
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => markConversationRead(selected.conversation_id).then(refreshInbox)}>
+                    Mark read
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: true }).then(refreshInbox)}>
+                    Hide presence
+                  </button>
+                </details>
               </div>
             </header>
             <MeetingPanel conversation={selected} userId={userId} />

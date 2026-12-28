@@ -24,6 +24,38 @@ function toLocalInput(value) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
+function formatWhen(value) {
+  return value ? new Date(value).toLocaleString() : ""
+}
+
+function durationLabel(start, end) {
+  if (!start || !end) return ""
+  const seconds = Math.max(0, Math.round((new Date(end) - new Date(start)) / 1000))
+  if (seconds < 60) return `${seconds}s`
+  return `${Math.round(seconds / 60)} min`
+}
+
+function callPresentation(item, userId) {
+  const incoming = item.callee_id === userId
+  const direction = incoming ? "Incoming" : "Outgoing"
+  const media = item.media_mode === "audio" ? "voice" : "video"
+  const outcomes = {
+    missed: "Missed",
+    declined: "Declined",
+    cancelled: "Cancelled",
+    ended: "Completed",
+    busy: "Busy",
+    failed: "Failed",
+    accepted: "Active",
+    ringing: "Ringing",
+  }
+  return {
+    title: `${direction} ${media} call`,
+    outcome: outcomes[item.status] || item.status,
+    tone: item.status === "missed" || item.status === "declined" ? "is-missed" : item.status === "ended" ? "is-complete" : "",
+  }
+}
+
 export default function MeetingPanel({ conversation, userId }) {
   const [meetings, setMeetings] = useState([])
   const [waiting, setWaiting] = useState([])
@@ -38,11 +70,18 @@ export default function MeetingPanel({ conversation, userId }) {
   const [waitingSelf, setWaitingSelf] = useState(false)
   const [invitees, setInvitees] = useState([])
   const [selectedInvitees, setSelectedInvitees] = useState([])
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [confirmCancel, setConfirmCancel] = useState("")
+  const [loading, setLoading] = useState(true)
 
   const refresh = useCallback(async () => {
     if (!conversation?.conversation_id) return
     const result = await listMeetings(conversation.conversation_id)
-    if (!result.ok) return
+    if (!result.ok) {
+      setNotice(result.error || "Meetings could not be loaded.")
+      setLoading(false)
+      return
+    }
     setMeetings(result.meetings)
     const people = await listConversationParticipants(conversation.conversation_id)
     setInvitees((people.rows || []).filter((person) => person.user_id !== userId))
@@ -53,9 +92,9 @@ export default function MeetingPanel({ conversation, userId }) {
     const open = result.meetings.find((item) => item.status === "waiting" || item.status === "active")
     const scheduled = result.meetings.find((item) => item.status === "scheduled")
     if (open) {
-      const people = await listWaitingParticipants(open.id)
-      setWaiting(people.participants.filter((item) => item.admission_state === "waiting"))
-      setWaitingSelf(people.participants.some((item) => item.user_id === userId && item.admission_state === "waiting"))
+      const waitingPeople = await listWaitingParticipants(open.id)
+      setWaiting(waitingPeople.participants.filter((item) => item.admission_state === "waiting"))
+      setWaitingSelf(waitingPeople.participants.some((item) => item.user_id === userId && item.admission_state === "waiting"))
     } else {
       setWaiting([])
       setWaitingSelf(false)
@@ -66,6 +105,7 @@ export default function MeetingPanel({ conversation, userId }) {
     } else {
       setInvitations([])
     }
+    setLoading(false)
   }, [conversation, userId])
 
   useEffect(() => {
@@ -107,17 +147,28 @@ export default function MeetingPanel({ conversation, userId }) {
 
   return (
     <section className="meeting-panel" aria-label="Meetings">
-      <h3>{conversation.kind === "direct" ? "Calls" : "Meetings"}</h3>
+      <div className="meeting-panel-toolbar">
+        <h3>{conversation.kind === "direct" ? "Calls" : "Meetings"}</h3>
+        {conversation.kind !== "direct" ? (
+          <Button size="sm" variant="secondary" onClick={() => setScheduleOpen((value) => !value)}>
+            {scheduleOpen ? "Hide schedule form" : "Schedule meeting"}
+          </Button>
+        ) : null}
+      </div>
+      {loading ? <p role="status">Loading meetings…</p> : null}
       {notice ? <p role="alert">{notice}</p> : null}
       {open && conversation.kind !== "direct" ? (
-        <div className="meeting-panel-row">
-          <p>{open.title || "Ongoing meeting"} · {open.status}{open.locked ? " · locked" : ""}</p>
+        <article className="meeting-card is-active">
+          <strong>{open.title || "Ongoing meeting"}</strong>
+          <span>{open.status}{open.locked ? " · locked" : ""}</span>
           <Button size="sm" onClick={() => joinOpen(open)}>Join meeting</Button>
-        </div>
+        </article>
       ) : null}
       {waitingSelf && open ? (
-        <div className="meeting-panel-row">
-          <p>Waiting for host admission.</p>
+        <div className="meeting-waiting" role="status" aria-live="polite">
+          <h4>Waiting for admission</h4>
+          <p>{open.title || conversation.title}</p>
+          <p>You will join after the host admits you. Meeting media is not available yet.</p>
           <Button size="sm" variant="secondary" onClick={() => cancelMeetingAdmission(open.id).then(refresh)}>Cancel request</Button>
         </div>
       ) : null}
@@ -132,7 +183,7 @@ export default function MeetingPanel({ conversation, userId }) {
           ))}
         </ul>
       ) : null}
-      {conversation.kind !== "direct" ? (
+      {conversation.kind !== "direct" && (scheduleOpen || editingId) ? (
         <form
           className="meeting-schedule"
           onSubmit={async (event) => {
@@ -154,6 +205,7 @@ export default function MeetingPanel({ conversation, userId }) {
               setStart("")
               setEnd("")
               setEditingId("")
+              setScheduleOpen(false)
               setNotice(editingId ? "Meeting updated." : "Meeting scheduled.")
               refresh()
             }
@@ -196,60 +248,93 @@ export default function MeetingPanel({ conversation, userId }) {
           </fieldset>
           <p>Times are saved in UTC and shown in {zone}.</p>
           <Button type="submit" size="sm">{editingId ? "Save meeting" : "Schedule meeting"}</Button>
-          {editingId ? <Button type="button" size="sm" variant="secondary" onClick={() => setEditingId("")}>Cancel edit</Button> : null}
+          {editingId ? <Button type="button" size="sm" variant="secondary" onClick={() => { setEditingId(""); setScheduleOpen(false) }}>Cancel edit</Button> : null}
         </form>
       ) : null}
       {upcoming.length > 0 ? (
-        <ul className="meeting-history">
+        <ul className="meeting-card-list">
           {upcoming.map((item) => {
             const invitation = invitations.find((entry) => entry.invitee_id === userId && entry.meeting_id === item.id)
             return (
               <li key={item.id}>
-                <strong>{item.title}</strong>
-                <span>scheduled</span>
-                {item.scheduled_start ? <time dateTime={item.scheduled_start}>{new Date(item.scheduled_start).toLocaleString()}</time> : null}
-                <Button size="sm" onClick={() => joinOpen(item)}>Join</Button>
-                {item.host_user_id === userId ? (
-                  <>
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setEditingId(item.id)
-                        setTitle(item.title || "")
-                        setAgenda(item.agenda || "")
-                        setStart(toLocalInput(item.scheduled_start))
-                        setEnd(toLocalInput(item.scheduled_end))
-                      }}
-                    >
-                      Edit
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => cancelMeeting(item.id).then(refresh)}>Cancel meeting</Button>
-                  </>
-                ) : null}
-                {invitation?.status === "pending" ? (
-                  <>
-                    <Button size="sm" onClick={() => respondMeetingInvitation(item.id, true).then(refresh)}>Accept invitation</Button>
-                    <Button size="sm" variant="secondary" onClick={() => respondMeetingInvitation(item.id, false).then(refresh)}>Decline invitation</Button>
-                  </>
-                ) : null}
+                <article className="meeting-card">
+                  <strong>{item.title}</strong>
+                  <span>Scheduled meeting</span>
+                  {item.scheduled_start ? <time dateTime={item.scheduled_start}>{formatWhen(item.scheduled_start)}</time> : null}
+                  {item.scheduled_start && item.scheduled_end ? <span>{durationLabel(item.scheduled_start, item.scheduled_end)}</span> : null}
+                  {invitation ? <span>Invitation {invitation.status}</span> : null}
+                  <div className="meeting-card-actions">
+                    <Button size="sm" onClick={() => joinOpen(item)}>Join</Button>
+                    {item.host_user_id === userId ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setEditingId(item.id)
+                            setScheduleOpen(true)
+                            setTitle(item.title || "")
+                            setAgenda(item.agenda || "")
+                            setStart(toLocalInput(item.scheduled_start))
+                            setEnd(toLocalInput(item.scheduled_end))
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        {confirmCancel === item.id ? (
+                          <>
+                            <Button size="sm" variant="danger" onClick={() => cancelMeeting(item.id).then(() => { setConfirmCancel(""); refresh() })}>Confirm cancellation</Button>
+                            <Button size="sm" variant="secondary" onClick={() => setConfirmCancel("")}>Keep meeting</Button>
+                          </>
+                        ) : (
+                          <Button size="sm" variant="secondary" onClick={() => setConfirmCancel(item.id)}>Cancel meeting</Button>
+                        )}
+                      </>
+                    ) : null}
+                    {invitation?.status === "pending" ? (
+                      <>
+                        <Button size="sm" onClick={() => respondMeetingInvitation(item.id, true).then(refresh)}>Accept invitation</Button>
+                        <Button size="sm" variant="secondary" onClick={() => respondMeetingInvitation(item.id, false).then(refresh)}>Decline invitation</Button>
+                      </>
+                    ) : null}
+                  </div>
+                </article>
               </li>
             )
           })}
         </ul>
+      ) : conversation.kind !== "direct" && !loading && upcoming.length === 0 && !open ? (
+        <p className="chat-empty">No upcoming meetings.</p>
       ) : null}
-      <ul className="meeting-history">
-        {(conversation.kind === "direct" ? calls : history).map((item) => (
-          <li key={item.id}>
-            <strong>{item.title || (item.media_mode === "audio" ? "Voice call" : item.kind === "direct_call" || item.caller_id ? "Call" : "Meeting")}</strong>
-            <span>{item.status}</span>
-            {item.started_at && item.ended_at ? (
-              <span>{Math.max(0, Math.round((new Date(item.ended_at) - new Date(item.started_at)) / 1000))}s</span>
-            ) : null}
-            {item.scheduled_start ? <time dateTime={item.scheduled_start}>{new Date(item.scheduled_start).toLocaleString()}</time> : null}
-          </li>
-        ))}
+      <ul className="meeting-card-list">
+        {(conversation.kind === "direct" ? calls : history).map((item) => {
+          if (conversation.kind === "direct") {
+            const presented = callPresentation(item, userId)
+            return (
+              <li key={item.id}>
+                <article className={`meeting-card ${presented.tone}`}>
+                  <strong>{presented.title}</strong>
+                  <span>{presented.outcome}</span>
+                  {item.started_at || item.created_at ? <time dateTime={item.started_at || item.created_at}>{formatWhen(item.started_at || item.created_at)}</time> : null}
+                  {item.started_at && item.ended_at ? <span>{durationLabel(item.started_at, item.ended_at)}</span> : null}
+                </article>
+              </li>
+            )
+          }
+          return (
+            <li key={item.id}>
+              <article className={`meeting-card ${item.status === "cancelled" ? "is-missed" : "is-complete"}`}>
+                <strong>{item.title || "Meeting"}</strong>
+                <span>{item.status === "cancelled" ? "Cancelled meeting" : "Completed meeting"}</span>
+                {item.scheduled_start ? <time dateTime={item.scheduled_start}>{formatWhen(item.scheduled_start)}</time> : null}
+                {item.started_at && item.ended_at ? <span>{durationLabel(item.started_at, item.ended_at)}</span> : null}
+              </article>
+            </li>
+          )
+        })}
       </ul>
+      {conversation.kind === "direct" && !loading && calls.length === 0 ? <p className="chat-empty">No call history yet.</p> : null}
+      {conversation.kind !== "direct" && !loading && history.length === 0 ? <p className="chat-empty">No meeting history yet.</p> : null}
     </section>
   )
 }
