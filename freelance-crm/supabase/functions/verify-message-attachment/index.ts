@@ -77,7 +77,12 @@ async function handleVerify(request: Request) {
 
     const buffer = new Uint8Array(await downloaded.data.arrayBuffer())
     const detected = detectType(buffer)
-    if (buffer.byteLength < 1 || buffer.byteLength > MAX_BYTES || detected !== attachment.detected_type) {
+    if (
+      buffer.byteLength < 1
+      || buffer.byteLength > MAX_BYTES
+      || buffer.byteLength !== attachment.byte_size
+      || detected !== attachment.detected_type
+    ) {
       await admin.storage.from("message-attachments").remove([attachment.object_name])
       await admin.rpc("reject_message_attachment", { p_attachment_id: attachmentId })
       return json({ error: "That file type is not allowed." }, 400)

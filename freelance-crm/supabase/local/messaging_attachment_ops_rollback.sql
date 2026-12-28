@@ -14,6 +14,7 @@ begin
 end
 $preflight$;
 
+drop policy if exists message_attachments_storage_update on storage.objects;
 drop policy if exists message_attachments_storage_delete on storage.objects;
 drop function if exists public.list_message_attachments(uuid);
 drop function if exists public.cancel_message_attachment(uuid);

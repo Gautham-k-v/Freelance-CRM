@@ -212,6 +212,12 @@ begin
 end;
 $$;
 
+drop policy if exists message_attachments_storage_update on storage.objects;
+create policy message_attachments_storage_update on storage.objects
+  for update to authenticated
+  using (false)
+  with check (false);
+
 drop policy if exists message_attachments_storage_delete on storage.objects;
 create policy message_attachments_storage_delete on storage.objects
   for delete to authenticated
