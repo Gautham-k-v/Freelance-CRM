@@ -190,7 +190,7 @@ Weights are unchanged. Runtime, security, design, Git, and hosted readiness rema
 | R66 | 1 | Opaque `mcs_` identity bound to the connection session |
 | R67 | 1 | Ordinary tokens omit room administration |
 | R68 | 1 | Connected guest disconnected after removal |
-| R69 | 0.5 | Residual window remains bounded by the 60-second join TTL; reuse after removal did not reconnect in the latest run |
+| R69 | 0.5 | Residual window remains bounded by the 60-second join TTL; a later unexpired token can reconnect until reconciliation removes it |
 | R70 | 1 | Secrets remain in gitignored local env files |
 | R72 | 1 | Dedicated incoming-call dialog |
 | R73 | 1 | Dark canvas limited to the media stage |
