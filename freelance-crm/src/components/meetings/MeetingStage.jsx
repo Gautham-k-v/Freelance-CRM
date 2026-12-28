@@ -1,9 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import Button from "../Button.jsx"
+import Modal from "../Modal.jsx"
+import {
+  IconCamera,
+  IconCameraOff,
+  IconHand,
+  IconMessages,
+  IconMic,
+  IconMicOff,
+  IconMore,
+  IconPhoneOff,
+  IconScreenShare,
+  IconSettings,
+  IconUsers,
+} from "../icons.jsx"
 import {
   admitMeetingParticipant,
   getMeeting,
   issueMeetingToken,
+  listMeetingParticipantLabels,
   listWaitingParticipants,
   rejectMeetingParticipant,
   removeMeetingParticipant,
@@ -13,7 +28,7 @@ import {
   setRaiseHand,
   transferMeetingHost,
 } from "../../lib/meetingApi.js"
-import { listConversationParticipants } from "../../lib/messagingApi.js"
+import { initials } from "../../utils/format.js"
 import MeetingChat from "./MeetingChat.jsx"
 
 function qualityLabel(state, quality) {
@@ -23,6 +38,39 @@ function qualityLabel(state, quality) {
   if (state !== "connected") return "Connecting"
   if (quality === "poor" || quality === "lost") return "Poor connection"
   return "Connected"
+}
+
+function TrackVideo({ track, className, label, muted = false }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const node = ref.current
+    if (!track || !node) return undefined
+    track.attach(node)
+    return () => {
+      track.detach(node)
+    }
+  }, [track])
+  return <video ref={ref} className={className} muted={muted} playsInline autoPlay aria-label={label} />
+}
+
+function collectPeople(room, livekit) {
+  if (!room) return []
+  const local = room.localParticipant
+  const remotes = [...room.remoteParticipants.values()]
+  return [local, ...remotes].map((participant) => {
+    const camera = participant.getTrackPublication(livekit.Track.Source.Camera)
+    const microphone = participant.getTrackPublication(livekit.Track.Source.Microphone)
+    const screen = participant.getTrackPublication(livekit.Track.Source.ScreenShare)
+    return {
+      identity: participant.identity,
+      isLocal: participant === local,
+      cameraTrack: camera?.track || null,
+      screenTrack: screen?.track || null,
+      cameraOn: Boolean(camera?.track) && !camera?.isMuted,
+      micOn: Boolean(microphone) && !microphone.isMuted,
+      sharing: Boolean(screen?.track) && !screen?.isMuted,
+    }
+  })
 }
 
 export default function MeetingStage({
@@ -35,27 +83,37 @@ export default function MeetingStage({
   onLeave,
   onEnd,
   canEnd,
+  startMuted = false,
+  startCameraOff = false,
 }) {
-  const localVideoRef = useRef(null)
-  const remoteRef = useRef(null)
+  const audioSinkRef = useRef(null)
   const roomRef = useRef(null)
+  const livekitRef = useRef(null)
   const [connectionState, setConnectionState] = useState("connecting")
   const [quality, setQuality] = useState("")
-  const [muted, setMuted] = useState(false)
-  const [cameraOff, setCameraOff] = useState(audioOnly || mediaMode === "audio")
+  const [muted, setMuted] = useState(startMuted)
+  const [cameraOff, setCameraOff] = useState(audioOnly || mediaMode === "audio" || startCameraOff)
   const [error, setError] = useState("")
   const [sharing, setSharing] = useState(false)
   const [handRaised, setHandRaised] = useState(false)
   const [devices, setDevices] = useState({ audioinput: [], videoinput: [], audiooutput: [] })
   const [selected, setSelected] = useState({ audioinput: "", videoinput: "", audiooutput: "" })
   const [participants, setParticipants] = useState([])
-  const [names, setNames] = useState({})
+  const [labels, setLabels] = useState([])
   const [meeting, setMeeting] = useState(null)
   const [activeSpeaker, setActiveSpeaker] = useState("")
   const [stats, setStats] = useState("")
   const [startedAt, setStartedAt] = useState(null)
   const [now, setNow] = useState(() => Date.now())
   const [showChat, setShowChat] = useState(false)
+  const [showPeople, setShowPeople] = useState(false)
+  const [peopleClosed, setPeopleClosed] = useState(false)
+  const [showSettings, setShowSettings] = useState(false)
+  const [showMore, setShowMore] = useState(false)
+  const [confirmEnd, setConfirmEnd] = useState(false)
+  const [mediaPeople, setMediaPeople] = useState([])
+  const [chatCount, setChatCount] = useState(0)
+  const [seenChatCount, setSeenChatCount] = useState(0)
   const sinkSupported = typeof HTMLMediaElement !== "undefined" && "setSinkId" in HTMLMediaElement.prototype
 
   const status = qualityLabel(connectionState, quality)
@@ -63,6 +121,17 @@ export default function MeetingStage({
   const isCohost = meeting?.cohost_user_id === userId
   const canModerate = isHost || isCohost
   const canShare = meeting?.screen_share_policy !== "host_only" || canModerate
+  const labelByIdentity = useMemo(() => {
+    const next = {}
+    for (const person of labels) {
+      if (person.livekit_identity) next[person.livekit_identity] = person
+    }
+    return next
+  }, [labels])
+  const admittedCount = participants.filter((person) => person.admission_state === "admitted").length
+  const waiting = participants.filter((person) => person.admission_state === "waiting")
+  const presenter = mediaPeople.find((person) => person.sharing && person.screenTrack)
+  const unreadChat = !showChat && chatCount > seenChatCount
 
   const duration = useMemo(() => {
     if (!startedAt) return "00:00"
@@ -77,13 +146,15 @@ export default function MeetingStage({
     return () => window.clearInterval(timer)
   }, [])
 
+  const peopleOpen = showPeople || (waiting.length > 0 && canModerate && !peopleClosed)
+
   useEffect(() => {
     let cancelled = false
     async function loadPeople() {
-      const [meetingResult, peopleResult, conversationPeople] = await Promise.all([
+      const [meetingResult, peopleResult, labelResult] = await Promise.all([
         getMeeting(meetingId),
         listWaitingParticipants(meetingId),
-        conversationId ? listConversationParticipants(conversationId) : Promise.resolve({ rows: [] }),
+        listMeetingParticipantLabels(meetingId),
       ])
       if (cancelled) return
       if (meetingResult.ok) {
@@ -91,11 +162,7 @@ export default function MeetingStage({
         setStartedAt(meetingResult.meeting?.started_at || meetingResult.meeting?.created_at)
       }
       if (peopleResult.ok) setParticipants(peopleResult.participants)
-      const nextNames = {}
-      for (const person of conversationPeople.rows || []) {
-        nextNames[person.user_id] = person.full_name || person.display_name || "Participant"
-      }
-      setNames(nextNames)
+      if (labelResult.ok) setLabels(labelResult.participants)
     }
     loadPeople()
     const timer = window.setInterval(loadPeople, 4000)
@@ -103,11 +170,16 @@ export default function MeetingStage({
       cancelled = true
       window.clearInterval(timer)
     }
-  }, [meetingId, conversationId])
+  }, [meetingId])
 
   useEffect(() => {
     let cancelled = false
     let room
+
+    function refreshMedia() {
+      if (!room || !livekitRef.current) return
+      setMediaPeople(collectPeople(room, livekitRef.current))
+    }
 
     async function connect() {
       await Promise.resolve()
@@ -120,6 +192,7 @@ export default function MeetingStage({
       }
       const livekit = await import("livekit-client")
       if (cancelled) return
+      livekitRef.current = livekit
       room = new livekit.Room({ adaptiveStream: true, dynacast: true })
       roomRef.current = room
 
@@ -132,28 +205,31 @@ export default function MeetingStage({
       room.on(livekit.RoomEvent.Reconnecting, () => setConnectionState("reconnecting"))
       room.on(livekit.RoomEvent.Reconnected, () => setConnectionState("connected"))
       room.on(livekit.RoomEvent.ActiveSpeakersChanged, (speakers) => {
-        const identity = speakers[0]?.identity || ""
-        setActiveSpeaker(identity)
-        remoteRef.current?.querySelectorAll("[data-identity]").forEach((node) => {
-          node.classList.toggle("is-active-speaker", Boolean(identity) && node.dataset.identity === identity)
-        })
+        setActiveSpeaker(speakers[0]?.identity || "")
       })
       room.on(livekit.RoomEvent.TrackSubscribed, (track, _publication, participant) => {
-        const node = track.attach()
-        node.autoplay = true
-        node.dataset.identity = participant.identity
-        if (track.kind === "video") {
-          node.className = track.source === livekit.Track.Source.ScreenShare
-            ? "meeting-share-video"
-            : "meeting-remote-video"
+        if (track.kind === "audio") {
+          const node = track.attach()
+          node.autoplay = true
+          node.dataset.identity = participant.identity
+          audioSinkRef.current?.appendChild(node)
         }
-        remoteRef.current?.appendChild(node)
+        refreshMedia()
       })
       room.on(livekit.RoomEvent.TrackUnsubscribed, (track) => {
         track.detach().forEach((node) => node.remove())
+        refreshMedia()
       })
+      room.on(livekit.RoomEvent.TrackMuted, refreshMedia)
+      room.on(livekit.RoomEvent.TrackUnmuted, refreshMedia)
+      room.on(livekit.RoomEvent.TrackPublished, refreshMedia)
+      room.on(livekit.RoomEvent.TrackUnpublished, refreshMedia)
+      room.on(livekit.RoomEvent.ParticipantConnected, refreshMedia)
+      room.on(livekit.RoomEvent.ParticipantDisconnected, refreshMedia)
+      room.on(livekit.RoomEvent.LocalTrackPublished, refreshMedia)
       room.on(livekit.RoomEvent.LocalTrackUnpublished, (publication) => {
         if (publication.source === livekit.Track.Source.ScreenShare) setSharing(false)
+        refreshMedia()
       })
       room.on(livekit.RoomEvent.Disconnected, () => {
         setConnectionState("disconnected")
@@ -163,13 +239,9 @@ export default function MeetingStage({
         await room.connect(issued.url, issued.token)
         if (!cancelled) setConnectionState("connected")
         await room.startAudio().catch(() => {})
-        if (!audioOnly && mediaMode !== "audio") {
+        if (!audioOnly && mediaMode !== "audio" && !startCameraOff) {
           try {
             await room.localParticipant.setCameraEnabled(true)
-            const publication = room.localParticipant.getTrackPublication(livekit.Track.Source.Camera)
-            if (publication?.track && localVideoRef.current) {
-              publication.track.attach(localVideoRef.current)
-            }
           } catch (cameraError) {
             const message = String(cameraError?.message || "")
             setCameraOff(true)
@@ -180,23 +252,27 @@ export default function MeetingStage({
             }
           }
         }
-        try {
-          await Promise.race([
-            room.localParticipant.setMicrophoneEnabled(true),
-            new Promise((_, reject) => {
-              window.setTimeout(() => reject(new Error("microphone-timeout")), 8000)
-            }),
-          ])
-        } catch (microphoneError) {
-          const message = String(microphoneError?.message || "")
-          setMuted(true)
-          if (/permission|notallowed/i.test(message)) {
-            setError("Microphone permission was denied.")
-          } else if (/timeout/i.test(message)) {
-            setError("The microphone did not start.")
-          } else {
-            setError("No microphone is available.")
+        if (!startMuted) {
+          try {
+            await Promise.race([
+              room.localParticipant.setMicrophoneEnabled(true),
+              new Promise((_, reject) => {
+                window.setTimeout(() => reject(new Error("microphone-timeout")), 8000)
+              }),
+            ])
+          } catch (microphoneError) {
+            const message = String(microphoneError?.message || "")
+            setMuted(true)
+            if (/permission|notallowed/i.test(message)) {
+              setError("Microphone permission was denied.")
+            } else if (/timeout/i.test(message)) {
+              setError("The microphone did not start.")
+            } else {
+              setError("No microphone is available.")
+            }
           }
+        } else {
+          await room.localParticipant.setMicrophoneEnabled(false).catch(() => {})
         }
         const [audioinput, videoinput, audiooutput] = await Promise.all([
           livekit.Room.getLocalDevices("audioinput").catch(() => []),
@@ -206,6 +282,7 @@ export default function MeetingStage({
         if (!cancelled) {
           setDevices({ audioinput, videoinput, audiooutput })
         }
+        refreshMedia()
         setConnectionState("connected")
       } catch (connectError) {
         const message = String(connectError?.message || "")
@@ -230,7 +307,20 @@ export default function MeetingStage({
         room.disconnect()
       }
     }
-  }, [meetingId, mediaMode, audioOnly])
+  }, [meetingId, mediaMode, audioOnly, startMuted, startCameraOff])
+
+  useEffect(() => {
+    if (connectionState !== "connected") return undefined
+    const mediaTimer = window.setInterval(() => {
+      if (roomRef.current && livekitRef.current) {
+        setMediaPeople(collectPeople(roomRef.current, livekitRef.current))
+      }
+    }, 1000)
+    listMeetingParticipantLabels(meetingId).then((result) => {
+      if (result.ok) setLabels(result.participants)
+    })
+    return () => window.clearInterval(mediaTimer)
+  }, [connectionState, meetingId])
 
   useEffect(() => {
     const room = roomRef.current
@@ -263,6 +353,7 @@ export default function MeetingStage({
     if (!room) return
     await room.localParticipant.setMicrophoneEnabled(muted)
     setMuted(!muted)
+    if (livekitRef.current) setMediaPeople(collectPeople(room, livekitRef.current))
   }
 
   async function toggleCamera() {
@@ -271,6 +362,7 @@ export default function MeetingStage({
     const next = cameraOff
     await room.localParticipant.setCameraEnabled(next)
     setCameraOff(!next)
+    if (livekitRef.current) setMediaPeople(collectPeople(room, livekitRef.current))
   }
 
   async function toggleShare() {
@@ -298,113 +390,266 @@ export default function MeetingStage({
     await room.switchActiveDevice(kind, deviceId)
   }
 
+  function personName(identity, isLocal) {
+    if (isLocal) return labelByIdentity[identity]?.full_name || "You"
+    return labelByIdentity[identity]?.full_name || "Participant"
+  }
+
+  const stageClass = [
+    "meeting-stage",
+    showChat || peopleOpen ? "has-side" : "",
+    showChat && peopleOpen ? "has-both" : "",
+    presenter ? "is-presenting" : "",
+  ].filter(Boolean).join(" ")
+
   return (
-    <section className={showChat ? "meeting-stage is-docked has-chat" : "meeting-stage"} aria-label={title || "Meeting"}>
+    <section className={stageClass} aria-label={title || "Meeting"}>
       <header className="meeting-stage-head">
         <div>
           <h2>{title || "Meeting"}</h2>
-          <p role="status">{status} · {duration}</p>
+          <p role="status">{status} · {duration} · {admittedCount} {admittedCount === 1 ? "participant" : "participants"}</p>
           {stats ? <p className="meeting-quality">{stats}</p> : null}
         </div>
-        <p className="meeting-quality">{activeSpeaker ? "Active speaker connected" : status}</p>
+        <p className="meeting-quality">{quality === "poor" || quality === "lost" ? "Poor connection" : status}</p>
       </header>
-      {error ? <p className="meeting-error" role="alert">{error}</p> : null}
-      <div className={`${sharing ? "meeting-canvas is-presenting" : "meeting-canvas"}${activeSpeaker ? " has-active-speaker" : ""}`}>
-        <video ref={localVideoRef} className="meeting-local-video" muted playsInline autoPlay aria-label="Your video" />
-        <div ref={remoteRef} className="meeting-remote-grid" />
+      <p className="meeting-error" role={error ? "alert" : undefined}>{error || ""}</p>
+      <div className="meeting-canvas">
+        {presenter ? (
+          <div className="meeting-presenter">
+            <div className="meeting-presenter-main">
+              <TrackVideo track={presenter.screenTrack} className="meeting-share-video" label="Shared screen" />
+              <p className="meeting-presenter-label">
+                {personName(presenter.identity, presenter.isLocal)} is sharing
+                {presenter.isLocal ? (
+                  <Button size="sm" variant="secondary" onClick={toggleShare}>Stop sharing</Button>
+                ) : null}
+              </p>
+            </div>
+            <div className="meeting-thumb-strip">
+              {mediaPeople.map((person) => (
+                <article
+                  key={person.identity}
+                  className={person.identity === activeSpeaker ? "meeting-tile is-active-speaker" : "meeting-tile"}
+                >
+                  {person.cameraOn && person.cameraTrack ? (
+                    <TrackVideo track={person.cameraTrack} className="meeting-tile-video" label={personName(person.identity, person.isLocal)} muted={person.isLocal} />
+                  ) : (
+                    <div className="meeting-avatar-fallback">{initials(personName(person.identity, person.isLocal))}</div>
+                  )}
+                  <p>{personName(person.identity, person.isLocal)}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="meeting-grid" data-count={Math.min(8, Math.max(1, mediaPeople.length || 1))}>
+            {(mediaPeople.length > 0 ? mediaPeople : [{ identity: "local", isLocal: true, cameraOn: false }]).map((person) => {
+              const name = personName(person.identity, person.isLocal)
+              const label = labelByIdentity[person.identity]
+              return (
+                <article
+                  key={person.identity}
+                  data-identity={person.identity}
+                  className={person.identity === activeSpeaker ? "meeting-tile is-active-speaker" : "meeting-tile"}
+                >
+                  {person.cameraOn && person.cameraTrack && mediaMode !== "audio" ? (
+                    <TrackVideo
+                      track={person.cameraTrack}
+                      className="meeting-tile-video"
+                      label={person.isLocal ? "Your video" : `${name} video`}
+                      muted={person.isLocal}
+                    />
+                  ) : (
+                    <div className="meeting-avatar-fallback" aria-hidden="true">{initials(name)}</div>
+                  )}
+                  <footer className="meeting-tile-meta">
+                    <strong>{name}{person.isLocal && name !== "You" ? " (you)" : ""}</strong>
+                    <span>
+                      {label?.participant_role === "host" || label?.participant_role === "cohost" ? `${label.participant_role} · ` : ""}
+                      {person.micOn ? "Microphone on" : "Microphone off"}
+                      {" · "}
+                      {person.cameraOn ? "Camera on" : "Camera off"}
+                      {label?.hand_raised ? " · Hand raised" : ""}
+                    </span>
+                  </footer>
+                </article>
+              )
+            })}
+          </div>
+        )}
+        <div ref={audioSinkRef} className="meeting-audio-sink" hidden />
       </div>
-      <aside className="meeting-side" aria-label="Participants">
-        <h3>Participants</h3>
-        <ul>
-          {participants.map((person) => (
-            <li key={person.user_id}>
-              <span>
-                {names[person.user_id] || "Participant"}
-                {person.participant_role !== "participant" ? ` · ${person.participant_role}` : ""}
-                {person.hand_raised ? " · hand raised" : ""}
-                {` · ${person.admission_state}`}
-              </span>
-              {canModerate && person.admission_state === "waiting" ? (
-                <span className="meeting-side-actions">
-                  <Button size="sm" onClick={() => admitMeetingParticipant(meetingId, person.user_id)}>Admit</Button>
-                  <Button size="sm" variant="secondary" onClick={() => rejectMeetingParticipant(meetingId, person.user_id)}>Reject</Button>
-                </span>
-              ) : null}
-              {canModerate && person.user_id !== meeting?.host_user_id && person.admission_state !== "waiting" ? (
-                <span className="meeting-side-actions">
-                  {isHost ? (
-                    <>
-                      <Button size="sm" variant="secondary" onClick={() => transferMeetingHost(meetingId, person.user_id)}>Make host</Button>
-                      <Button size="sm" variant="secondary" onClick={() => setMeetingCohost(meetingId, person.user_id, person.participant_role !== "cohost")}>
-                        {person.participant_role === "cohost" ? "Remove co-host" : "Make co-host"}
-                      </Button>
-                    </>
+      {peopleOpen ? (
+        <aside className="meeting-side" aria-label="Participants">
+          <header className="meeting-panel-head">
+            <h3>Participants</h3>
+            <Button size="sm" variant="secondary" onClick={() => { setShowPeople(false); setPeopleClosed(true) }}>Close participants</Button>
+          </header>
+          <ul>
+            {participants.map((person) => {
+              const named = labels.find((item) => item.user_id === person.user_id)
+              const media = mediaPeople.find((item) => item.identity === named?.livekit_identity)
+              return (
+                <li key={person.user_id}>
+                  <span className="meeting-person">
+                    <span className="avatar" aria-hidden="true">{initials(named?.full_name || "Participant")}</span>
+                    <span>
+                      <strong>{named?.full_name || (person.admission_state === "waiting" ? "Waiting participant" : "Participant")}</strong>
+                      <small>
+                        {[
+                          person.participant_role !== "participant" ? person.participant_role : null,
+                          person.admission_state,
+                          person.hand_raised ? "hand raised" : null,
+                          media ? (media.micOn ? "mic on" : "mic off") : null,
+                          media ? (media.cameraOn ? "camera on" : "camera off") : null,
+                        ].filter(Boolean).join(" · ")}
+                      </small>
+                    </span>
+                  </span>
+                  {canModerate && person.admission_state === "waiting" ? (
+                    <span className="meeting-side-actions">
+                      <Button size="sm" onClick={() => admitMeetingParticipant(meetingId, person.user_id)}>Admit</Button>
+                      <Button size="sm" variant="secondary" onClick={() => rejectMeetingParticipant(meetingId, person.user_id)}>Reject</Button>
+                    </span>
                   ) : null}
-                  <Button size="sm" variant="danger" onClick={() => removeMeetingParticipant(meetingId, person.user_id)}>Remove</Button>
-                </span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      </aside>
-      <div className="meeting-controls">
-        <Button variant="secondary" onClick={toggleMute} aria-pressed={muted}>{muted ? "Unmute microphone" : "Mute microphone"}</Button>
+                  {canModerate && person.user_id !== meeting?.host_user_id && person.admission_state !== "waiting" ? (
+                    <details className="meeting-moderation">
+                      <summary>Moderation</summary>
+                      <span className="meeting-side-actions">
+                        {isHost ? (
+                          <>
+                            <Button size="sm" variant="secondary" onClick={() => transferMeetingHost(meetingId, person.user_id)}>Make host</Button>
+                            <Button size="sm" variant="secondary" onClick={() => setMeetingCohost(meetingId, person.user_id, person.participant_role !== "cohost")}>
+                              {person.participant_role === "cohost" ? "Remove co-host" : "Make co-host"}
+                            </Button>
+                          </>
+                        ) : null}
+                        <Button size="sm" variant="danger" onClick={() => removeMeetingParticipant(meetingId, person.user_id)}>Remove</Button>
+                      </span>
+                    </details>
+                  ) : null}
+                </li>
+              )
+            })}
+          </ul>
+        </aside>
+      ) : null}
+      {conversationId ? (
+        <div hidden={!showChat} className={showChat ? "meeting-chat-slot" : "meeting-chat-slot is-closed"}>
+          <MeetingChat
+            conversationId={conversationId}
+            userId={userId}
+            onCount={(count) => {
+              setChatCount(count)
+              if (showChat) setSeenChatCount(count)
+            }}
+          />
+        </div>
+      ) : null}
+      <div className="meeting-controls" role="toolbar" aria-label="Meeting controls">
+        <button type="button" className={muted ? "meeting-control is-off" : "meeting-control"} onClick={toggleMute} aria-pressed={muted} aria-label={muted ? "Unmute microphone" : "Mute microphone"}>
+          {muted ? <IconMicOff /> : <IconMic />}
+          <span>{muted ? "Unmute microphone" : "Mute microphone"}</span>
+        </button>
         {mediaMode !== "audio" ? (
-          <Button variant="secondary" onClick={toggleCamera} aria-pressed={!cameraOff}>{cameraOff ? "Turn camera on" : "Turn camera off"}</Button>
+          <button type="button" className={cameraOff ? "meeting-control is-off" : "meeting-control"} onClick={toggleCamera} aria-pressed={!cameraOff} aria-label={cameraOff ? "Turn camera on" : "Turn camera off"}>
+            {cameraOff ? <IconCameraOff /> : <IconCamera />}
+            <span>{cameraOff ? "Turn camera on" : "Turn camera off"}</span>
+          </button>
         ) : null}
         {canShare ? (
-          <Button variant="secondary" onClick={toggleShare}>{sharing ? "Stop sharing" : "Share screen"}</Button>
+          <button type="button" className={sharing ? "meeting-control is-active" : "meeting-control"} onClick={toggleShare} aria-label={sharing ? "Stop sharing" : "Share screen"}>
+            <IconScreenShare />
+            <span>{sharing ? "Stop sharing" : "Share screen"}</span>
+          </button>
         ) : (
           <p className="meeting-quality">Screen sharing is limited to the host.</p>
         )}
-        <Button
-          variant="secondary"
+        <button
+          type="button"
+          className={handRaised ? "meeting-control is-active" : "meeting-control"}
+          aria-label={handRaised ? "Lower hand" : "Raise hand"}
           onClick={async () => {
             const next = !handRaised
             const result = await setRaiseHand(meetingId, next)
             if (result.ok) setHandRaised(next)
           }}
         >
-          {handRaised ? "Lower hand" : "Raise hand"}
-        </Button>
-        <Button variant="secondary" onClick={() => setShowChat((value) => !value)}>{showChat ? "Hide chat" : "Show chat"}</Button>
-        {devices.audioinput.length > 0 ? (
-          <label>
-            Microphone
-            <select value={selected.audioinput} onChange={(event) => changeDevice("audioinput", event.target.value)}>
-              <option value="">Default microphone</option>
-              {devices.audioinput.map((device) => (
-                <option key={device.deviceId} value={device.deviceId}>{device.label || "Microphone"}</option>
-              ))}
-            </select>
-          </label>
+          <IconHand />
+          <span>{handRaised ? "Lower hand" : "Raise hand"}</span>
+        </button>
+        <button
+          type="button"
+          className={showChat ? "meeting-control is-active" : "meeting-control"}
+          aria-label={showChat ? "Hide chat" : "Show chat"}
+          onClick={() => {
+            setShowChat((value) => {
+              const next = !value
+              if (next && window.matchMedia("(max-width: 767px)").matches) {
+                setShowPeople(false)
+                setPeopleClosed(true)
+              }
+              return next
+            })
+            setSeenChatCount(chatCount)
+          }}
+        >
+          <IconMessages />
+          <span>{showChat ? "Hide chat" : "Show chat"}</span>
+          {unreadChat ? <span className="nav-count">New</span> : null}
+        </button>
+        <button
+          type="button"
+          className={peopleOpen ? "meeting-control is-active" : "meeting-control"}
+          aria-label={peopleOpen ? "Hide participants" : "Participants"}
+          onClick={() => {
+            const next = !peopleOpen
+            setShowPeople(next)
+            setPeopleClosed(!next)
+            if (next && window.matchMedia("(max-width: 767px)").matches) setShowChat(false)
+          }}
+        >
+          <IconUsers />
+          <span>Participants</span>
+        </button>
+        <button type="button" className="meeting-control meeting-control-secondary" aria-label="Device settings" onClick={() => setShowSettings(true)}>
+          <IconSettings />
+          <span>Device settings</span>
+        </button>
+        <button type="button" className="meeting-control meeting-more" aria-label="More actions" aria-expanded={showMore} onClick={() => setShowMore((value) => !value)}>
+          <IconMore />
+          <span>More actions</span>
+        </button>
+        {showMore ? (
+          <div className="meeting-more-menu">
+            <Button variant="secondary" onClick={() => setShowSettings(true)}>Device settings</Button>
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                const next = !handRaised
+                const result = await setRaiseHand(meetingId, next)
+                if (result.ok) setHandRaised(next)
+              }}
+            >
+              {handRaised ? "Lower hand" : "Raise hand"}
+            </Button>
+            {isHost ? (
+              <>
+                <Button variant="secondary" onClick={() => setMeetingLock(meetingId, !meeting?.locked)}>
+                  {meeting?.locked ? "Unlock meeting" : "Lock meeting"}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => setMeetingScreenSharePolicy(meetingId, meeting?.screen_share_policy === "everyone" ? "host_only" : "everyone")}
+                >
+                  {meeting?.screen_share_policy === "everyone" ? "Restrict screen sharing" : "Allow screen sharing"}
+                </Button>
+              </>
+            ) : null}
+          </div>
         ) : null}
-        {mediaMode !== "audio" && devices.videoinput.length > 0 ? (
-          <label>
-            Camera
-            <select value={selected.videoinput} onChange={(event) => changeDevice("videoinput", event.target.value)}>
-              <option value="">Default camera</option>
-              {devices.videoinput.map((device) => (
-                <option key={device.deviceId} value={device.deviceId}>{device.label || "Camera"}</option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-        {sinkSupported && devices.audiooutput.length > 0 ? (
-          <label>
-            Speaker
-            <select value={selected.audiooutput} onChange={(event) => changeDevice("audiooutput", event.target.value)}>
-              <option value="">Default speaker</option>
-              {devices.audiooutput.map((device) => (
-                <option key={device.deviceId} value={device.deviceId}>{device.label || "Speaker"}</option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <p className="meeting-quality">Speaker selection is unavailable in this browser.</p>
-        )}
         {isHost ? (
-          <>
+          <span className="meeting-host-actions">
             <Button variant="secondary" onClick={() => setMeetingLock(meetingId, !meeting?.locked)}>
               {meeting?.locked ? "Unlock meeting" : "Lock meeting"}
             </Button>
@@ -414,12 +659,65 @@ export default function MeetingStage({
             >
               {meeting?.screen_share_policy === "everyone" ? "Restrict screen sharing" : "Allow screen sharing"}
             </Button>
-          </>
+          </span>
         ) : null}
-        <Button variant="secondary" onClick={onLeave}>Leave</Button>
-        {canEnd || canModerate ? <Button variant="danger" onClick={onEnd}>End meeting</Button> : null}
+        <button type="button" className="meeting-control is-leave" onClick={onLeave} aria-label="Leave">
+          <IconPhoneOff />
+          <span>Leave</span>
+        </button>
+        {canEnd || canModerate ? (
+          <Button variant="danger" onClick={() => setConfirmEnd(true)}>End meeting</Button>
+        ) : null}
       </div>
-      {showChat ? <MeetingChat conversationId={conversationId} userId={userId} /> : null}
+      {showSettings ? (
+        <Modal title="Device settings" onClose={() => setShowSettings(false)}>
+          <div className="meeting-settings">
+            {devices.audioinput.length > 0 ? (
+              <label>
+                Microphone
+                <select value={selected.audioinput} onChange={(event) => changeDevice("audioinput", event.target.value)}>
+                  <option value="">Default microphone</option>
+                  {devices.audioinput.map((device) => (
+                    <option key={device.deviceId} value={device.deviceId}>{device.label || "Microphone"}</option>
+                  ))}
+                </select>
+              </label>
+            ) : <p>No microphone is available.</p>}
+            {mediaMode !== "audio" && devices.videoinput.length > 0 ? (
+              <label>
+                Camera
+                <select value={selected.videoinput} onChange={(event) => changeDevice("videoinput", event.target.value)}>
+                  <option value="">Default camera</option>
+                  {devices.videoinput.map((device) => (
+                    <option key={device.deviceId} value={device.deviceId}>{device.label || "Camera"}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {sinkSupported && devices.audiooutput.length > 0 ? (
+              <label>
+                Speaker
+                <select value={selected.audiooutput} onChange={(event) => changeDevice("audiooutput", event.target.value)}>
+                  <option value="">Default speaker</option>
+                  {devices.audiooutput.map((device) => (
+                    <option key={device.deviceId} value={device.deviceId}>{device.label || "Speaker"}</option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p>Speaker selection is unavailable in this browser.</p>
+            )}
+          </div>
+        </Modal>
+      ) : null}
+      {confirmEnd ? (
+        <Modal title="End meeting for everyone" subtitle="This ends the meeting for every participant." onClose={() => setConfirmEnd(false)}>
+          <div className="meeting-prejoin-actions">
+            <Button variant="danger" onClick={() => { setConfirmEnd(false); onEnd() }}>End meeting for everyone</Button>
+            <Button variant="secondary" onClick={() => setConfirmEnd(false)}>Keep meeting open</Button>
+          </div>
+        </Modal>
+      ) : null}
     </section>
   )
 }

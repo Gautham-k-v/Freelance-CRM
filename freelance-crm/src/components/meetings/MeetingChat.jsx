@@ -1,21 +1,31 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Button from "../Button.jsx"
 import { createMessageNonce, loadInbox, loadMessages, sendMessage } from "../../lib/messagingApi.js"
 
-export default function MeetingChat({ conversationId, userId }) {
+export default function MeetingChat({ conversationId, userId, onCount }) {
   const [conversation, setConversation] = useState(null)
   const [messages, setMessages] = useState([])
   const [draft, setDraft] = useState("")
   const [error, setError] = useState("")
+  const [status, setStatus] = useState("loading")
+  const onCountRef = useRef(onCount)
+  useEffect(() => {
+    onCountRef.current = onCount
+  }, [onCount])
 
   useEffect(() => {
     let cancelled = false
     async function load() {
-      if (!conversationId) return
+      if (!conversationId) {
+        setStatus("error")
+        setError("Conversation chat is not available.")
+        return
+      }
       const inbox = await loadInbox()
       const match = (inbox.rows || []).find((row) => row.conversation_id === conversationId)
       if (cancelled) return
       if (!match) {
+        setStatus("error")
         setError("Conversation chat is not available.")
         return
       }
@@ -23,10 +33,13 @@ export default function MeetingChat({ conversationId, userId }) {
       const result = await loadMessages(conversationId)
       if (cancelled) return
       if (!result.ok) {
+        setStatus("error")
         setError(result.message)
         return
       }
       setMessages(result.rows)
+      setStatus("ready")
+      onCountRef.current?.(result.rows.length)
     }
     load()
     const timer = window.setInterval(load, 4000)
@@ -52,15 +65,22 @@ export default function MeetingChat({ conversationId, userId }) {
     }
     setDraft("")
     const refreshed = await loadMessages(conversationId)
-    if (refreshed.ok) setMessages(refreshed.rows)
+    if (refreshed.ok) {
+      setMessages(refreshed.rows)
+      onCountRef.current?.(refreshed.rows.length)
+    }
   }
 
   return (
     <aside className="meeting-chat" aria-label="Conversation chat">
-      <h3>Chat</h3>
+      <header className="meeting-panel-head">
+        <h3>Chat</h3>
+        <p>Messages stay in the associated conversation.</p>
+      </header>
+      {status === "loading" ? <p role="status">Loading messages…</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       <div className="meeting-chat-log">
-        {messages.length === 0 ? <p>No messages in this conversation yet.</p> : null}
+        {status === "ready" && messages.length === 0 ? <p>No messages in this conversation yet.</p> : null}
         {messages.map((item) => (
           <article key={item.id} className={item.author_id === userId ? "bubble mine" : "bubble"}>
             <p>{item.deleted_at ? "This message was deleted." : item.body}</p>

@@ -231,3 +231,103 @@ export function IconLogout() {
     </Icon>
   )
 }
+
+export function IconMic() {
+  return (
+    <Icon>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M6 11a6 6 0 0 0 12 0" />
+      <path d="M12 17v4M9 21h6" />
+    </Icon>
+  )
+}
+
+export function IconMicOff() {
+  return (
+    <Icon>
+      <path d="M9 9v2a3 3 0 0 0 5.1 2.1" />
+      <path d="M15 9.3V6a3 3 0 0 0-5.1-2.1" />
+      <path d="M6 11a6 6 0 0 0 9.3 5" />
+      <path d="M18 11a6 6 0 0 1-.4 2.1" />
+      <path d="M12 17v4M9 21h6M4 4l16 16" />
+    </Icon>
+  )
+}
+
+export function IconCamera() {
+  return (
+    <Icon>
+      <rect x="3" y="7" width="13" height="10" rx="2" />
+      <path d="m16 10 5-3v10l-5-3" />
+    </Icon>
+  )
+}
+
+export function IconCameraOff() {
+  return (
+    <Icon>
+      <path d="M3 7h9l1 1" />
+      <path d="M16 10.5 21 8v8l-3.2-1.9" />
+      <path d="M3 7v10h11" />
+      <path d="M4 4l16 16" />
+    </Icon>
+  )
+}
+
+export function IconScreenShare() {
+  return (
+    <Icon>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+      <path d="M12 8v5M9.5 10.5 12 8l2.5 2.5" />
+    </Icon>
+  )
+}
+
+export function IconHand() {
+  return (
+    <Icon>
+      <path d="M8 11V6.5a1.5 1.5 0 0 1 3 0V11" />
+      <path d="M11 10.5V5.5a1.5 1.5 0 0 1 3 0V11" />
+      <path d="M14 10.5V7a1.5 1.5 0 0 1 3 0v6.5a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5V12a1.5 1.5 0 0 1 3 0" />
+    </Icon>
+  )
+}
+
+export function IconUsers() {
+  return (
+    <Icon>
+      <circle cx="9" cy="8" r="3" />
+      <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
+      <circle cx="17" cy="9" r="2.2" />
+      <path d="M16 19a4.5 4.5 0 0 0 4.5-4.2" />
+    </Icon>
+  )
+}
+
+export function IconMore() {
+  return (
+    <Icon>
+      <circle cx="6" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="18" cy="12" r="1.2" fill="currentColor" />
+    </Icon>
+  )
+}
+
+export function IconPhone() {
+  return (
+    <Icon>
+      <path d="M7 3h3l1.5 4-2 1.5a12 12 0 0 0 6 6L17 13l4 1.5V18a2 2 0 0 1-2 2A16 16 0 0 1 5 6a2 2 0 0 1 2-3Z" />
+    </Icon>
+  )
+}
+
+export function IconPhoneOff() {
+  return (
+    <Icon>
+      <path d="M7 3h3l1.5 4-2 1.5a12 12 0 0 0 6 6L17 13l4 1.5V18a2 2 0 0 1-2 2A16 16 0 0 1 5 6a2 2 0 0 1 2-3Z" />
+      <path d="M4 4l16 16" />
+    </Icon>
+  )
+}

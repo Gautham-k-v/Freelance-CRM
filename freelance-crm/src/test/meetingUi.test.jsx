@@ -10,6 +10,13 @@ vi.mock("../context/AuthContext.jsx", () => ({
   }),
 }))
 
+vi.mock("../lib/messagingApi.js", () => ({
+  listConversationParticipants: vi.fn(async () => ({
+    ok: true,
+    rows: [{ user_id: "user-2", full_name: "Phase Caller" }],
+  })),
+}))
+
 vi.mock("../lib/meetingApi.js", () => ({
   acceptDirectCall: vi.fn(),
   cancelDirectCall: vi.fn(),
@@ -44,5 +51,6 @@ describe("meeting call interface", () => {
     expect(screen.getByRole("button", { name: "Accept" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Decline" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Accept audio only" })).toBeInTheDocument()
+    expect(await screen.findByText("Phase Caller")).toBeInTheDocument()
   })
 })
