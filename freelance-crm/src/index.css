@@ -347,10 +347,10 @@ img {
 
 .page-header h1,
 .profile-ident h1 {
-  font-size: 24px;
-  line-height: 1.2;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-tight);
   letter-spacing: -0.03em;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .page-header p,
@@ -572,7 +572,7 @@ img {
 
 .money-list div {
   background: var(--surface-muted);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   padding: 10px;
 }
 
@@ -682,8 +682,8 @@ img {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--muted);
-  border-radius: 999px;
-  min-height: 36px;
+  border-radius: var(--radius-pill);
+  min-height: var(--control-height);
   padding: 0 12px;
   display: inline-flex;
   align-items: center;
@@ -835,8 +835,8 @@ img {
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
+  width: var(--control-height);
+  height: var(--control-height);
   border-radius: var(--radius-sm);
   border: 0;
   background: transparent;
@@ -844,6 +844,15 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.action-menu-item:focus-visible,
+.nav-link:focus-visible,
+.password-toggle:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 2px;
 }
 
 .bell-link {
@@ -1327,7 +1336,7 @@ img {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(17, 24, 39, 0.45);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1339,7 +1348,7 @@ img {
   max-height: min(760px, calc(100dvh - 48px));
   overflow: auto;
   background: var(--surface);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-md);
   padding: 20px;
 }
@@ -1906,9 +1915,9 @@ button.user-chip {
 
 .password-toggle {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  min-height: 32px;
+  top: 0;
+  right: 0;
+  min-height: var(--control-height);
   padding: 0 10px;
 }
 
@@ -1984,7 +1993,7 @@ button.user-chip {
   gap: 2px;
   padding: 12px 14px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   color: inherit;
 }
 
@@ -3356,5 +3365,27 @@ a.record-card {
 
   .admin-shell .sidebar {
     transition: none;
+  }
+
+  .skeleton-line,
+  .toast,
+  .action-menu {
+    animation: none;
+    transition: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .btn,
+  .icon-btn,
+  .nav-link,
+  .password-toggle,
+  .segments button {
+    min-height: 44px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
   }
 }
