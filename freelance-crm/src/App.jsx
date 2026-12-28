@@ -29,7 +29,7 @@ import ResetPasswordPage from "./pages/ResetPasswordPage.jsx"
 import RoleHomePage from "./pages/RoleHomePage.jsx"
 import SettingsPage from "./pages/SettingsPage.jsx"
 import AccountSecurityPage from "./pages/AccountSecurityPage.jsx"
-import AdminMessagesPage from "./pages/AdminMessagesPage.jsx"
+import MessagingPage from "./pages/MessagingPage.jsx"
 import AdminNotificationsPage from "./pages/AdminNotificationsPage.jsx"
 import InvoiceDetailPage from "./pages/InvoiceDetailPage.jsx"
 import InvoiceEditPage from "./pages/InvoiceEditPage.jsx"
@@ -42,7 +42,6 @@ import ClientDocumentsPage from "./pages/portal/ClientDocumentsPage.jsx"
 import ClientInvoiceDetailPage from "./pages/portal/ClientInvoiceDetailPage.jsx"
 import ClientInvoicePrintPage from "./pages/portal/ClientInvoicePrintPage.jsx"
 import ClientInvoicesPage from "./pages/portal/ClientInvoicesPage.jsx"
-import ClientMessagesPage from "./pages/portal/ClientMessagesPage.jsx"
 import ClientNotificationsPage from "./pages/portal/ClientNotificationsPage.jsx"
 import ClientOverviewPage from "./pages/portal/ClientOverviewPage.jsx"
 import ClientProjectPage from "./pages/portal/ClientProjectPage.jsx"
@@ -131,7 +130,7 @@ export default function App() {
               <Route path="employers" element={<EmployersAdminPage />} />
               <Route path="employers/:employerId" element={<EmployerDetailPage />} />
               <Route path="tasks" element={<TasksAdminPage />} />
-              <Route path="messages" element={<AdminMessagesPage />} />
+              <Route path="messages" element={<MessagingPage />} />
               <Route path="notifications" element={<AdminNotificationsPage />} />
               <Route path="invoices" element={<InvoicesAdminPage />} />
               <Route path="invoices/:invoiceId/edit" element={<InvoiceEditPage />} />
@@ -166,6 +165,14 @@ export default function App() {
               }
             />
             <Route
+              path="work/messages"
+              element={
+                <RequireRole allow={["developer"]}>
+                  <MessagingPage eyebrow="My work" />
+                </RequireRole>
+              }
+            />
+            <Route
               path="work/notifications"
               element={
                 <RequireRole allow={["developer"]}>
@@ -175,6 +182,7 @@ export default function App() {
             />
             <Route path="company" element={<RequireRole allow={["employer"]} />}>
               <Route index element={<EmployerHomePage />} />
+              <Route path="messages" element={<MessagingPage eyebrow="Company" />} />
               <Route path="projects/:projectId" element={<EmployerProjectPage />} />
               <Route path="security" element={<AccountSecurityPage />} />
             </Route>
@@ -182,7 +190,7 @@ export default function App() {
               <Route index element={<ClientOverviewPage />} />
               <Route path="projects" element={<ClientProjectsPage />} />
               <Route path="projects/:projectId" element={<ClientProjectPage />} />
-              <Route path="messages" element={<ClientMessagesPage />} />
+              <Route path="messages" element={<MessagingPage eyebrow="Workspace" />} />
               <Route path="documents" element={<ClientDocumentsPage />} />
               <Route path="invoices" element={<ClientInvoicesPage />} />
               <Route path="invoices/:invoiceId" element={<ClientInvoiceDetailPage />} />

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
 import { fetchActivityUnreadCount, subscribeActivityRefresh } from "../lib/notificationsApi.js"
-import { loadUnreadMessages, subscribeUnreadRefresh, unreadTotal } from "../lib/portalData.js"
+import { messagingUnreadTotal } from "../lib/messagingApi.js"
+import { subscribeUnreadRefresh } from "../lib/portalData.js"
 import { homeForRole, roleLabel } from "../lib/roles.js"
 import { initials } from "../utils/format.js"
 import { IconBell, IconMenu } from "./icons.jsx"
@@ -48,9 +49,10 @@ export default function Header({ onOpenNav }) {
   const isAdmin = account?.role === "admin"
   const isClient = account?.role === "client"
   const isDeveloper = account?.role === "developer"
+  const isEmployer = account?.role === "employer"
   const usesDrawer = isAdmin || isClient
-  const showBell = isAdmin || isClient || isDeveloper
-  const bellTo = isClient ? "/portal/notifications" : isDeveloper ? "/work/notifications" : "/notifications"
+  const showBell = isAdmin || isClient || isDeveloper || isEmployer
+  const bellTo = isClient ? "/portal/notifications" : isDeveloper ? "/work/notifications" : isEmployer ? "/company/messages" : "/notifications"
 
   useEffect(() => {
     if (!menuOpen) return undefined
@@ -72,13 +74,13 @@ export default function Header({ onOpenNav }) {
     if (!showBell) return undefined
     let active = true
     function load() {
-      loadUnreadMessages(session?.user?.id).then((result) => {
+      messagingUnreadTotal().then((result) => {
         if (!active) return
-        if (result.status !== "ready") {
+        if (!result.ok) {
           setUnread(null)
           return
         }
-        setUnread({ count: unreadTotal(result.counts), truncated: result.truncated })
+        setUnread({ count: result.count, truncated: false })
       })
     }
     function loadActivity() {
