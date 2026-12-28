@@ -370,6 +370,8 @@ img {
 }
 
 .card {
+  min-width: 0;
+  max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -1976,6 +1978,13 @@ button.user-chip {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.grant-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .check-row {
@@ -2140,7 +2149,8 @@ button.record-card.is-selected {
 
 .team-list select {
   width: auto;
-  min-width: 148px;
+  min-width: min(148px, 100%);
+  max-width: 100%;
 }
 
 .meeting-schedule textarea {
@@ -2269,6 +2279,14 @@ button.record-card.is-selected {
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.plain-list strong,
+.plain-list span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .plain-list span {
@@ -2320,6 +2338,11 @@ button.record-card.is-selected {
 .dash-grid {
   display: grid;
   gap: 16px;
+  min-width: 0;
+}
+
+.dash-grid > * {
+  min-width: 0;
 }
 
 .admin-stats {
