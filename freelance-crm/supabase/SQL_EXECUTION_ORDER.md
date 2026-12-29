@@ -349,19 +349,49 @@ Rollback files, in reverse order, are allowed only on `freelance_crm_concurrency
 
 Do not roll back working-local merely to demonstrate rollback. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed --public-tracking-installed --messaging-installed`. Older comparator modes fail closed when Phase 14 objects are present. Hosted installation and production deployment remain deferred.
 
+## Local Phase 14 meeting platform
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database after the Phase 14 messaging files. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 14 messaging files installed.
+2. `supabase/local/meeting_platform_schema.sql`
+3. `supabase/local/meeting_platform_access.sql`
+4. `supabase/local/meeting_platform_media.sql`
+5. `supabase/local/meeting_notifications.sql`
+6. `supabase/local/meeting_platform_ui_labels.sql`
+7. `supabase/local/meeting_platform_followup.sql`
+8. `supabase/local/meeting_platform_session_revoke.sql`
+9. `supabase/local/meeting_platform_identity_reconcile.sql`
+10. `supabase/local/meeting_platform_active_revoke.sql`
+11. `supabase/local/meeting_platform_failclosed.sql`
+12. `supabase/local/meeting_platform_failclosed_deadline.sql`
+13. `supabase/local/meeting_platform_restart_gate.sql`
+
+`meeting_platform_active_revoke.sql` must run after `meeting_platform_identity_reconcile.sql`. It installs:
+
+- `meeting_profiles_revoke_media` on `public.profiles`
+- `meeting_assignment_revoke_media` on `public.project_assignments`
+- `meeting_project_revoke_media` on `public.projects`
+- `meeting_membership_revoke_media` on `public.conversation_members`
+
+A fresh install that stops after messaging, or that applies identity reconcile without active revoke, is incomplete. The `--messaging-installed` catalog comparator requires the revoke triggers on `profiles`, `project_assignments`, and `projects`. Confirm `meeting_membership_revoke_media` separately because `conversation_members` is not a compared catalog table.
+
+Rollback of active revocation is `supabase/local/meeting_platform_active_revoke_rollback.sql`. Demonstrate that rollback only on `freelance_crm_concurrency_test`. Do not roll back working-local merely to demonstrate rollback. Reinstall `meeting_platform_active_revoke.sql` after a disposable rollback before treating the disposable catalog as a Phase 14 baseline.
+
 ## Local Phase 15 notification delivery
 
 These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase. Do not install `pg_cron` or `pg_net` as part of this step.
 
-1. Keep the Phase 14 messaging and meeting files installed, including `supabase/local/meeting_platform_identity_reconcile.sql` and then `supabase/local/meeting_platform_active_revoke.sql`.
-2. `supabase/local/phase15_notification_delivery.sql`
-3. `supabase/local/phase15a_notification_corrections.sql`
+1. Keep the Phase 14 messaging files installed.
+2. Keep the Phase 14 meeting files installed in the order above, including `supabase/local/meeting_platform_identity_reconcile.sql` and then `supabase/local/meeting_platform_active_revoke.sql`.
+3. `supabase/local/phase15_notification_delivery.sql`
+4. `supabase/local/phase15a_notification_corrections.sql`
 
 The install adds preference-aware notification creation, employer notification reads, isolated local email claiming, reminder functions, administrator delivery monitoring, and receipt-attachment preparation. It does not send email and does not change meeting-media authorization.
 
 Rollback is `supabase/local/phase15a_notification_corrections_rollback.sql`, then `supabase/local/phase15_notification_delivery_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase15_notification_runtime_test.sql`, `supabase/local/phase15_concurrency_test.sql`, `supabase/local/phase15a_project_notification_runtime_test.sql`, and `supabase/local/phase15a_receipt_runtime_test.sql`. These SQL suites end with `ROLLBACK`. Hosted installation, production scheduling, and paid email remain deferred to Phase 19.
 
-The `--messaging-installed` catalog comparator requires the Phase 14 meeting-revocation triggers on `profiles`, `project_assignments`, and `projects`. A disposable database that skipped `meeting_platform_active_revoke.sql` is an incomplete baseline, not a reason to drop those triggers from working-local.
+The `--messaging-installed` catalog comparator requires the Phase 14 meeting-revocation triggers on `profiles`, `project_assignments`, and `projects`. Confirm `meeting_membership_revoke_media` on `conversation_members` as well. A disposable database that skipped `meeting_platform_active_revoke.sql` is an incomplete baseline, not a reason to drop those triggers from working-local. Phase 15A notification triggers on `projects` and `project_assignments` do not replace the meeting-revocation triggers.
 
 ## Local atomic project save
 
