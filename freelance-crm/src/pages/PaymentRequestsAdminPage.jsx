@@ -167,8 +167,52 @@ export default function PaymentRequestsAdminPage() {
         </div>
       ) : null}
       {result.status === "ready" && visible.length > 0 ? (
+        <>
+        <div className="only-cards">
+          {visible.map((row) => (
+            <article key={row.id} className="card record-card">
+              <div className="section-title">
+                <h2>{row.request_number}</h2>
+                <strong>{formatInr(row.amount)}</strong>
+              </div>
+              <p>{clientName(row)}</p>
+              <p>{row.invoice?.invoice_number || "Invoice"} · {purposeLabel(row.purpose)}</p>
+              <StatusBadge status={requestStatusLabel(row.status)} />
+              <p>{row.due_date ? formatDate(row.due_date) : "No due date"}</p>
+              {["pending", "order_created", "payment_attempted", "failed"].includes(row.status) ? (
+                <Button variant="secondary" size="sm" loading={cancelling === row.id} onClick={() => cancelRequest(row)}>
+                  Cancel
+                </Button>
+              ) : null}
+              {row.status === "recorded" || row.status === "partially_refunded" ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={refunding === row.id}
+                  onClick={async () => {
+                    const capture = captures.find((item) => item.payment_request_id === row.id && item.recorded)
+                    if (!capture) {
+                      toast.error("No recorded capture is available to refund.")
+                      return
+                    }
+                    setRefunding(row.id)
+                    const refunded = await refundCapturedPayment(capture.id, capture.amount)
+                    setRefunding("")
+                    if (!refunded.ok) toast.error(refunded.message)
+                    else {
+                      toast.success("Refund submitted.")
+                      reload()
+                    }
+                  }}
+                >
+                  Refund
+                </Button>
+              ) : null}
+            </article>
+          ))}
+        </div>
         <TableRegion label="Payment requests">
-          <table>
+          <table className="data">
             <thead>
               <tr>
                 <th>Request</th>
@@ -226,6 +270,7 @@ export default function PaymentRequestsAdminPage() {
             </tbody>
           </table>
         </TableRegion>
+        </>
       ) : null}
       {reconciliations.length > 0 ? (
         <section className="card card-pad">

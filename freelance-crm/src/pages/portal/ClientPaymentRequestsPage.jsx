@@ -52,8 +52,22 @@ export default function ClientPaymentRequestsPage() {
         </div>
       ) : null}
       {result.status === "ready" && visible.length > 0 ? (
+        <>
+        <div className="only-cards">
+          {visible.map((row) => (
+            <article key={row.id} className="card record-card">
+              <div className="section-title">
+                <h2><Link className="text-link" to={`/portal/payments/${row.id}`}>{row.request_number}</Link></h2>
+                <strong>{formatInr(row.amount)}</strong>
+              </div>
+              <p>{row.invoice?.invoice_number || "Invoice"} · {purposeLabel(row.purpose)}</p>
+              <StatusBadge status={requestStatusLabel(row.status)} />
+              <p>{row.due_date ? formatDate(row.due_date) : "No due date"}</p>
+            </article>
+          ))}
+        </div>
         <TableRegion label="Payment requests">
-          <table>
+          <table className="data">
             <thead>
               <tr>
                 <th>Request</th>
@@ -78,6 +92,7 @@ export default function ClientPaymentRequestsPage() {
             </tbody>
           </table>
         </TableRegion>
+        </>
       ) : null}
     </div>
   )
