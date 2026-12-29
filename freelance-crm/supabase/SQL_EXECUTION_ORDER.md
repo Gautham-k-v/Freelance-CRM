@@ -443,6 +443,9 @@ The file adds administrator create and cancel RPCs. Requested amounts cannot exc
 4. `supabase/local/phase16b_payment_orders.sql`
 
 The file lets an active client begin a durable local order before the Edge Function calls Razorpay. The targeted suite is `supabase/local/phase16b_payment_orders_runtime_test.sql`. It ends with `ROLLBACK`.
+5. `supabase/local/phase16b_payment_recording.sql`
+
+The file records a verified captured Razorpay payment once into `invoice_payments` and stores webhook event identifiers. The targeted suite is `supabase/local/phase16b_payment_recording_runtime_test.sql`. It ends with `ROLLBACK`. Simulated provider identifiers in that suite are not genuine Razorpay evidence.
 
 ## Local Phase 16A portal authorization checks
 
