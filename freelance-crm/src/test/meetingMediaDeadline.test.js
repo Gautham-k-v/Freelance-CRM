@@ -7,12 +7,16 @@ import {
   OP_CAP_MS,
   PREVIOUS_DB_RPC_TIMEOUT_MS,
   PREVIOUS_SEQUENTIAL_DB_RPCS,
+  JOIN_TOKEN_TTL_MS,
+  TOKEN_CLOCK_TOLERANCE_MS,
   TOKEN_RESTART_HOLD_MS,
   WATCHDOG_STALE_MS,
   WORKER_STALE_MS,
   WORKER_SUCCESS_STALE_MS,
   accumulateSharedTimeouts,
   admissionDecision,
+  clientSignalingAllowed,
+  isClientSignalingRequest,
   commandDeadlineMs,
   commandIsOverdue,
   edgeHeartbeatMasksWorker,
@@ -42,6 +46,8 @@ function healthy(overrides = {}) {
     edge_heartbeat_at: NOW - 100,
     pending_command_count: 0,
     restart_hold_until: null,
+    restart_restore_complete: true,
+    livekit_started_at: "started-1",
     ...overrides,
   }
 }
@@ -169,6 +175,33 @@ describe("meeting media deadline enforcement", () => {
     expect(duringHold.allowed).toBe(false)
     const afterHold = admissionDecision(healthy({ restart_hold_until: NOW - 1 }), NOW)
     expect(afterHold.allowed).toBe(true)
+    expect(TOKEN_RESTART_HOLD_MS).toBe(JOIN_TOKEN_TTL_MS + TOKEN_CLOCK_TOLERANCE_MS)
+    expect(TOKEN_RESTART_HOLD_MS).toBeGreaterThan(JOIN_TOKEN_TTL_MS)
+  })
+
+  it("denies client signaling until LiveKit restart identity is acknowledged", () => {
+    expect(isClientSignalingRequest("/rtc", false)).toBe(true)
+    expect(isClientSignalingRequest("/rtc/v1", false)).toBe(true)
+    expect(isClientSignalingRequest("/", true)).toBe(true)
+    expect(isClientSignalingRequest("/", false)).toBe(false)
+    expect(clientSignalingAllowed({
+      health: healthy(),
+      nowMs: NOW,
+      livekitStartedAt: "started-2",
+      backendHealthy: true,
+    }).reason).toBe("livekit_restart_unacked")
+    expect(clientSignalingAllowed({
+      health: healthy({ restart_restore_complete: false }),
+      nowMs: NOW,
+      livekitStartedAt: "started-1",
+      backendHealthy: true,
+    }).allowed).toBe(false)
+    expect(clientSignalingAllowed({
+      health: healthy(),
+      nowMs: NOW,
+      livekitStartedAt: "started-1",
+      backendHealthy: true,
+    }).allowed).toBe(true)
   })
 
   it("marks commands overdue immediately before and after the threshold", () => {

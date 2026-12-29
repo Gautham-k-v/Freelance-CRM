@@ -15,7 +15,12 @@ export const WORKER_SUCCESS_STALE_MS = 2500
 export const COMMAND_OVERDUE_MS = 3500
 export const SUPERVISOR_INTERVAL_MS = 500
 export const WATCHDOG_STALE_MS = 1500
-export const TOKEN_RESTART_HOLD_MS = 61000
+export const JOIN_TOKEN_TTL_MS = 60000
+export const TOKEN_CLOCK_TOLERANCE_MS = 5000
+export const TOKEN_RESTART_HOLD_MS = JOIN_TOKEN_TTL_MS + TOKEN_CLOCK_TOLERANCE_MS
+export const LIVEKIT_INTERNAL_PORT = 17890
+export const LIVEKIT_BACKEND_PORT = 17891
+export const LIVEKIT_CLIENT_PORT = 7880
 export const PREVIOUS_DB_RPC_TIMEOUT_MS = 1500
 export const PREVIOUS_SEQUENTIAL_DB_RPCS = 3
 
@@ -112,6 +117,8 @@ export function admissionDecision(health, nowMs, pendingCount = 0) {
   if (health.startup_complete !== true) return { allowed: false, reason: "startup_incomplete" }
   if (health.recovery_complete !== true) return { allowed: false, reason: "recovery_incomplete" }
   if (health.admission_ready !== true) return { allowed: false, reason: "admission_not_ready" }
+  if (health.restart_restore_complete !== true) return { allowed: false, reason: "restart_restore_incomplete" }
+  if (!health.livekit_started_at) return { allowed: false, reason: "livekit_identity_missing" }
   if (workerIsStale(health, nowMs)) return { allowed: false, reason: "worker_stale" }
   if (watchdogIsStale(health, nowMs)) return { allowed: false, reason: "watchdog_stale" }
   if (workerSuccessIsStale(health, nowMs)) return { allowed: false, reason: "worker_success_stale" }
@@ -122,6 +129,27 @@ export function admissionDecision(health, nowMs, pendingCount = 0) {
     return { allowed: false, reason: "pending_revocation" }
   }
   return { allowed: true, reason: null }
+}
+
+export function clientSignalingAllowed({
+  health,
+  nowMs,
+  livekitStartedAt,
+  backendHealthy,
+  pendingCount = 0,
+} = {}) {
+  if (!backendHealthy) return { allowed: false, reason: "livekit_unavailable" }
+  if (!livekitStartedAt) return { allowed: false, reason: "livekit_identity_missing" }
+  if (!health || health.livekit_started_at !== livekitStartedAt) {
+    return { allowed: false, reason: "livekit_restart_unacked" }
+  }
+  return admissionDecision(health, nowMs, pendingCount)
+}
+
+export function isClientSignalingRequest(url = "", upgrade = false) {
+  if (upgrade) return true
+  const path = String(url || "").split("?")[0]
+  return path === "/rtc" || path.startsWith("/rtc/")
 }
 
 export function remainingFromDurableDeadline({

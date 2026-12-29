@@ -80,7 +80,10 @@ def main() -> int:
     functions = load_env(FUNCTIONS_ENV)
     supabase_url = functions.get("SUPABASE_URL", "http://127.0.0.1:54321")
     service_key = functions.get("SUPABASE_SERVICE_ROLE_KEY", "")
-    livekit_url = livekit.get("LIVEKIT_URL", "http://127.0.0.1:7880").rstrip("/")
+    livekit_url = (
+        livekit.get("LIVEKIT_ADMIN_URL")
+        or "http://127.0.0.1:17890"
+    ).rstrip("/")
     api_key = livekit.get("LIVEKIT_API_KEY", "")
     api_secret = livekit.get("LIVEKIT_API_SECRET", "")
     if not service_key or not api_key or not api_secret:

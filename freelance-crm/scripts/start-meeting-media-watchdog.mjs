@@ -168,6 +168,28 @@ async function markStartup(complete, timeoutMs) {
   }
 }
 
+async function persistLivekitIdentity(startedAt, restoreComplete, timeoutMs) {
+  try {
+    await serviceRpc("set_meeting_media_livekit_identity", {
+      p_started_at: startedAt || "",
+      p_restore_complete: restoreComplete,
+    }, timeoutMs)
+  } catch {
+    failClosedMemory = true
+  }
+}
+
+async function writeRestartHold(nowWallMs, timeoutMs) {
+  try {
+    await serviceRpc("set_meeting_media_restart_hold", {
+      p_hold_until: new Date(nowWallMs + TOKEN_RESTART_HOLD_MS).toISOString(),
+    }, timeoutMs)
+    await setFailClosed(true, "Media server restart hold is active.", false)
+  } catch {
+    failClosedMemory = true
+  }
+}
+
 async function runOnce() {
   const nowMonoMs = monotonicNowMs()
   const nowWallMs = Date.now()
@@ -193,26 +215,35 @@ async function runOnce() {
   const remaining = currentRemaining(health, nowWallMs, nowMonoMs)
 
   const startedAt = livekitContainerRunning() ? dockerInspect("{{.State.StartedAt}}") : ""
+  const persistedStartedAt = health?.livekit_started_at || lastLivekitStartedAt
   if (!livekitUp) {
     const stopped = !livekitContainerRunning()
+    if (health?.livekit_stopped !== true) {
+      await writeRestartHold(nowWallMs, OP_CAP_MS)
+    }
+    await persistLivekitIdentity(persistedStartedAt, false, OP_CAP_MS)
     await setFailClosed(true, "Media server is unavailable.", stopped)
     await markStartup(false, OP_CAP_MS)
+    if (stopped && dbOk && health && !workerIsStale(health, nowWallMs, WORKER_STALE_MS)) {
+      startLivekit()
+    }
     return
   }
 
   const restarted = Boolean(
-    (startedAt && lastLivekitStartedAt && startedAt !== lastLivekitStartedAt)
+    (startedAt && persistedStartedAt && startedAt !== persistedStartedAt)
     || (livekitUp && health?.livekit_stopped === true),
   )
+  const holdUntil = parseTimeMs(health?.restart_hold_until)
+  const holdActive = Boolean(holdUntil && nowWallMs < holdUntil)
   if (restarted) {
-    try {
-      await serviceRpc("set_meeting_media_restart_hold", {
-        p_hold_until: new Date(nowWallMs + TOKEN_RESTART_HOLD_MS).toISOString(),
-      }, OP_CAP_MS)
-      await setFailClosed(true, "Media server restart hold is active.", false)
-    } catch {
-      failClosedMemory = true
-    }
+    await persistLivekitIdentity(startedAt, false, OP_CAP_MS)
+    await writeRestartHold(nowWallMs, OP_CAP_MS)
+  } else if (startedAt && health?.restart_restore_complete !== true) {
+    if (!holdActive) await writeRestartHold(nowWallMs, OP_CAP_MS)
+    else await persistLivekitIdentity(startedAt, true, OP_CAP_MS)
+  } else if (startedAt) {
+    await persistLivekitIdentity(startedAt, true, OP_CAP_MS)
   }
   if (startedAt) lastLivekitStartedAt = startedAt
 
@@ -274,9 +305,8 @@ async function runOnce() {
     return
   }
 
-  const holdUntil = parseTimeMs(health?.restart_hold_until)
-  const holdActive = restarted || (holdUntil && nowWallMs < holdUntil)
-  const recovered = !workerStale && !successStale && dbOk && livekitUp && pending.length === 0 && !holdActive
+  const recoveryHoldActive = restarted || holdActive
+  const recovered = !workerStale && !successStale && dbOk && livekitUp && pending.length === 0 && !recoveryHoldActive
 
   if (health?.fail_closed || failClosedMemory || health?.startup_complete !== true) {
     if (health?.livekit_stopped) {

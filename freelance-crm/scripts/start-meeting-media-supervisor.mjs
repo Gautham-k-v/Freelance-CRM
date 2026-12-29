@@ -17,6 +17,7 @@ import { parseTimeMs, watchdogIsStale, workerIsStale } from "./meeting-media-dea
 
 const WORKER = "scripts/start-meeting-media-reconciler.mjs"
 const WATCHDOG = "scripts/start-meeting-media-watchdog.mjs"
+const GATE = "scripts/start-meeting-media-gate.mjs"
 
 function pids(pattern) {
   const result = spawnSync("pgrep", ["-f", pattern], { encoding: "utf8" })
@@ -46,6 +47,7 @@ async function runOnce() {
   if (!pids(WORKER).length && !pids("reconcile_meeting_media.py").length) start(WORKER)
   const watchdogPids = pids(WATCHDOG)
   if (!watchdogPids.length) start(WATCHDOG)
+  if (!pids(GATE).length) start(GATE)
 
   try {
     const health = await serviceRpc("get_meeting_media_authorization_health", {}, OP_CAP_MS)

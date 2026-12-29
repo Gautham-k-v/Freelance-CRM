@@ -90,7 +90,7 @@ run("docker", [
   "--stop-timeout",
   "0",
   "-p",
-  "127.0.0.1:7880:7880",
+  "127.0.0.1:17891:7880",
   "-p",
   "127.0.0.1:7881:7881",
   "-p",
@@ -102,4 +102,4 @@ run("docker", [
   "/etc/livekit.yaml",
 ])
 
-console.log("Local LiveKit is starting on 127.0.0.1:7880.")
+console.log("Local LiveKit is starting on 127.0.0.1:17891.")

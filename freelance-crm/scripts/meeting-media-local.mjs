@@ -6,12 +6,15 @@ import { createHmac } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { OP_CAP_MS } from "./meeting-media-deadline.mjs"
+import { LIVEKIT_BACKEND_PORT, OP_CAP_MS } from "./meeting-media-deadline.mjs"
 
 export {
   COMMAND_OVERDUE_MS,
   EMERGENCY_RESERVE_MS,
   ENFORCED_BOUND_MS,
+  LIVEKIT_CLIENT_PORT,
+  LIVEKIT_BACKEND_PORT,
+  LIVEKIT_INTERNAL_PORT,
   OP_CAP_MS,
   SUPERVISOR_INTERVAL_MS,
   TOKEN_RESTART_HOLD_MS,
@@ -43,7 +46,11 @@ export function localMediaEnv() {
     supabaseUrl: functions.SUPABASE_URL || "http://127.0.0.1:54321",
     serviceKey: functions.SUPABASE_SERVICE_ROLE_KEY || "",
     livekitUrl: (livekit.LIVEKIT_URL || "http://127.0.0.1:7880").replace(/\/$/, ""),
-    livekitAdminUrl: (process.env.MEETING_MEDIA_ADMIN_URL || livekit.LIVEKIT_URL || "http://127.0.0.1:7880").replace(/\/$/, ""),
+    livekitAdminUrl: (
+      process.env.MEETING_MEDIA_ADMIN_URL
+      || livekit.LIVEKIT_ADMIN_URL
+      || "http://127.0.0.1:17890"
+    ).replace(/\/$/, ""),
     apiKey: livekit.LIVEKIT_API_KEY || "",
     apiSecret: livekit.LIVEKIT_API_SECRET || "",
   }
@@ -110,9 +117,8 @@ export async function serviceRpc(name, body = {}, timeoutMs = OP_CAP_MS) {
 }
 
 export async function livekitHealthy(timeoutMs = OP_CAP_MS) {
-  const env = localMediaEnv()
   try {
-    const response = await fetch(`${env.livekitUrl}/`, { signal: AbortSignal.timeout(boundedTimeout(timeoutMs)) })
+    const response = await fetch(`http://127.0.0.1:${LIVEKIT_BACKEND_PORT}/`, { signal: AbortSignal.timeout(boundedTimeout(timeoutMs)) })
     return response.ok
   } catch {
     return false
