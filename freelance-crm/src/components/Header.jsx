@@ -52,7 +52,7 @@ export default function Header({ onOpenNav }) {
   const isEmployer = account?.role === "employer"
   const usesDrawer = Boolean(account?.role)
   const showBell = isAdmin || isClient || isDeveloper || isEmployer
-  const bellTo = isClient ? "/portal/notifications" : isDeveloper ? "/work/notifications" : isEmployer ? "/company/messages" : "/notifications"
+  const bellTo = isClient ? "/portal/notifications" : isDeveloper ? "/work/notifications" : isEmployer ? "/company/notifications" : "/notifications"
 
   useEffect(() => {
     if (!menuOpen) return undefined

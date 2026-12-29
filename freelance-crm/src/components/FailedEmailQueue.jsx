@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react"
 import LoadingState from "./LoadingState.jsx"
 import PrimaryButton from "./PrimaryButton.jsx"
-import { fetchDeliveryProblems, requeueFailedEmail } from "../lib/emailOutboxApi.js"
+import FilterDropdown from "./FilterDropdown.jsx"
+import {
+  fetchDeliveryOverview,
+  fetchDeliveryProblems,
+  fetchEmailDeliveries,
+  requeueFailedEmail,
+} from "../lib/emailOutboxApi.js"
 import { formatDateTime } from "../utils/format.js"
 
 const STATE_LABELS = {
@@ -30,6 +36,11 @@ export default function FailedEmailQueue() {
   const [notice, setNotice] = useState("")
   const [retryingId, setRetryingId] = useState("")
   const [hasMore, setHasMore] = useState(false)
+  const [overview, setOverview] = useState(null)
+  const [overviewStatus, setOverviewStatus] = useState("loading")
+  const [deliveries, setDeliveries] = useState([])
+  const [deliveryStatus, setDeliveryStatus] = useState("loading")
+  const [statusFilter, setStatusFilter] = useState("all")
 
   function applyPage(result, append) {
     const page = result.rows
@@ -40,14 +51,32 @@ export default function FailedEmailQueue() {
 
   useEffect(() => {
     let active = true
-    fetchDeliveryProblems(null).then((result) => {
-      if (!active) return
-      applyPage(result, false)
-    })
+    Promise.all([fetchDeliveryProblems(null), fetchDeliveryOverview(), fetchEmailDeliveries(null)]).then(
+      ([problems, nextOverview, nextDeliveries]) => {
+        if (!active) return
+        applyPage(problems, false)
+        setOverview(nextOverview.overview)
+        setOverviewStatus(nextOverview.status)
+        setDeliveries(nextDeliveries.rows)
+        setDeliveryStatus(nextDeliveries.status)
+      },
+    )
     return () => {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    fetchEmailDeliveries(statusFilter === "all" ? null : statusFilter).then((result) => {
+      if (!active) return
+      setDeliveries(result.rows)
+      setDeliveryStatus(result.status)
+    })
+    return () => {
+      active = false
+    }
+  }, [statusFilter])
 
   async function loadOlder() {
     const last = rows[rows.length - 1]
@@ -70,8 +99,16 @@ export default function FailedEmailQueue() {
     setRetryingId("")
     setNotice(result.message)
     if (!result.ok) return
-    const refreshed = await fetchDeliveryProblems(null)
+    const [refreshed, nextOverview, nextDeliveries] = await Promise.all([
+      fetchDeliveryProblems(null),
+      fetchDeliveryOverview(),
+      fetchEmailDeliveries(statusFilter === "all" ? null : statusFilter),
+    ])
     applyPage(refreshed, false)
+    setOverview(nextOverview.overview)
+    setOverviewStatus(nextOverview.status)
+    setDeliveries(nextDeliveries.rows)
+    setDeliveryStatus(nextDeliveries.status)
   }
 
   return (
@@ -83,6 +120,61 @@ export default function FailedEmailQueue() {
         A missing queue row is not rebuilt, because the original recipient address is not stored on the notification.
       </p>
       {notice ? <p className="form-banner">{notice}</p> : null}
+      {overviewStatus === "loading" ? <LoadingState label="Loading delivery overview" /> : null}
+      {overviewStatus === "unavailable" ? <p>Delivery overview is not ready yet.</p> : null}
+      {overviewStatus === "ready" && overview ? (
+        <div className="stack">
+          <p>
+            Pending {overview.pending_count ?? 0} · Processing {overview.processing_count ?? 0} · Sent {overview.sent_count ?? 0} · Failed {overview.failed_count ?? 0}
+          </p>
+          <p className="stat-hint">
+            Last processing {overview.last_attempted_at ? formatDateTime(overview.last_attempted_at) : "not recorded"}
+            {" · "}
+            Worker {overview.worker_finished_at ? formatDateTime(overview.worker_finished_at) : "not recorded"}
+            {overview.worker_error ? ` · ${overview.worker_error}` : ""}
+          </p>
+        </div>
+      ) : null}
+      <FilterDropdown
+        id="delivery-status-filter"
+        label="Delivery status"
+        value={statusFilter}
+        onChange={setStatusFilter}
+        options={[
+          { value: "all", label: "All deliveries" },
+          { value: "pending", label: "Pending" },
+          { value: "processing", label: "Processing" },
+          { value: "sent", label: "Sent" },
+          { value: "failed", label: "Failed" },
+        ]}
+      />
+      {deliveryStatus === "loading" ? <LoadingState label="Loading deliveries" /> : null}
+      {deliveryStatus === "unavailable" ? <p>Delivery rows could not be loaded.</p> : null}
+      {deliveryStatus === "ready" && deliveries.length === 0 ? <p>No deliveries match this filter.</p> : null}
+      {deliveryStatus === "ready" && deliveries.length > 0 ? (
+        <ul className="plain-list">
+          {deliveries.map((row) => (
+            <li key={row.outbox_id}>
+              <div>
+                <strong>{row.status}</strong>
+                <p className="stat-hint">
+                  {row.event_type || "notification"}
+                  {" · "}
+                  Attempt {row.attempt_count} of {row.max_attempts}
+                  {" · "}
+                  {row.created_at ? formatDateTime(row.created_at) : "Date unavailable"}
+                  {row.error_category ? ` · ${CATEGORY_LABELS[row.error_category] || "Delivery needs review."}` : ""}
+                </p>
+              </div>
+              {row.status === "failed" ? (
+                <PrimaryButton type="button" disabled={Boolean(retryingId)} onClick={() => retry(row.outbox_id)}>
+                  {retryingId === row.outbox_id ? "Queuing…" : "Queue again"}
+                </PrimaryButton>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {status === "loading" ? <LoadingState label="Loading delivery problems" /> : null}
       {status === "unavailable" ? <p>Notification delivery review is not ready yet.</p> : null}
       {status === "ready" && rows.length === 0 ? <p>No notification email problems are waiting.</p> : null}

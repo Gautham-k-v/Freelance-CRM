@@ -286,6 +286,9 @@ REQUIRED_TRIGGERS = (
     ("public", "employers", "employers_guard_profile_role"),
     ("auth", "users", "on_auth_user_created"),
     ("public", "access_grants", "access_grants_limit_recipient"),
+    ("public", "profiles", "meeting_profiles_revoke_media"),
+    ("public", "project_assignments", "meeting_assignment_revoke_media"),
+    ("public", "projects", "meeting_project_revoke_media"),
 )
 
 COMPARED_TABLES = (

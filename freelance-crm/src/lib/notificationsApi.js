@@ -20,6 +20,7 @@ export async function fetchActivityNotifications() {
   const { data, error } = await supabase
     .from("notifications")
     .select(ACTIVITY_COLUMNS)
+    .eq("in_app_visible", true)
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(ACTIVITY_LIMIT)
@@ -33,6 +34,7 @@ export async function fetchActivityUnreadCount() {
   const { count, error } = await supabase
     .from("notifications")
     .select("id", { count: "exact", head: true })
+    .eq("in_app_visible", true)
     .is("read_at", null)
   if (error) return { status: "error", count: 0 }
   return { status: "ready", count: count ?? 0 }
@@ -58,6 +60,7 @@ export async function markAllActivityRead() {
   const { error } = await supabase
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
+    .eq("in_app_visible", true)
     .is("read_at", null)
     .select("id")
   if (error) return { ok: false, message: "The activity alerts could not be marked read." }

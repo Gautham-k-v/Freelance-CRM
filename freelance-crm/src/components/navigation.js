@@ -96,6 +96,7 @@ export function navForRole(role) {
     return [
       { to: "/company", label: "Company", end: true, icon: IconDashboard },
       { to: "/company/messages", label: "Messages", icon: IconMessages },
+      { to: "/company/notifications", label: "Notifications", icon: IconBell },
       { to: "/company/security", label: "Account security", icon: IconSettings },
     ]
   }
