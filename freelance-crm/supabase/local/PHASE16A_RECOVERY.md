@@ -47,6 +47,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Invoice, expense, and salary lists load every authorized row
 - Fixture totals verify that invoice collections are not added to salary or expenses
 
+## Search package
+
+- Header search queries authorized CRM records for the signed-in role
+- Results are grouped, debounced, and limited
+- Keyboard selection, empty, loading, and error states are present
+- Mobile header keeps a usable search field and a full-width result panel
+
 ## Next operation
 
-Complete authorized global search.
+Implement user-timezone reminder handling.

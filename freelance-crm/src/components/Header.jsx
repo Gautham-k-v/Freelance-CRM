@@ -7,7 +7,7 @@ import { subscribeUnreadRefresh } from "../lib/portalData.js"
 import { homeForRole, roleLabel } from "../lib/roles.js"
 import { initials } from "../utils/format.js"
 import { IconBell, IconMenu } from "./icons.jsx"
-import SearchInput from "./SearchInput.jsx"
+import GlobalSearch from "./GlobalSearch.jsx"
 
 function messageLabel(unread) {
   if (!unread) return "Unread project messages could not be counted."
@@ -39,7 +39,6 @@ function bellText(unread) {
 export default function Header({ onOpenNav }) {
   const { profile: account, session, signOut } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [search, setSearch] = useState("")
   const [unread, setUnread] = useState(null)
   const [activity, setActivity] = useState(null)
   const menuRef = useRef(null)
@@ -104,12 +103,6 @@ export default function Header({ onOpenNav }) {
     }
   }, [showBell, session?.user?.id, location.pathname])
 
-  function onSearch(value) {
-    setSearch(value)
-    const query = value.trim()
-    navigate(query ? `/clients?q=${encodeURIComponent(query)}` : "/clients")
-  }
-
   return (
     <header className="topbar">
       {usesDrawer ? (
@@ -121,15 +114,9 @@ export default function Header({ onOpenNav }) {
         <span className="brand-mark">F</span>
         <strong>Freelance CRM</strong>
       </Link>
-      {isAdmin ? (
+      {account?.role ? (
         <div className="topbar-search">
-          <SearchInput
-            id="header-search"
-            label="Search clients"
-            value={search}
-            onChange={onSearch}
-            placeholder="Search clients"
-          />
+          <GlobalSearch role={account.role} />
         </div>
       ) : (
         <div className="topbar-search" />
