@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom"
 import AppLayout from "./components/AppLayout.jsx"
 import { ToastProvider } from "./context/ToastContext.jsx"
-import { GuestOnly, RequireAuth, RequireRole, RoleRedirect } from "./components/RequireAuth.jsx"
+import { GuestOnly, RequireAuth, RequireRole } from "./components/RequireAuth.jsx"
 import SalaryAdminPage from "./pages/SalaryAdminPage.jsx"
 import ClientDetailPage from "./pages/ClientDetailPage.jsx"
 import ClientsAdminPage from "./pages/ClientsAdminPage.jsx"
@@ -47,6 +47,7 @@ import ClientNotificationsPage from "./pages/portal/ClientNotificationsPage.jsx"
 import ClientOverviewPage from "./pages/portal/ClientOverviewPage.jsx"
 import ClientProjectPage from "./pages/portal/ClientProjectPage.jsx"
 import ClientProjectsPage from "./pages/portal/ClientProjectsPage.jsx"
+import NotFoundPage from "./pages/NotFoundPage.jsx"
 import PublicProjectTrackPage from "./pages/PublicProjectTrackPage.jsx"
 
 export default function App() {
@@ -199,9 +200,9 @@ export default function App() {
               <Route path="profile" element={<ProfilePage />} />
             </Route>
             <Route path="settings" element={<SettingsPage />} />
-            <Route path="*" element={<RoleRedirect />} />
           </Route>
         </Route>
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </ToastProvider>
   )
