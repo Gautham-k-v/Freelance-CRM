@@ -7,7 +7,8 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 - Branch: `feature/razorpay-payment-integration`
 - Starting HEAD: `92a492a164d31c2064e3ede800e76b5928b6a3ac`
 - Package A foundation installed on working-local and `freelance_crm_concurrency_test`
-- Package in progress: B, administrator payment requests
+- Package B administrator payment requests implemented
+- Package in progress: C, server-side orders and client Checkout
 - Genuine Razorpay Test Mode: blocked until local secrets are configured
 - Public webhook endpoint: not authorized
 - `main` unchanged

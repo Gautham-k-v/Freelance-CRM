@@ -40,6 +40,7 @@ export const ADMIN_NAV = [
     label: "Finance",
     items: [
       { to: "/invoices", label: "Invoices", icon: IconInvoices },
+      { to: "/payment-requests", label: "Payment requests", icon: IconPayments },
       { to: "/expenses", label: "Expenses", icon: IconExpenses },
       { to: "/payments", label: "Salary & Payments", icon: IconPayments },
     ],

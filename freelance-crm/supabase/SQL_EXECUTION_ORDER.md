@@ -437,6 +437,9 @@ These files are local working-database steps. Apply them only on working-local a
 2. `supabase/local/phase16b_payment_gateway.sql`
 
 The file creates normalized Razorpay gateway tables for payment requests, provider orders, attempts, captures, refunds, webhook events, reconciliation, verified-payment events and audit history. Client collections remain in `invoice_payments`. Rollback is `supabase/local/phase16b_payment_gateway_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16b_payment_gateway_runtime_test.sql`. It ends with `ROLLBACK`. Do not use destructive rollback on a database that contains legitimate payment records.
+3. `supabase/local/phase16b_payment_requests.sql`
+
+The file adds administrator create and cancel RPCs. Requested amounts cannot exceed the remaining reservable invoice balance. The targeted suite is `supabase/local/phase16b_payment_requests_runtime_test.sql`. It ends with `ROLLBACK`.
 
 ## Local Phase 16A portal authorization checks
 

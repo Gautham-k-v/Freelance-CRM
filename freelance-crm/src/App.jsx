@@ -37,6 +37,7 @@ import InvoiceDetailPage from "./pages/InvoiceDetailPage.jsx"
 import InvoiceEditPage from "./pages/InvoiceEditPage.jsx"
 import InvoicePrintPage from "./pages/InvoicePrintPage.jsx"
 import InvoicesAdminPage from "./pages/InvoicesAdminPage.jsx"
+import PaymentRequestsAdminPage from "./pages/PaymentRequestsAdminPage.jsx"
 import AdminProjectPage from "./pages/AdminProjectPage.jsx"
 import ProjectsAdminPage from "./pages/ProjectsAdminPage.jsx"
 import TasksAdminPage from "./pages/TasksAdminPage.jsx"
@@ -138,6 +139,7 @@ export default function App() {
               <Route path="invoices" element={<InvoicesAdminPage />} />
               <Route path="invoices/:invoiceId/edit" element={<InvoiceEditPage />} />
               <Route path="invoices/:invoiceId" element={<InvoiceDetailPage />} />
+              <Route path="payment-requests" element={<PaymentRequestsAdminPage />} />
               <Route path="expenses" element={<ExpensesAdminPage />} />
               <Route path="payments" element={<SalaryAdminPage />} />
               <Route path="reports" element={<ReportsPage />} />
