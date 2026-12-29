@@ -77,6 +77,7 @@ export async function reconcileMeetingMediaCommands() {
         response = await twirp("RemoveParticipant", command.room_name, {
           room: command.room_name,
           identity: command.target_identity,
+          revokeTokenTs: Math.floor(Date.now() / 1000),
         })
       } else {
         throw new Error("unsupported")
@@ -119,7 +120,11 @@ export async function reconcileMeetingMediaCommands() {
       const permitted = allowedByRoom.get(room) ?? new Set<string>()
       for (const participant of payload.participants ?? []) {
         if (!participant.identity || permitted.has(participant.identity)) continue
-        const removed = await twirp("RemoveParticipant", room, { room, identity: participant.identity })
+        const removed = await twirp("RemoveParticipant", room, {
+          room,
+          identity: participant.identity,
+          revokeTokenTs: Math.floor(Date.now() / 1000),
+        })
         const detail = await removed.text()
         if (!removed.ok && !absentRoomOrParticipant(removed.status, detail)) failed += 1
         else confirmed += 1

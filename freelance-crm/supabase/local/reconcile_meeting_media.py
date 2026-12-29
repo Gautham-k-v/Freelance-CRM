@@ -123,7 +123,7 @@ def main() -> int:
             elif command_type == "remove_participant" and identity:
                 livekit_admin_request(
                     f"{livekit_url}/twirp/livekit.RoomService/RemoveParticipant",
-                    {"room": room, "identity": identity},
+                    {"room": room, "identity": identity, "revokeTokenTs": int(time.time())},
                     admin_headers,
                 )
             else:
@@ -183,7 +183,7 @@ def main() -> int:
                     continue
                 livekit_admin_request(
                     f"{livekit_url}/twirp/livekit.RoomService/RemoveParticipant",
-                    {"room": room, "identity": identity},
+                    {"room": room, "identity": identity, "revokeTokenTs": int(time.time())},
                     admin_headers,
                 )
                 confirmed += 1

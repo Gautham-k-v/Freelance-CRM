@@ -55,6 +55,9 @@ webhook:
   api_key: ${apiKey}
   urls:
     - http://host.docker.internal:54321/functions/v1/livekit-webhook
+token_revocation:
+  enabled: true
+  ttl: 11m10s
 `,
     { mode: 0o600 },
   )
