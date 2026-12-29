@@ -34,8 +34,10 @@ Deno.serve(async (request) => {
     return json({ error: "The webhook payload is invalid." }, 400)
   }
   const eventType = typeof payload?.event === "string" ? payload.event : ""
-  const payment = payload?.payload?.payment?.entity ?? {}
-  const order = payload?.payload?.order?.entity ?? {}
+  const nested = (payload?.payload ?? {}) as Record<string, { entity?: Record<string, unknown> }>
+  const payment = nested.payment?.entity ?? {}
+  const order = nested.order?.entity ?? {}
+  const refund = nested.refund?.entity ?? {}
   const paymentId = typeof payment.id === "string" ? payment.id : null
   const orderId = typeof payment.order_id === "string" ? payment.order_id : (typeof order.id === "string" ? order.id : null)
   const digest = await sha256Hex(rawBody)
@@ -77,6 +79,15 @@ Deno.serve(async (request) => {
       if (recorded.error) {
         await admin.rpc("finish_razorpay_webhook_event", { p_provider_event_id: eventId, p_processing_status: "failed" })
         return json({ error: "The webhook payment could not be recorded." }, 500)
+      }
+    } else if ((eventType === "refund.processed" || eventType === "refund.failed") && typeof refund.id === "string") {
+      const local = await admin.from("payment_refunds").select("id").eq("razorpay_refund_id", refund.id).maybeSingle()
+      if (local.data?.id) {
+        await admin.rpc("complete_payment_refund", {
+          p_refund_id: local.data.id,
+          p_razorpay_refund_id: refund.id,
+          p_provider_status: eventType === "refund.processed" ? "processed" : "failed",
+        })
       }
     } else if (eventType === "payment.failed" && paymentId && orderId) {
       await admin.rpc("mark_razorpay_payment_failed", {

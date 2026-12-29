@@ -16,9 +16,12 @@ import { usePageTitle } from "../hooks/usePageTitle.js"
 import {
   cancelPaymentRequest,
   createPaymentRequest,
+  fetchPaymentCaptures,
+  fetchPaymentReconciliations,
   fetchPaymentRequestLookups,
   fetchPaymentRequests,
   invoiceOutstandingAmount,
+  refundCapturedPayment,
 } from "../lib/paymentRequestsApi.js"
 import {
   PAYMENT_PURPOSES,
@@ -44,6 +47,9 @@ function clientName(row) {
 export default function PaymentRequestsAdminPage() {
   const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
+  const [captures, setCaptures] = useState([])
+  const [reconciliations, setReconciliations] = useState([])
+  const [refunding, setRefunding] = useState("")
   const [lookups, setLookups] = useState({ status: "loading", clients: [], invoices: [], message: "" })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -58,14 +64,18 @@ export default function PaymentRequestsAdminPage() {
   function reload() {
     setResult((current) => ({ ...current, status: "loading" }))
     fetchPaymentRequests().then(setResult)
+    fetchPaymentCaptures().then((next) => setCaptures(next.rows || []))
+    fetchPaymentReconciliations().then((next) => setReconciliations(next.rows || []))
   }
 
   useEffect(() => {
     let active = true
-    Promise.all([fetchPaymentRequests(), fetchPaymentRequestLookups()]).then(([requests, nextLookups]) => {
+    Promise.all([fetchPaymentRequests(), fetchPaymentRequestLookups(), fetchPaymentCaptures(), fetchPaymentReconciliations()]).then(([requests, nextLookups, nextCaptures, nextReconciliations]) => {
       if (!active) return
       setResult(requests)
       setLookups(nextLookups)
+      setCaptures(nextCaptures.rows || [])
+      setReconciliations(nextReconciliations.rows || [])
     })
     return () => {
       active = false
@@ -186,6 +196,29 @@ export default function PaymentRequestsAdminPage() {
                       <Button variant="secondary" size="sm" loading={cancelling === row.id} onClick={() => cancelRequest(row)}>
                         Cancel
                       </Button>
+                    ) : row.status === "recorded" || row.status === "partially_refunded" ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        loading={refunding === row.id}
+                        onClick={async () => {
+                          const capture = captures.find((item) => item.payment_request_id === row.id && item.recorded)
+                          if (!capture) {
+                            toast.error("No recorded capture is available to refund.")
+                            return
+                          }
+                          setRefunding(row.id)
+                          const refunded = await refundCapturedPayment(capture.id, capture.amount)
+                          setRefunding("")
+                          if (!refunded.ok) toast.error(refunded.message)
+                          else {
+                            toast.success("Refund submitted.")
+                            reload()
+                          }
+                        }}
+                      >
+                        Refund
+                      </Button>
                     ) : "—"}
                   </td>
                 </tr>
@@ -193,6 +226,16 @@ export default function PaymentRequestsAdminPage() {
             </tbody>
           </table>
         </TableRegion>
+      ) : null}
+      {reconciliations.length > 0 ? (
+        <section className="card card-pad">
+          <h2>Reconciliation queue</h2>
+          <ul>
+            {reconciliations.map((item) => (
+              <li key={item.id}>{item.kind}: {item.detail || "Needs review"}</li>
+            ))}
+          </ul>
+        </section>
       ) : null}
       {creating ? (
         <Modal title="New payment request" subtitle="The requested amount cannot exceed the remaining payable invoice balance." onClose={() => setCreating(false)}>

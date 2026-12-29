@@ -446,6 +446,9 @@ The file lets an active client begin a durable local order before the Edge Funct
 5. `supabase/local/phase16b_payment_recording.sql`
 
 The file records a verified captured Razorpay payment once into `invoice_payments` and stores webhook event identifiers. The targeted suite is `supabase/local/phase16b_payment_recording_runtime_test.sql`. It ends with `ROLLBACK`. Simulated provider identifiers in that suite are not genuine Razorpay evidence.
+6. `supabase/local/phase16b_refunds_notifications.sql`
+
+The file records refund adjustments, updates invoice net balances, and adds administrator refund RPCs. The targeted suite is `supabase/local/phase16b_refunds_runtime_test.sql`. It ends with `ROLLBACK`.
 
 ## Local Phase 16A portal authorization checks
 

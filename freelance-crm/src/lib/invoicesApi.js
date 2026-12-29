@@ -326,6 +326,29 @@ async function loadRecordedPaise(invoiceIds, paid) {
       if (cents == null) return { status: "error", amount: null, message: "A recorded payment amount could not be read." }
       paid.set(row.invoice_id, (paid.get(row.invoice_id) || 0) + cents)
     }
+    if (rows.length < RECORDED_PAYMENT_PAGE) break
+    from += RECORDED_PAYMENT_PAGE
+  }
+
+  from = 0
+  for (;;) {
+    const page = await supabase
+      .from("payment_refunds")
+      .select("invoice_id, amount")
+      .eq("status", "processed")
+      .in("invoice_id", invoiceIds)
+      .order("id", { ascending: true })
+      .range(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) {
+      if (page.error.code === "42P01" || page.error.code === "PGRST205") return null
+      return { status: "error", amount: null, message: "A processed refund amount could not be read." }
+    }
+    const rows = page.data ?? []
+    for (const row of rows) {
+      const cents = moneyPaise(row.amount)
+      if (cents == null) return { status: "error", amount: null, message: "A processed refund amount could not be read." }
+      paid.set(row.invoice_id, Math.max(0, (paid.get(row.invoice_id) || 0) - cents))
+    }
     if (rows.length < RECORDED_PAYMENT_PAGE) return null
     from += RECORDED_PAYMENT_PAGE
   }

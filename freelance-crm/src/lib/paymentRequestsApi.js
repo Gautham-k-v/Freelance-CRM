@@ -80,6 +80,38 @@ export async function createPaymentRequest(form) {
   return { ok: true, row: data }
 }
 
+export async function fetchPaymentCaptures() {
+  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
+  const { data, error } = await supabase
+    .from("payment_captures")
+    .select("id, payment_request_id, razorpay_payment_id, razorpay_order_id, amount, recorded, reconciliation_required, captured_at")
+    .order("captured_at", { ascending: false })
+    .limit(200)
+  if (error) return { rows: [], status: "error", message: "Payment captures could not be loaded." }
+  return { rows: data || [], status: "ready", message: "" }
+}
+
+export async function fetchPaymentReconciliations() {
+  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
+  const { data, error } = await supabase
+    .from("payment_reconciliations")
+    .select("id, kind, status, detail, created_at, payment_request_id, invoice_id")
+    .eq("status", "open")
+    .order("created_at", { ascending: false })
+    .limit(100)
+  if (error) return { rows: [], status: "error", message: "Reconciliation items could not be loaded." }
+  return { rows: data || [], status: "ready", message: "" }
+}
+
+export async function refundCapturedPayment(captureId, amount) {
+  if (!supabase) return { ok: false, message: "Supabase is not connected." }
+  const { data, error } = await supabase.functions.invoke("razorpay-refund", {
+    body: { captureId, amount, idempotencyKey: crypto.randomUUID() },
+  })
+  if (error || !data?.ok) return { ok: false, message: data?.error || "The refund could not be completed." }
+  return { ok: true, refund: data.refund }
+}
+
 export async function cancelPaymentRequest(requestId) {
   if (!supabase) return { ok: false, message: "Supabase is not connected." }
   const { data, error } = await supabase.rpc("cancel_payment_request", { p_request_id: requestId })
