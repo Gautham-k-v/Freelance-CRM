@@ -40,6 +40,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Signed URLs still expire after 60 seconds
 - MIME and size checks are not malware scanning
 
+## Finance package
+
+- Reports distinguish billed, collected, outstanding, overdue, expenses, and salary
+- Developer salary history reads `salary_records`
+- Invoice, expense, and salary lists load every authorized row
+- Fixture totals verify that invoice collections are not added to salary or expenses
+
 ## Next operation
 
-Complete remaining invoice, payment, expense, salary, and report gaps.
+Complete authorized global search.

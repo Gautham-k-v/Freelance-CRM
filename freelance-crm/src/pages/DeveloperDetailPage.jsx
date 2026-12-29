@@ -172,15 +172,15 @@ export default function DeveloperDetailPage() {
           <Info label="Pay rate" value={developer.pay_rate == null ? "" : formatMoney(Number(developer.pay_rate))} />
           <Info label="Payment type" value={labelFor(PAY_TYPES, developer.pay_type)} />
         </dl>
-        {!payments ? <LoadingState label="Loading payments" /> : null}
-        {payments && !payments.connected ? <EmptyState title="No linked salary payments" text="Payment rows are not linked to employees yet, so no payment history is shown." /> : null}
-        {payments?.connected && payments.rows.length === 0 ? <EmptyState title="No salary payments" text="No payment rows are stored for this employee." /> : null}
+        {!payments ? <LoadingState label="Loading salary" /> : null}
+        {payments && !payments.connected ? <EmptyState title="Salary history unavailable" text="Salary records could not be loaded for this employee." /> : null}
+        {payments?.connected && payments.rows.length === 0 ? <EmptyState title="No salary records" text="No salary records are stored for this employee." /> : null}
         {payments?.connected && payments.rows.length > 0 ? (
           <ul className="plain-list">
             {payments.rows.map((row) => (
               <li key={row.id}>
-                <strong>{row.status || row.state || "Payment"}</strong>
-                <span>{row.payment_date || row.paid_at || row.created_at || "No date stored"}</span>
+                <strong>{row.status || "Salary"} · {formatMoney(row.net_amount)}</strong>
+                <span>{row.paid_on || row.period_end || row.period_start || "No date stored"}</span>
               </li>
             ))}
           </ul>

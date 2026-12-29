@@ -1,3 +1,4 @@
+import { loadAllSelect } from "./crmAccess.js"
 import { fetchDevelopers } from "./developersApi.js"
 import { salaryPayload, validateSalaryForm, validateSalaryNotes } from "./salaryValidation.js"
 import { supabase } from "./supabase.js"
@@ -18,15 +19,12 @@ const MY_SALARY_COLUMNS = `
 `
 
 export async function fetchSalaryRecords() {
-  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase
-    .from("salary_records")
-    .select(SALARY_COLUMNS)
-    .order("period_start", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(200)
-  if (error) return { rows: [], status: "error", message: salaryProblem(error, "The salary records could not be loaded.") }
-  return { rows: data ?? [], status: "ready", message: "" }
+  const loaded = await loadAllSelect("salary_records", SALARY_COLUMNS, "period_start")
+  if (loaded.status !== "ready") {
+    if (!loaded.error) return { rows: [], status: "error", message: loaded.message || "Supabase is not connected." }
+    return { rows: [], status: "error", message: salaryProblem(loaded.error, "The salary records could not be loaded.") }
+  }
+  return { rows: loaded.rows, status: "ready", message: "" }
 }
 
 export async function fetchMySalaryRecords() {

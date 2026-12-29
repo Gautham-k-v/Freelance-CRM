@@ -6,8 +6,10 @@ import PageHeader from "../components/PageHeader.jsx"
 import StatCard from "../components/StatCard.jsx"
 import { IconClients, IconPayments, IconProjects } from "../components/icons.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import Button from "../components/Button.jsx"
 import { loadExactCount } from "../lib/crmAccess.js"
 import { fetchRecordedInvoiceRevenueByMonth } from "../lib/invoicesApi.js"
+import { fetchFinancialReports } from "../lib/reportsApi.js"
 import { fetchSalarySummary } from "../lib/salaryReports.js"
 import { humanStatus } from "../lib/projectFields.js"
 import { supabase } from "../lib/supabase.js"
@@ -34,6 +36,9 @@ export default function ReportsPage() {
   const [revenue, setRevenue] = useState({ status: "loading", months: [] })
   const [salary, setSalary] = useState({ status: "loading", paidSalary: null, pendingSalary: null, scheduledSalary: null, paidMonths: [], warning: "", message: "" })
   const [delivery, setDelivery] = useState({ status: "loading", rows: [] })
+  const [from, setFrom] = useState("")
+  const [to, setTo] = useState("")
+  const [finance, setFinance] = useState(null)
   usePageTitle("Reports & Analytics")
 
   useEffect(() => {
@@ -80,12 +85,92 @@ export default function ReportsPage() {
     }
   }, [])
 
+  useEffect(() => {
+    let active = true
+    fetchFinancialReports({ from, to }).then((next) => {
+      if (active) setFinance(next)
+    })
+    return () => {
+      active = false
+    }
+  }, [from, to])
+
   return (
     <div className="stack">
       <PageHeader
         title="Reports & Analytics"
-        subtitle="Revenue is money collected from recorded invoice payments. Void invoices and void payment rows are excluded. Milestone payment records are a separate count and are not added to that revenue."
+        subtitle="Billed revenue is sent and paid invoice totals. Collected revenue is recorded invoice payments. Outstanding is the unpaid balance on sent invoices. Expenses and salary stay separate from invoice collections. Milestone payment records are not added to revenue."
       />
+      <div className="toolbar">
+        <div className="filter">
+          <label htmlFor="reports-from">From</label>
+          <input
+            id="reports-from"
+            type="date"
+            value={from}
+            onChange={(event) => {
+              setFrom(event.target.value)
+              setFinance(null)
+            }}
+          />
+        </div>
+        <div className="filter">
+          <label htmlFor="reports-to">To</label>
+          <input
+            id="reports-to"
+            type="date"
+            value={to}
+            onChange={(event) => {
+              setTo(event.target.value)
+              setFinance(null)
+            }}
+          />
+        </div>
+        {from || to ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setFrom("")
+              setTo("")
+              setFinance(null)
+            }}
+          >
+            Clear dates
+          </Button>
+        ) : null}
+      </div>
+      {!finance ? <LoadingState label="Loading financial totals" /> : null}
+      {finance?.status === "error" ? (
+        <ErrorState title="Financial totals could not be loaded" text={finance.message || "Authorized financial records could not be loaded."} />
+      ) : null}
+      {finance?.status === "ready" ? (
+        <>
+          <section className="stat-grid cols-3" aria-label="Financial totals">
+            <StatCard icon={<IconPayments />} label="Billed revenue" value={formatInr(finance.billed)} hint="Sent and paid invoice totals. Draft and void invoices are excluded." />
+            <StatCard icon={<IconPayments />} label="Collected revenue" value={formatInr(finance.collected)} hint="Recorded invoice payments. Void payment rows are excluded." />
+            <StatCard icon={<IconPayments />} label="Outstanding balances" value={formatInr(finance.outstanding)} hint="Unpaid balance on sent invoices" />
+            <StatCard icon={<IconPayments />} label="Overdue invoices" value={String(finance.overdueCount)} hint={`Remaining overdue balance ${formatInr(finance.overdueAmount)}`} />
+            <StatCard icon={<IconPayments />} label="Expenses" value={formatInr(finance.expenses)} hint="Recorded expense amounts. Not deducted twice from salary." />
+            <StatCard icon={<IconPayments />} label="Salary obligations" value={formatInr(finance.salaryObligations)} hint="Pending and scheduled salary net amounts" />
+          </section>
+          <article className="card card-pad stack">
+            <h2>Project revenue</h2>
+            <p className="stat-hint">Billed and collected amounts by project. Invoice totals and payment rows are not added together.</p>
+            {finance.projects.length === 0 ? (
+              <EmptyState title="No project revenue yet" text="No sent or paid invoices are stored for this range." />
+            ) : (
+              <ul className="plain-list">
+                {finance.projects.map((row) => (
+                  <li key={row.projectId ?? "none"}>
+                    <strong>{row.projectId == null ? "No project" : `Project ${row.projectId}`}</strong>
+                    <span>Billed {formatInr(row.billed)} · Collected {formatInr(row.collected)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+        </>
+      ) : null}
       <section className="stat-grid cols-3" aria-label="Report totals">
         <StatCard icon={<IconProjects />} label="Projects" value={countValue(counts?.[0])} hint={countHint(counts?.[0], "Rows in projects")} />
         <StatCard icon={<IconClients />} label="Clients" value={countValue(counts?.[1])} hint={countHint(counts?.[1], "Rows in clients")} />

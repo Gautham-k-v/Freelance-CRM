@@ -1,3 +1,4 @@
+import { loadAllSelect } from "./crmAccess.js"
 import { supabase } from "./supabase.js"
 import { invoiceSavePayload, invoiceUpdatePayload, paiseFromMoney } from "./invoiceValidation.js"
 
@@ -68,14 +69,12 @@ export function invoiceIsOverdue(invoice, paidPaise, today = localDateKey()) {
 }
 
 export async function fetchInvoices() {
-  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase
-    .from("invoices")
-    .select(INVOICE_COLUMNS)
-    .order("created_at", { ascending: false })
-    .limit(200)
-  if (error) return { rows: [], status: "error", message: invoiceLoadMessage(error) }
-  const rows = data ?? []
+  const loaded = await loadAllSelect("invoices", INVOICE_COLUMNS)
+  if (loaded.status !== "ready") {
+    if (!loaded.error) return { rows: [], status: "error", message: loaded.message || "Supabase is not connected." }
+    return { rows: [], status: "error", message: invoiceLoadMessage(loaded.error) }
+  }
+  const rows = loaded.rows
   const paid = new Map()
   const ids = rows.map((row) => row.id)
   for (let index = 0; index < ids.length; index += 100) {

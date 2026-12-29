@@ -251,11 +251,13 @@ export async function fetchEmployeeTasks(userId) {
 
 export async function fetchSalaryPayments(userId) {
   if (!supabase) return { connected: false, rows: [] }
-  const byEmployee = await supabase.from("payments").select("*").eq("employee_user_id", userId)
-  if (!byEmployee.error) return { connected: true, rows: byEmployee.data ?? [] }
-  const byDeveloper = await supabase.from("payments").select("*").eq("developer_user_id", userId)
-  if (!byDeveloper.error) return { connected: true, rows: byDeveloper.data ?? [] }
-  return { connected: false, rows: [] }
+  const { data, error } = await supabase
+    .from("salary_records")
+    .select("id, status, net_amount, paid_on, period_start, period_end")
+    .eq("employee_user_id", userId)
+    .order("period_start", { ascending: false })
+  if (error) return { connected: false, rows: [] }
+  return { connected: true, rows: data ?? [] }
 }
 
 export function taskGroups(rows) {

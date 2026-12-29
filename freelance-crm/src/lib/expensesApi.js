@@ -1,18 +1,16 @@
+import { loadAllSelect } from "./crmAccess.js"
 import { expensePayload } from "./expenseValidation.js"
 import { supabase } from "./supabase.js"
 
 const EXPENSE_COLUMNS = "id, title, description, amount, category, expense_date, payment_method, created_at"
 
 export async function fetchExpenses() {
-  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase
-    .from("expenses")
-    .select(EXPENSE_COLUMNS)
-    .order("expense_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(200)
-  if (error) return { rows: [], ...expenseProblem(error, "load") }
-  return { rows: data ?? [], status: "ready", message: "" }
+  const loaded = await loadAllSelect("expenses", EXPENSE_COLUMNS, "expense_date")
+  if (loaded.status !== "ready") {
+    if (!loaded.error) return { rows: [], status: "error", message: loaded.message || "Supabase is not connected." }
+    return { rows: [], ...expenseProblem(loaded.error, "load") }
+  }
+  return { rows: loaded.rows, status: "ready", message: "" }
 }
 
 export async function saveExpense(form, expenseId) {
