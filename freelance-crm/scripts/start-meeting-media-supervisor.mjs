@@ -43,7 +43,7 @@ async function runOnce() {
     // Supervisor liveness is advisory. Watchdog enforcement does not depend on this write.
   }
 
-  if (!pids(WORKER).length) start(WORKER)
+  if (!pids(WORKER).length && !pids("reconcile_meeting_media.py").length) start(WORKER)
   const watchdogPids = pids(WATCHDOG)
   if (!watchdogPids.length) start(WATCHDOG)
 

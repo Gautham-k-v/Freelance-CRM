@@ -200,11 +200,16 @@ async function runOnce() {
     return
   }
 
-  if (startedAt && lastLivekitStartedAt && startedAt !== lastLivekitStartedAt) {
+  const restarted = Boolean(
+    (startedAt && lastLivekitStartedAt && startedAt !== lastLivekitStartedAt)
+    || (livekitUp && health?.livekit_stopped === true),
+  )
+  if (restarted) {
     try {
       await serviceRpc("set_meeting_media_restart_hold", {
         p_hold_until: new Date(nowWallMs + TOKEN_RESTART_HOLD_MS).toISOString(),
       }, OP_CAP_MS)
+      await setFailClosed(true, "Media server restart hold is active.", false)
     } catch {
       failClosedMemory = true
     }
@@ -270,7 +275,7 @@ async function runOnce() {
   }
 
   const holdUntil = parseTimeMs(health?.restart_hold_until)
-  const holdActive = holdUntil && nowWallMs < holdUntil
+  const holdActive = restarted || (holdUntil && nowWallMs < holdUntil)
   const recovered = !workerStale && !successStale && dbOk && livekitUp && pending.length === 0 && !holdActive
 
   if (health?.fail_closed || failClosedMemory || health?.startup_complete !== true) {

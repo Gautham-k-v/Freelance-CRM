@@ -182,6 +182,7 @@ begin
   update public.meeting_media_authorization_health
   set restart_hold_until = p_hold_until,
       fail_closed = true,
+      livekit_stopped = false,
       admission_ready = false,
       recovery_complete = false,
       reason = 'Media server restart hold is active.',
