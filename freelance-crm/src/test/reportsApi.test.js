@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest"
+import { summarizeFinancialReports } from "../lib/reportsApi.js"
+
+describe("summarizeFinancialReports", () => {
+  it("keeps billed, collected, outstanding, expenses, and salary separate", () => {
+    const summary = summarizeFinancialReports({
+      invoices: [
+        { id: "i1", project_id: 1, status: "sent", issue_date: "2026-12-01", due_date: "2026-12-10", total_amount: "100.00" },
+        { id: "i2", project_id: 2, status: "paid", issue_date: "2026-12-02", due_date: "2026-12-12", total_amount: "50.00" },
+        { id: "i3", project_id: 1, status: "draft", issue_date: "2026-12-03", due_date: "2026-12-13", total_amount: "80.00" },
+        { id: "i4", project_id: 1, status: "void", issue_date: "2026-12-04", due_date: "2026-12-14", total_amount: "40.00" },
+      ],
+      payments: [
+        { id: "p1", invoice_id: "i1", amount: "25.00", status: "recorded", paid_on: "2026-12-05" },
+        { id: "p2", invoice_id: "i2", amount: "50.00", status: "recorded", paid_on: "2026-12-06" },
+        { id: "p3", invoice_id: "i1", amount: "10.00", status: "void", paid_on: "2026-12-07" },
+      ],
+      expenses: [{ id: "x1", amount: "12.50", expense_date: "2026-12-08" }],
+      salary: [
+        { id: "s1", net_amount: "200.00", status: "paid", paid_on: "2026-12-09" },
+        { id: "s2", net_amount: "75.00", status: "pending", paid_on: null },
+      ],
+      today: "2026-12-29",
+    })
+
+    expect(summary.status).toBe("ready")
+    expect(summary.billed).toBe(150)
+    expect(summary.collected).toBe(75)
+    expect(summary.outstanding).toBe(75)
+    expect(summary.overdueAmount).toBe(75)
+    expect(summary.overdueCount).toBe(1)
+    expect(summary.expenses).toBe(12.5)
+    expect(summary.paidSalary).toBe(200)
+    expect(summary.salaryObligations).toBe(75)
+    expect(summary.projects).toEqual([
+      { projectId: 1, billed: 100, collected: 25 },
+      { projectId: 2, billed: 50, collected: 50 },
+    ])
+  })
+})

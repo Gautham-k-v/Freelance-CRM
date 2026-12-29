@@ -1,0 +1,124 @@
+import { loadAllSelect } from "./crmAccess.js"
+import { moneyPaise, outstandingPaise, recordedPaise } from "./invoicesApi.js"
+
+function inRange(value, from, to) {
+  if (!from && !to) return true
+  const key = String(value || "").slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false
+  if (from && key < from) return false
+  if (to && key > to) return false
+  return true
+}
+
+function rupees(paise) {
+  return paise == null ? null : paise / 100
+}
+
+export function summarizeFinancialReports({
+  invoices = [],
+  payments = [],
+  expenses = [],
+  salary = [],
+  from = "",
+  to = "",
+  today = "",
+} = {}) {
+  const billedInvoices = invoices.filter((row) => (row.status === "sent" || row.status === "paid") && inRange(row.issue_date, from, to))
+  let billedPaise = 0
+  for (const row of billedInvoices) {
+    const cents = moneyPaise(row.total_amount)
+    if (cents == null) return { status: "error", message: "A billed invoice total could not be read." }
+    billedPaise += cents
+  }
+
+  const rangedPayments = payments.filter((row) => row.status === "recorded" && inRange(row.paid_on, from, to))
+  const collectedPaise = recordedPaise(rangedPayments)
+  if (collectedPaise == null) return { status: "error", message: "A recorded payment amount could not be read." }
+
+  let outstandingPaiseTotal = 0
+  let overduePaiseTotal = 0
+  let overdueCount = 0
+  for (const invoice of invoices.filter((row) => row.status === "sent")) {
+    const paid = recordedPaise(payments.filter((row) => row.invoice_id === invoice.id))
+    const remaining = outstandingPaise(invoice.total_amount, paid)
+    if (remaining == null) return { status: "error", message: "An outstanding invoice balance could not be read." }
+    if (remaining > 0) {
+      outstandingPaiseTotal += remaining
+      if (invoice.due_date && today && invoice.due_date < today) {
+        overduePaiseTotal += remaining
+        overdueCount += 1
+      }
+    }
+  }
+
+  let expensePaise = 0
+  for (const row of expenses.filter((item) => inRange(item.expense_date, from, to))) {
+    const cents = moneyPaise(row.amount)
+    if (cents == null) return { status: "error", message: "An expense amount could not be read." }
+    expensePaise += cents
+  }
+
+  let paidSalaryPaise = 0
+  let pendingSalaryPaise = 0
+  for (const row of salary) {
+    const cents = moneyPaise(row.net_amount)
+    if (cents == null) return { status: "error", message: "A salary amount could not be read." }
+    if (row.status === "paid" && inRange(row.paid_on, from, to)) paidSalaryPaise += cents
+    if (row.status === "pending" || row.status === "scheduled") pendingSalaryPaise += cents
+  }
+
+  const projects = new Map()
+  for (const invoice of billedInvoices) {
+    const key = invoice.project_id == null ? "none" : String(invoice.project_id)
+    const current = projects.get(key) || { projectId: invoice.project_id, billedPaise: 0, collectedPaise: 0 }
+    const billed = moneyPaise(invoice.total_amount)
+    if (billed == null) return { status: "error", message: "A project invoice total could not be read." }
+    current.billedPaise += billed
+    const collected = recordedPaise(
+      payments.filter((row) => row.invoice_id === invoice.id && row.status === "recorded" && inRange(row.paid_on, from, to)),
+    )
+    if (collected == null) return { status: "error", message: "A project payment amount could not be read." }
+    current.collectedPaise += collected
+    projects.set(key, current)
+  }
+
+  return {
+    status: "ready",
+    message: "",
+    billed: rupees(billedPaise),
+    collected: rupees(collectedPaise),
+    outstanding: rupees(outstandingPaiseTotal),
+    overdueAmount: rupees(overduePaiseTotal),
+    overdueCount,
+    expenses: rupees(expensePaise),
+    paidSalary: rupees(paidSalaryPaise),
+    salaryObligations: rupees(pendingSalaryPaise),
+    projects: [...projects.values()].map((row) => ({
+      projectId: row.projectId,
+      billed: rupees(row.billedPaise),
+      collected: rupees(row.collectedPaise),
+    })),
+  }
+}
+
+export async function fetchFinancialReports({ from = "", to = "" } = {}) {
+  const today = new Date()
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+  const [invoices, payments, expenses, salary] = await Promise.all([
+    loadAllSelect("invoices", "id, project_id, status, issue_date, due_date, total_amount"),
+    loadAllSelect("invoice_payments", "id, invoice_id, amount, status, paid_on"),
+    loadAllSelect("expenses", "id, amount, expense_date", "expense_date"),
+    loadAllSelect("salary_records", "id, net_amount, status, paid_on", "period_start"),
+  ])
+  const failed = [invoices, payments, expenses, salary].find((result) => result.status !== "ready")
+  if (failed) return { status: "error", message: failed.message || "Financial records could not be loaded." }
+  return summarizeFinancialReports({
+    invoices: invoices.rows,
+    payments: payments.rows,
+    expenses: expenses.rows,
+    salary: salary.rows,
+    from,
+    to,
+    today: todayKey,
+  })
+}

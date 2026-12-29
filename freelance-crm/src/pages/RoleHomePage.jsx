@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import ErrorState from "../components/ErrorState.jsx"
 import LoadingState from "../components/LoadingState.jsx"
@@ -11,7 +11,10 @@ import ProjectTimeline from "../components/ProjectTimeline.jsx"
 import { ProjectUpdateForm } from "../components/ProjectUpdateForm.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loadTable, recordFacts, recordTitle } from "../lib/crmAccess.js"
+import { fetchMySalaryRecords } from "../lib/salaryApi.js"
+import { salaryStatusLabel } from "../lib/salaryValidation.js"
 import { supabase } from "../lib/supabase.js"
+import { formatDate, formatInr } from "../utils/format.js"
 
 const TASK_STATUSES = [
   ["not_started", "Not started"],
@@ -25,7 +28,7 @@ export default function RoleHomePage() {
   const requestedId = searchParams.get("project") || ""
   const [projects, setProjects] = useState([])
   const [projectsStatus, setProjectsStatus] = useState("loading")
-  const [payments, setPayments] = useState([])
+  const [salary, setSalary] = useState({ rows: [], status: "loading", message: "" })
   const [notice, setNotice] = useState("")
   const [selectedId, setSelectedId] = useState("")
   const [status, setStatus] = useState("in_progress")
@@ -36,12 +39,12 @@ export default function RoleHomePage() {
 
   useEffect(() => {
     let active = true
-    Promise.all([loadTable("projects"), loadTable("payments")]).then(([projectResult, paymentResult]) => {
+    Promise.all([loadTable("projects"), fetchMySalaryRecords()]).then(([projectResult, salaryResult]) => {
       if (!active) return
       setProjects(projectResult.rows)
-      setPayments(paymentResult.rows)
+      setSalary(salaryResult)
       setProjectsStatus(projectResult.message ? "error" : "ready")
-      setNotice(projectResult.message || paymentResult.message)
+      setNotice(projectResult.message || salaryResult.message)
     })
     return () => {
       active = false
@@ -152,18 +155,27 @@ export default function RoleHomePage() {
         </section>
       ) : null}
       <section className="card card-pad stack">
-        <h2>Your payments</h2>
-        {payments.length === 0 ? <p>No payment records are visible to this account.</p> : null}
-        <ul>
-          {payments.map((row) => (
-            <li key={row.id}>
-              <strong>{recordTitle(row)}</strong>
-              {recordFacts(row).map((fact) => (
-                <span key={fact}> · {fact}</span>
-              ))}
-            </li>
-          ))}
-        </ul>
+        <h2>Your salary</h2>
+        <p>Salary records stay separate from client invoice collections.</p>
+        {salary.status === "loading" ? <LoadingState label="Loading salary records" /> : null}
+        {salary.status === "error" ? <p className="form-banner">{salary.message}</p> : null}
+        {salary.status === "ready" && salary.rows.length === 0 ? <p>No salary records are stored for this account.</p> : null}
+        {salary.status === "ready" && salary.rows.length > 0 ? (
+          <ul>
+            {salary.rows.slice(0, 5).map((row) => (
+              <li key={row.id}>
+                <strong>{formatInr(row.net_amount)}</strong>
+                <span>
+                  {" "}
+                  · {salaryStatusLabel(row.status)} · {formatDate(row.period_start)} to {formatDate(row.period_end)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <Link className="text-link" to="/work/salary">
+          View salary history
+        </Link>
       </section>
     </div>
   )

@@ -155,10 +155,12 @@ describe("administrator approval interface", () => {
           onEdit={() => {}}
           onStatus={() => {}}
           onResend={() => {}}
+          onReview={() => {}}
         />
       </MemoryRouter>,
     )
     expect(screen.queryByRole("button", { name: "Resend invite" })).not.toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Review" }).length).toBeGreaterThan(0)
   })
 
   it("shows readiness loading and error states", () => {

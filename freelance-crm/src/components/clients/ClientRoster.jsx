@@ -6,14 +6,14 @@ import StatusBadge from "../StatusBadge.jsx"
 import TableRegion from "../TableRegion.jsx"
 import { formatDate } from "../../utils/format.js"
 
-export default function ClientRoster({ clients, projectCounts, onEdit, onStatus, onResend }) {
+export default function ClientRoster({ clients, projectCounts, onEdit, onStatus, onResend, onReview }) {
   return (
     <>
       <div className="only-cards">
         {clients.map((client) => (
           <article key={client.id} className="card record-card">
             <ClientFacts client={client} projectCounts={projectCounts} />
-            <ClientActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
+            <ClientActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
           </article>
         ))}
       </div>
@@ -48,7 +48,7 @@ export default function ClientRoster({ clients, projectCounts, onEdit, onStatus,
                 </td>
                 <td className="col-secondary col-date">{client.created_at ? formatDate(client.created_at) : "—"}</td>
                 <td className="col-actions">
-                  <ClientTableActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
+                  <ClientTableActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
                 </td>
               </tr>
             ))}
@@ -78,13 +78,19 @@ function ClientFacts({ client, projectCounts }) {
   )
 }
 
-function ClientActions({ client, onEdit, onStatus, onResend }) {
-  const actions = accountStatusActions(client.profile?.status)
+function ClientActions({ client, onEdit, onStatus, onResend, onReview }) {
+  const pending = client.profile?.status === "pending_approval"
+  const actions = accountStatusActions(client.profile?.status).filter((action) => !pending || (action.status !== "active" && action.status !== "rejected"))
   return (
     <div className="card-actions">
       <button type="button" className="btn btn-secondary" onClick={() => onEdit(client)}>
         Edit
       </button>
+      {pending && onReview ? (
+        <button type="button" className="btn btn-ghost" onClick={() => onReview(client)}>
+          Review
+        </button>
+      ) : null}
       {canResendInvite(client.profile) && onResend ? (
         <button type="button" className="btn btn-ghost" onClick={() => onResend(client)}>
           Resend invite
@@ -99,8 +105,9 @@ function ClientActions({ client, onEdit, onStatus, onResend }) {
   )
 }
 
-function ClientTableActions({ client, onEdit, onStatus, onResend }) {
-  const actions = accountStatusActions(client.profile?.status)
+function ClientTableActions({ client, onEdit, onStatus, onResend, onReview }) {
+  const pending = client.profile?.status === "pending_approval"
+  const actions = accountStatusActions(client.profile?.status).filter((action) => !pending || (action.status !== "active" && action.status !== "rejected"))
   return (
     <div className="table-actions">
       <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(client)}>
@@ -109,6 +116,7 @@ function ClientTableActions({ client, onEdit, onStatus, onResend }) {
       <ActionMenu
         label="More"
         items={[
+          pending && onReview ? { id: "review", label: "Review", onSelect: () => onReview(client) } : null,
           canResendInvite(client.profile) && onResend
             ? { id: "resend", label: "Resend invite", onSelect: () => onResend(client) }
             : null,

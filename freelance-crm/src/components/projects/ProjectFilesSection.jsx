@@ -2,10 +2,11 @@ import { useEffect, useState } from "react"
 import EmptyState from "../EmptyState.jsx"
 import ErrorState from "../ErrorState.jsx"
 import LoadingState from "../LoadingState.jsx"
+import Modal from "../Modal.jsx"
 import { useAuth } from "../../context/AuthContext.jsx"
 import { useToast } from "../../context/ToastContext.jsx"
 import { projectFileAccept, validateProjectFile } from "../../lib/fileValidation.js"
-import { downloadProjectFile, formatFileSize, listProjectFiles, openProjectFile, uploadProjectFile } from "../../lib/projectFilesApi.js"
+import { downloadProjectFile, formatFileSize, listProjectFiles, openProjectFile, removeProjectFile, uploadProjectFile } from "../../lib/projectFilesApi.js"
 import { formatDateTime } from "../../utils/format.js"
 
 function fileTime(value) {
@@ -16,15 +17,18 @@ function fileTime(value) {
 }
 
 export default function ProjectFilesSection({ projectId }) {
-  const { session } = useAuth()
+  const { session, profile } = useAuth()
   const toast = useToast()
   const userId = session?.user?.id || ""
+  const isAdmin = profile?.role === "admin"
   const [files, setFiles] = useState([])
   const [listStatus, setListStatus] = useState(projectId ? "loading" : "idle")
   const [notice, setNotice] = useState("")
   const [uploading, setUploading] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [truncated, setTruncated] = useState(false)
+  const [removing, setRemoving] = useState(null)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!projectId) return undefined
@@ -76,6 +80,28 @@ export default function ProjectFilesSection({ projectId }) {
     const error = await downloadProjectFile(file.path, file.name)
     if (!error) return
     setNotice(error)
+  }
+
+  function canRemove(file) {
+    return Boolean(file?.path) && (isAdmin || file.uploaderId === userId)
+  }
+
+  async function confirmRemove() {
+    if (!removing || saving) return
+    setSaving(true)
+    const result = await removeProjectFile(removing.path, projectId)
+    setSaving(false)
+    if (result.error) {
+      setNotice(result.error)
+      toast.error(result.error)
+      return
+    }
+    setRemoving(null)
+    setNotice("File removed.")
+    toast.success("File removed.")
+    setFiles([])
+    setListStatus("loading")
+    setReloadKey((value) => value + 1)
   }
 
   async function openFile(file) {
@@ -135,10 +161,23 @@ export default function ProjectFilesSection({ projectId }) {
                 <button type="button" className="btn btn-secondary" onClick={() => openFile(file)}>
                   Open
                 </button>
+                {canRemove(file) ? (
+                  <button type="button" className="btn btn-danger-outline" onClick={() => { setNotice(""); setRemoving(file) }}>
+                    Remove
+                  </button>
+                ) : null}
               </div>
             </li>
           ))}
         </ul>
+      ) : null}
+      {removing ? (
+        <Modal title="Remove file" subtitle={`“${removing.name}” will be removed from this project.`} onClose={() => { if (!saving) setRemoving(null) }}>
+          <div className="form-actions">
+            <button type="button" className="btn btn-danger" onClick={confirmRemove} disabled={saving}>{saving ? "Removing…" : "Remove file"}</button>
+            <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setRemoving(null)}>Cancel</button>
+          </div>
+        </Modal>
       ) : null}
     </section>
   )

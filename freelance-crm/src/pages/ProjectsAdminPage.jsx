@@ -10,12 +10,18 @@ import SearchInput from "../components/SearchInput.jsx"
 import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { recordFacts, recordTitle } from "../lib/crmAccess.js"
+import { projectStatus } from "../lib/projectFields.js"
 import { fetchAdminProjects } from "../lib/projectsApi.js"
+import { PROJECT_STATUSES } from "../lib/projectValidation.js"
+
+const PAGE_SIZE = 8
 
 export default function ProjectsAdminPage() {
   const toast = useToast()
   const [params] = useSearchParams()
   const [query, setQuery] = useState(params.get("q") || "")
+  const [status, setStatus] = useState("all")
+  const [page, setPage] = useState(0)
   const [result, setResult] = useState({ rows: [], status: "loading" })
   const [adding, setAdding] = useState(false)
   const [notice, setNotice] = useState("")
@@ -38,15 +44,21 @@ export default function ProjectsAdminPage() {
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    if (!needle) return result.rows
-    return result.rows.filter((row) =>
-      Object.values(row)
+    return result.rows.filter((row) => {
+      if (status !== "all" && projectStatus(row) !== status) return false
+      if (!needle) return true
+      return Object.values(row)
         .filter((value) => value != null && typeof value !== "object")
         .join(" ")
         .toLowerCase()
-        .includes(needle),
-    )
-  }, [query, result.rows])
+        .includes(needle)
+    })
+  }, [query, result.rows, status])
+
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageRows = visible.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE)
+  const filtered = Boolean(query.trim()) || status !== "all"
 
   const isLoading = result.status === "loading"
   const isError = result.status === "unavailable"
@@ -60,7 +72,24 @@ export default function ProjectsAdminPage() {
         actions={<PrimaryButton onClick={() => { setNotice(""); setAdding(true) }}>Add project</PrimaryButton>}
       />
       {notice ? <p className="form-banner">{notice}</p> : null}
-      <SearchInput id="projects-search" label="Search Projects" value={query} onChange={setQuery} placeholder="Search projects" />
+      <div className="toolbar">
+        <SearchInput id="projects-search" label="Search Projects" value={query} onChange={(value) => { setQuery(value); setPage(0) }} placeholder="Search projects" />
+        <div className="filter">
+          <label className="sr-only" htmlFor="project-status-filter">Status</label>
+          <select id="project-status-filter" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
+            <option value="all">All statuses</option>
+            {PROJECT_STATUSES.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </div>
+        {filtered ? (
+          <button type="button" className="btn btn-ghost" onClick={() => { setQuery(""); setStatus("all"); setPage(0) }}>
+            Clear filters
+          </button>
+        ) : null}
+      </div>
+      {result.status === "ready" ? <p className="stat-hint">{visible.length} of {result.rows.length} projects</p> : null}
       {isLoading ? <LoadingState label="Loading projects" /> : null}
       {isError ? (
         <div className="card card-pad">
@@ -70,14 +99,14 @@ export default function ProjectsAdminPage() {
       {isEmpty ? (
         <div className="card card-pad">
           <EmptyState
-            title={query && result.status === "ready" ? "No matches" : "No projects created yet."}
-            text={query && result.status === "ready" ? "Nothing in the loaded rows matches that search." : "No records are stored for this section."}
+            title={filtered && result.status === "ready" ? "No matches" : "No projects created yet."}
+            text={filtered && result.status === "ready" ? "Nothing in the loaded rows matches that search or status." : "No records are stored for this section."}
           />
         </div>
       ) : null}
-      {result.status === "ready" && visible.length > 0 ? (
+      {result.status === "ready" && pageRows.length > 0 ? (
         <div className="record-list">
-          {visible.map((row) => {
+          {pageRows.map((row) => {
             const title = recordTitle(row)
             const facts = recordFacts(row).length ? recordFacts(row) : ["No status or amount fields on this row"]
             return (
@@ -89,6 +118,16 @@ export default function ProjectsAdminPage() {
               </Link>
             )
           })}
+        </div>
+      ) : null}
+      {result.status === "ready" && visible.length > PAGE_SIZE ? (
+        <div className="form-actions">
+          <button type="button" className="btn btn-secondary" disabled={currentPage === 0} onClick={() => setPage((value) => value - 1)}>
+            Previous
+          </button>
+          <button type="button" className="btn btn-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage((value) => value + 1)}>
+            Next
+          </button>
         </div>
       ) : null}
       {adding ? (

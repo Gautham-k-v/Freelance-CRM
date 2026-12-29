@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react"
 import { Link, useParams } from "react-router-dom"
+import AccountAuditHistory from "../components/approval/AccountAuditHistory.jsx"
+import AccountReadinessIndicators, { AccountOriginText } from "../components/approval/AccountReadinessIndicators.jsx"
 import EmptyState from "../components/EmptyState.jsx"
 import ErrorState from "../components/ErrorState.jsx"
 import LoadingState from "../components/LoadingState.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
+import { useAccountReadiness } from "../hooks/useAccountReadiness.js"
+import { originIsVerified } from "../lib/accountReadiness.js"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { accountStatusLabel } from "../lib/accountStatus.js"
 import { fetchClient, fetchProjectSummary } from "../lib/clientsApi.js"
@@ -17,6 +21,7 @@ export default function ClientDetailPage() {
   const [state, setState] = useState("loading")
   const [projects, setProjects] = useState(null)
   const [invoices, setInvoices] = useState(null)
+  const readiness = useAccountReadiness(client?.user_id ? [client.user_id] : [], Boolean(client?.user_id))
   usePageTitle(client?.profile?.full_name || "Client")
 
   useEffect(() => {
@@ -73,9 +78,24 @@ export default function ClientDetailPage() {
           <Info label="Address" value={client.address} />
           <Info label="Status" value={status} />
           <Info label="Created" value={client.created_at ? formatDate(client.created_at) : ""} />
+          <div>
+            <dt>Registration origin</dt>
+            <dd><AccountOriginText origin={profile.account_origin} verified={originIsVerified(profile)} /></dd>
+          </div>
         </dl>
+        {readiness.status === "error" ? (
+          <p className="form-banner">
+            {readiness.message}{" "}
+            <button type="button" className="btn btn-ghost" onClick={() => readiness.reload()}>Retry readiness</button>
+          </p>
+        ) : (
+          <AccountReadinessIndicators readiness={readiness.byId[client.user_id]} readinessStatus={readiness.status} accountStatus={profile.status} />
+        )}
         <h2>Notes</h2>
         <p>{client.notes || "No notes are stored."}</p>
+      </section>
+      <section className="card card-pad stack">
+        <AccountAuditHistory userId={client.user_id} />
       </section>
       <section className="card card-pad stack">
         <h2>Projects</h2>

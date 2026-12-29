@@ -1,4 +1,5 @@
 import { accountStatusError, applyAccountStatus, storedAccountStatus } from "./accountStatus.js"
+import { loadAllSelect } from "./crmAccess.js"
 import { revokeProjectAccess } from "./projectAccess.js"
 import { PROJECT_PORTAL_COLUMNS } from "./projectColumns.js"
 import { isCompleteStatus, projectName, projectStatus } from "./projectFields.js"
@@ -11,11 +12,12 @@ const DEVELOPER_COLUMNS = `
 `
 
 export async function fetchDevelopers() {
-  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase.from("employees").select(DEVELOPER_COLUMNS).order("created_at", { ascending: false }).limit(200)
-  const problem = developerLoadProblem(error)
-  if (problem) return { rows: [], ...problem }
-  return { rows: data ?? [], status: "ready", message: "" }
+  const loaded = await loadAllSelect("employees", DEVELOPER_COLUMNS)
+  if (loaded.status !== "ready") {
+    const problem = developerLoadProblem(loaded.error)
+    return { rows: [], ...(problem || { status: "error", message: loaded.message }) }
+  }
+  return { rows: loaded.rows, status: "ready", message: "" }
 }
 
 export async function fetchDeveloper(developerId) {
@@ -249,11 +251,13 @@ export async function fetchEmployeeTasks(userId) {
 
 export async function fetchSalaryPayments(userId) {
   if (!supabase) return { connected: false, rows: [] }
-  const byEmployee = await supabase.from("payments").select("*").eq("employee_user_id", userId)
-  if (!byEmployee.error) return { connected: true, rows: byEmployee.data ?? [] }
-  const byDeveloper = await supabase.from("payments").select("*").eq("developer_user_id", userId)
-  if (!byDeveloper.error) return { connected: true, rows: byDeveloper.data ?? [] }
-  return { connected: false, rows: [] }
+  const { data, error } = await supabase
+    .from("salary_records")
+    .select("id, status, net_amount, paid_on, period_start, period_end")
+    .eq("employee_user_id", userId)
+    .order("period_start", { ascending: false })
+  if (error) return { connected: false, rows: [] }
+  return { connected: true, rows: data ?? [] }
 }
 
 export function taskGroups(rows) {

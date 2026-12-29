@@ -393,6 +393,46 @@ Rollback is `supabase/local/phase15a_notification_corrections_rollback.sql`, the
 
 The `--messaging-installed` catalog comparator requires the Phase 14 meeting-revocation triggers on `profiles`, `project_assignments`, and `projects`. Confirm `meeting_membership_revoke_media` on `conversation_members` as well. A disposable database that skipped `meeting_platform_active_revoke.sql` is an incomplete baseline, not a reason to drop those triggers from working-local. Phase 15A notification triggers on `projects` and `project_assignments` do not replace the meeting-revocation triggers.
 
+## Local Phase 16A client account readiness
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 11B approval files installed.
+2. `supabase/local/phase16a_client_account_readiness.sql`
+
+The file includes client accounts in `admin_list_account_readiness` and applies the same credential checks used for developers and employers. Rollback is `supabase/local/phase16a_client_account_readiness_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_client_account_readiness_runtime_test.sql`. It ends with `ROLLBACK`.
+
+## Local Phase 16A project file removal
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the private `project-files` bucket and existing select/insert policies installed.
+2. `supabase/local/phase16a_project_file_removal.sql`
+
+The file adds an authenticated delete policy. Administrators can remove files on projects they can read. Other authorized users can remove only files in their own uploader folder. Employers stay excluded. Rollback is `supabase/local/phase16a_project_file_removal_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_project_file_removal_runtime_test.sql`. It ends with `ROLLBACK`. Signed download URLs remain valid until their 60-second expiry. MIME and size checks are not malware scanning.
+
+## Local Phase 16A user-timezone reminders
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 15 reminder functions installed.
+2. `supabase/local/phase16a_user_timezone_reminders.sql`
+
+The file adds `profiles.timezone` with IANA validation. Date-only project, task, and invoice reminders use the recipient local calendar date. Stored dates are not shifted. Meeting reminders keep their timestamps. Rollback is `supabase/local/phase16a_user_timezone_reminders_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_user_timezone_reminders_runtime_test.sql`. It ends with `ROLLBACK`.
+
+## Local Phase 16A invoice payment idempotency
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep `public.invoice_payments` installed.
+2. `supabase/local/phase16a_invoice_payment_idempotency.sql`
+
+The file adds an optional idempotency key and a unique recorded reference per invoice. It does not change salary records or legacy `public.payments`. Rollback is `supabase/local/phase16a_invoice_payment_idempotency_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_security_runtime_test.sql`. It ends with `ROLLBACK`. If working-local has only one original client, the suite creates a disposable second client inside that transaction. Concurrent payment behavior is checked by `supabase/local/run_phase16a_payment_concurrency.py`, which removes its fixture invoice.
+
+## Local Phase 16A portal authorization checks
+
+These checks do not install schema. Run `supabase/local/phase16a_portal_authorization_runtime_test.sql` on working-local after the Phase 16A timezone files. The suite ends with `ROLLBACK`. It verifies that anonymous, pending, client, developer, and employer accounts cannot read unauthorized invoices, salary, expenses, or projects.
+
 ## Local atomic project save
 
 

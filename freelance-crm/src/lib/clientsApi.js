@@ -1,4 +1,5 @@
 import { accountStatusError, applyAccountStatus, storedAccountStatus } from "./accountStatus.js"
+import { loadAllSelect } from "./crmAccess.js"
 import { PROJECT_PORTAL_COLUMNS } from "./projectColumns.js"
 import { isActiveStatus, isCompleteStatus, projectStatus } from "./projectFields.js"
 import { supabase } from "./supabase.js"
@@ -9,11 +10,12 @@ const CLIENT_COLUMNS = `
 `
 
 export async function fetchClients() {
-  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase.from("clients").select(CLIENT_COLUMNS).order("created_at", { ascending: false }).limit(200)
-  const problem = clientLoadProblem(error)
-  if (problem) return { rows: [], ...problem }
-  return { rows: data ?? [], status: "ready", message: "" }
+  const loaded = await loadAllSelect("clients", CLIENT_COLUMNS)
+  if (loaded.status !== "ready") {
+    const problem = clientLoadProblem(loaded.error)
+    return { rows: [], ...(problem || { status: "error", message: loaded.message }) }
+  }
+  return { rows: loaded.rows, status: "ready", message: "" }
 }
 
 export async function fetchClient(clientId) {

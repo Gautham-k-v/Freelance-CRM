@@ -45,27 +45,50 @@ function isFile(entry) {
   return Boolean(entry?.id) && entry.name && entry.name !== ".emptyFolderPlaceholder"
 }
 
+async function listFolder(prefix) {
+  const rows = []
+  const pageSize = 100
+  let offset = 0
+  for (;;) {
+    const page = await supabase.storage.from(BUCKET).list(prefix, { limit: pageSize, offset })
+    if (page.error) return { rows: [], error: page.error }
+    const batch = page.data ?? []
+    rows.push(...batch)
+    if (batch.length < pageSize) return { rows, error: null }
+    offset += pageSize
+  }
+}
+
+export function projectFilePathProblem(path, projectId) {
+  const text = String(path || "")
+  if (!text || text.includes("..") || text.startsWith("/") || text.includes("\\")) {
+    return "This file path is not allowed."
+  }
+  const parts = text.split("/")
+  if (parts.length !== 3 || parts.some((part) => !part)) return "This file path is not allowed."
+  if (String(projectId) !== parts[0]) return "This file does not belong to the selected project."
+  return ""
+}
+
 export async function listProjectFiles(projectId) {
   if (!supabase) return { files: [], error: "Supabase is not connected.", truncated: false }
-  const root = await supabase.storage.from(BUCKET).list(String(projectId), { limit: 100 })
+  const root = await listFolder(String(projectId))
   if (root.error) return { files: [], error: storageMessage(root.error, "Files could not be listed for this project."), truncated: false }
   const files = []
-  let truncated = (root.data ?? []).length >= 100
-  for (const entry of root.data ?? []) {
+  for (const entry of root.rows) {
     if (!entry?.name || entry.name === ".emptyFolderPlaceholder") continue
     if (isFile(entry)) {
       files.push(toFile(projectId, "", entry))
       continue
     }
-    const nested = await supabase.storage.from(BUCKET).list(`${projectId}/${entry.name}`, { limit: 100 })
+    const nested = await listFolder(`${projectId}/${entry.name}`)
     if (nested.error) return { files: [], error: storageMessage(nested.error, "Files could not be listed for this project."), truncated: false }
-    if ((nested.data ?? []).length >= 100) truncated = true
-    for (const file of nested.data ?? []) {
+    for (const file of nested.rows) {
       if (isFile(file)) files.push(toFile(projectId, entry.name, file))
     }
   }
   files.sort((left, right) => String(right.uploadedAt).localeCompare(String(left.uploadedAt)))
-  return { files, error: "", truncated }
+  return { files, error: "", truncated: false }
 }
 
 export async function uploadProjectFile(projectId, userId, file) {
@@ -86,6 +109,15 @@ export async function uploadProjectFile(projectId, userId, file) {
     }
     return { error: "The file was not uploaded. This account can upload only for a project it can access." }
   }
+  return { error: "" }
+}
+
+export async function removeProjectFile(path, projectId) {
+  const problem = projectFilePathProblem(path, projectId)
+  if (problem) return { error: problem }
+  if (!supabase) return { error: "Supabase is not connected." }
+  const { error } = await supabase.storage.from(BUCKET).remove([path])
+  if (error) return { error: storageMessage(error, "The file could not be removed.") }
   return { error: "" }
 }
 

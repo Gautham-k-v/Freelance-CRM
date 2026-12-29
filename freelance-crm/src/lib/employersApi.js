@@ -1,4 +1,5 @@
 import { accountStatusError, applyAccountStatus, storedAccountStatus } from "./accountStatus.js"
+import { loadAllSelect } from "./crmAccess.js"
 import { moneyValue } from "./crmAccess.js"
 import { supabase } from "./supabase.js"
 
@@ -8,11 +9,12 @@ const EMPLOYER_COLUMNS = `
 `
 
 export async function fetchEmployers() {
-  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase.from("employers").select(EMPLOYER_COLUMNS).order("created_at", { ascending: false }).limit(200)
-  const problem = employerLoadProblem(error)
-  if (problem) return { rows: [], ...problem }
-  return { rows: data ?? [], status: "ready", message: "" }
+  const loaded = await loadAllSelect("employers", EMPLOYER_COLUMNS)
+  if (loaded.status !== "ready") {
+    const problem = employerLoadProblem(loaded.error)
+    return { rows: [], ...(problem || { status: "error", message: loaded.message }) }
+  }
+  return { rows: loaded.rows, status: "ready", message: "" }
 }
 
 export async function fetchEmployer(employerId) {

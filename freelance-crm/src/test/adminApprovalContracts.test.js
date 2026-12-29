@@ -53,6 +53,16 @@ describe("phase 11B administrative approval contracts", () => {
       .toBe("The account status has changed. Reload and try again.")
   })
 
+  it("includes client accounts in the Phase 16A readiness contract", () => {
+    const sql = read("supabase/local/phase16a_client_account_readiness.sql")
+    const rollback = read("supabase/local/phase16a_client_account_readiness_rollback.sql")
+    expect(sql).toContain("profiles.role in ('client', 'developer', 'employer')")
+    expect(sql).toContain("account.role is distinct from 'client'")
+    expect(sql).toContain("grant execute on function public.admin_list_account_readiness(uuid[]) to authenticated")
+    expect(rollback).toContain("profiles.role in ('developer', 'employer')")
+    expect(rollback).toContain("Only developer and employer accounts can be approved here.")
+  })
+
   it("loads readiness through the batched administrator RPC", () => {
     const source = read("src/lib/accountReadiness.js")
     expect(source).toContain('rpc("admin_list_account_readiness"')

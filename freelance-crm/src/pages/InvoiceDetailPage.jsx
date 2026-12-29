@@ -58,6 +58,7 @@ export default function InvoiceDetailPage() {
   const [paymentErrors, setPaymentErrors] = useState({})
   const savingLock = useRef(false)
   const paymentLock = useRef(false)
+  const paymentIdempotency = useRef("")
   const [taxLabel, setTaxLabel] = useState("Tax")
   const ready = result.status === "ready" && result.invoiceId === invoiceId
   usePageTitle(ready ? result.row?.invoice_number || "Invoice" : "Invoice")
@@ -153,6 +154,7 @@ export default function InvoiceDetailPage() {
     setActionError("")
     setPaymentErrors({})
     setPaymentForm(emptyPaymentForm())
+    paymentIdempotency.current = crypto.randomUUID()
     setRecording(true)
   }
 
@@ -221,11 +223,12 @@ export default function InvoiceDetailPage() {
       const saved = await createInvoicePayment({
         invoiceId: invoice.id,
         clientUserId: invoice.client_user_id,
-        amount: Number(paymentForm.amount),
+        amount: paymentForm.amount,
         paidOn: paymentForm.paidOn,
         method: paymentForm.method,
         reference: paymentForm.reference,
         notes: paymentForm.notes,
+        idempotencyKey: paymentIdempotency.current,
       })
       if (!saved.ok) {
         setPaymentErrors({ form: saved.message || "The payment could not be recorded." })
@@ -261,7 +264,7 @@ export default function InvoiceDetailPage() {
     try {
       const saved = await updateInvoicePayment({
         paymentId: editing.id,
-        amount: Number(paymentForm.amount),
+        amount: paymentForm.amount,
         paidOn: paymentForm.paidOn,
         method: paymentForm.method,
         reference: paymentForm.reference,

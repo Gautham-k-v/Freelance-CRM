@@ -54,7 +54,7 @@ export default function DeveloperSalaryPage() {
     <div className="stack">
       <PageHeader
         title="Salary"
-        subtitle="Salary records stored for this account. Project payments stay on My work."
+        subtitle="Salary records stored for this account. Client invoice collections stay separate."
       />
       {isLoading ? <LoadingState label="Loading salary records" /> : null}
       {isError ? (

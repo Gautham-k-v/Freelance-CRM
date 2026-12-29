@@ -5,6 +5,7 @@ import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import FailedEmailQueue from "../components/FailedEmailQueue.jsx"
 import NotificationPreferences from "../components/NotificationPreferences.jsx"
+import TimezoneSettings from "../components/TimezoneSettings.jsx"
 import TeamAccess from "../components/TeamAccess.jsx"
 import ChangePasswordForm from "../components/ChangePasswordForm.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
@@ -69,6 +70,7 @@ export default function SettingsPage() {
         <p>Confirm the current password before saving a new one.</p>
         <ChangePasswordForm />
       </section>
+      <TimezoneSettings />
       <NotificationPreferences />
       {account?.role === "admin" ? <InvoiceTaxSettings /> : null}
       {account?.role === "admin" ? <TeamAccess /> : null}

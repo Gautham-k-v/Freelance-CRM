@@ -42,6 +42,25 @@ export async function loadRows(table, options = {}) {
   }
 }
 
+export async function loadAllSelect(table, columns, orderColumn = "created_at") {
+  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
+  const rows = []
+  const pageSize = 200
+  let from = 0
+  for (;;) {
+    const page = await supabase
+      .from(table)
+      .select(columns)
+      .order(orderColumn, { ascending: false })
+      .range(from, from + pageSize - 1)
+    if (page.error) return { rows: [], status: "error", error: page.error }
+    const batch = page.data ?? []
+    rows.push(...batch)
+    if (batch.length < pageSize) return { rows, status: "ready", message: "" }
+    from += pageSize
+  }
+}
+
 export async function loadCount(table, options = {}) {
   const result = await loadRows(table, { ...options, limit: 1 })
   return { count: result.status === "ready" ? result.count ?? 0 : null, status: result.status }
