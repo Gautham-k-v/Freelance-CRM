@@ -353,12 +353,15 @@ Do not roll back working-local merely to demonstrate rollback. After these files
 
 These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase. Do not install `pg_cron` or `pg_net` as part of this step.
 
-1. Keep the Phase 14 messaging and meeting files installed.
+1. Keep the Phase 14 messaging and meeting files installed, including `supabase/local/meeting_platform_identity_reconcile.sql` and then `supabase/local/meeting_platform_active_revoke.sql`.
 2. `supabase/local/phase15_notification_delivery.sql`
+3. `supabase/local/phase15a_notification_corrections.sql`
 
 The install adds preference-aware notification creation, employer notification reads, isolated local email claiming, reminder functions, administrator delivery monitoring, and receipt-attachment preparation. It does not send email and does not change meeting-media authorization.
 
-Rollback is `supabase/local/phase15_notification_delivery_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase15_notification_runtime_test.sql` and `supabase/local/phase15_concurrency_test.sql`. Both end with `ROLLBACK`. Hosted installation, production scheduling, and paid email remain deferred to Phase 19.
+Rollback is `supabase/local/phase15a_notification_corrections_rollback.sql`, then `supabase/local/phase15_notification_delivery_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase15_notification_runtime_test.sql`, `supabase/local/phase15_concurrency_test.sql`, `supabase/local/phase15a_project_notification_runtime_test.sql`, and `supabase/local/phase15a_receipt_runtime_test.sql`. These SQL suites end with `ROLLBACK`. Hosted installation, production scheduling, and paid email remain deferred to Phase 19.
+
+The `--messaging-installed` catalog comparator requires the Phase 14 meeting-revocation triggers on `profiles`, `project_assignments`, and `projects`. A disposable database that skipped `meeting_platform_active_revoke.sql` is an incomplete baseline, not a reason to drop those triggers from working-local.
 
 ## Local atomic project save
 
