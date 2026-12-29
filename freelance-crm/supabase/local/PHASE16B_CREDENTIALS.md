@@ -25,6 +25,8 @@ Do not add `VITE_RAZORPAY_KEY_SECRET` or `VITE_RAZORPAY_WEBHOOK_SECRET`.
 
 ## Current local status
 
-At Phase 16B start, none of the three Razorpay variables were configured. Implementation and deterministic tests continue. Genuine Razorpay Test Mode acceptance cannot be claimed until the secrets are configured locally and actual provider tests pass.
+At Phase 16B start, and at this acceptance checkpoint, none of the three Razorpay variables were configured. Implementation and deterministic tests continue. Genuine Razorpay Test Mode acceptance cannot be claimed until the secrets are configured locally and actual provider tests pass.
+
+Configure the secrets only in the local function environment file. Do not paste them into chat. After saving, restart local Edge Functions.
 
 Do not activate Live Mode. Do not collect real money. Do not create a paid account without authorization.
