@@ -45,6 +45,32 @@ begin
   select id into employer_id from public.profiles where role = 'employer' and status = 'active' order by created_at desc limit 1;
   select id into pending_id from public.profiles where status = 'pending_approval' order by created_at limit 1;
 
+  if other_client_id is null then
+    other_client_id := gen_random_uuid();
+    insert into auth.users (
+      instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+      raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+      confirmation_token, email_change, email_change_token_new, recovery_token
+    ) values (
+      '00000000-0000-0000-0000-000000000000',
+      other_client_id,
+      'authenticated',
+      'authenticated',
+      'phase16a-security-other-client@example.invalid',
+      'synthetic-phase16a-security-not-a-credential',
+      timezone('utc', now()),
+      '{"provider":"email","providers":["email"],"crm_provisioned":"admin_fixture"}'::jsonb,
+      '{}'::jsonb,
+      timezone('utc', now()),
+      timezone('utc', now()),
+      '', '', '', ''
+    );
+    update public.profiles
+    set role = 'client', status = 'active', full_name = 'Phase 16A security other client'
+    where id = other_client_id;
+    insert into public.clients (user_id, company_name) values (other_client_id, 'Phase 16A security other');
+  end if;
+
   if admin_id is null or developer_id is null or client_id is null or other_client_id is null or employer_id is null then
     insert into phase16a_security_results values ('baseline_roles', false, 'missing role accounts');
     return;

@@ -427,7 +427,7 @@ These files are local working-database steps. Apply them only on working-local a
 1. Keep `public.invoice_payments` installed.
 2. `supabase/local/phase16a_invoice_payment_idempotency.sql`
 
-The file adds an optional idempotency key and a unique recorded reference per invoice. It does not change salary records or legacy `public.payments`. Rollback is `supabase/local/phase16a_invoice_payment_idempotency_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_security_runtime_test.sql`. It ends with `ROLLBACK`. Concurrent payment behavior is checked by `supabase/local/run_phase16a_payment_concurrency.py`, which removes its fixture invoice.
+The file adds an optional idempotency key and a unique recorded reference per invoice. It does not change salary records or legacy `public.payments`. Rollback is `supabase/local/phase16a_invoice_payment_idempotency_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_security_runtime_test.sql`. It ends with `ROLLBACK`. If working-local has only one original client, the suite creates a disposable second client inside that transaction. Concurrent payment behavior is checked by `supabase/local/run_phase16a_payment_concurrency.py`, which removes its fixture invoice.
 
 ## Local Phase 16A portal authorization checks
 
