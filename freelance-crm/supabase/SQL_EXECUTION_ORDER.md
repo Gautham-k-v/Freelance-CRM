@@ -349,6 +349,17 @@ Rollback files, in reverse order, are allowed only on `freelance_crm_concurrency
 
 Do not roll back working-local merely to demonstrate rollback. After these files are installed, the catalog comparator mode is `--hardened --profile-grant-integrity --profile-eligibility-concurrency --atomic-project-save-installed --relationship-integrity-installed --public-tracking-installed --messaging-installed`. Older comparator modes fail closed when Phase 14 objects are present. Hosted installation and production deployment remain deferred.
 
+## Local Phase 15 notification delivery
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase. Do not install `pg_cron` or `pg_net` as part of this step.
+
+1. Keep the Phase 14 messaging and meeting files installed.
+2. `supabase/local/phase15_notification_delivery.sql`
+
+The install adds preference-aware notification creation, employer notification reads, isolated local email claiming, reminder functions, administrator delivery monitoring, and receipt-attachment preparation. It does not send email and does not change meeting-media authorization.
+
+Rollback is `supabase/local/phase15_notification_delivery_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase15_notification_runtime_test.sql` and `supabase/local/phase15_concurrency_test.sql`. Both end with `ROLLBACK`. Hosted installation, production scheduling, and paid email remain deferred to Phase 19.
+
 ## Local atomic project save
 
 
