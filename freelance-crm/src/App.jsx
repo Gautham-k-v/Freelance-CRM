@@ -7,6 +7,7 @@ import ClientDetailPage from "./pages/ClientDetailPage.jsx"
 import ClientsAdminPage from "./pages/ClientsAdminPage.jsx"
 import EmployerDetailPage from "./pages/EmployerDetailPage.jsx"
 import EmployerHomePage from "./pages/EmployerHomePage.jsx"
+import EmployerNotificationsPage from "./pages/EmployerNotificationsPage.jsx"
 import EmployerProjectPage from "./pages/EmployerProjectPage.jsx"
 import EmployersAdminPage from "./pages/EmployersAdminPage.jsx"
 import ExpensesAdminPage from "./pages/ExpensesAdminPage.jsx"
@@ -185,6 +186,7 @@ export default function App() {
             <Route path="company" element={<RequireRole allow={["employer"]} />}>
               <Route index element={<EmployerHomePage />} />
               <Route path="messages" element={<MessagingPage eyebrow="Company" />} />
+              <Route path="notifications" element={<EmployerNotificationsPage />} />
               <Route path="projects/:projectId" element={<EmployerProjectPage />} />
               <Route path="security" element={<AccountSecurityPage />} />
             </Route>

@@ -18,6 +18,24 @@ export async function fetchDeliveryProblems(cursor) {
   return { status: "ready", rows: data ?? [] }
 }
 
+export async function fetchDeliveryOverview() {
+  if (!supabase) return { status: "unavailable", overview: null }
+  const { data, error } = await supabase.rpc("admin_email_delivery_overview")
+  if (error) return { status: "unavailable", overview: null }
+  const overview = Array.isArray(data) ? data[0] : data
+  return { status: "ready", overview: overview ?? null }
+}
+
+export async function fetchEmailDeliveries(status) {
+  if (!supabase) return { status: "unavailable", rows: [] }
+  const { data, error } = await supabase.rpc("admin_email_deliveries", {
+    p_status: status || null,
+    p_limit: 50,
+  })
+  if (error) return { status: "unavailable", rows: [] }
+  return { status: "ready", rows: data ?? [] }
+}
+
 export async function requeueFailedEmail(emailId) {
   if (!supabase) return { ok: false, message: "Supabase is not connected." }
   const { data, error } = await supabase.rpc("requeue_failed_email", { p_id: emailId })

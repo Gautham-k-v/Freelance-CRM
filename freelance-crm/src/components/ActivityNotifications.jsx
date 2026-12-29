@@ -16,6 +16,8 @@ import { supabase } from "../lib/supabase.js"
 import { formatDateTime } from "../utils/format.js"
 import EmptyState from "./EmptyState.jsx"
 import ErrorState from "./ErrorState.jsx"
+import FilterDropdown from "./FilterDropdown.jsx"
+import { notificationCategory } from "../lib/notificationEmailTemplates.js"
 
 export default function ActivityNotifications() {
   const { profile } = useAuth()
@@ -25,6 +27,8 @@ export default function ActivityNotifications() {
   const [markingAll, setMarkingAll] = useState(false)
   const [notice, setNotice] = useState("")
   const [success, setSuccess] = useState("")
+  const [readFilter, setReadFilter] = useState("all")
+  const [categoryFilter, setCategoryFilter] = useState("all")
   const actionLock = useRef(false)
 
   useEffect(() => {
@@ -109,6 +113,15 @@ export default function ActivityNotifications() {
     }
   }
 
+  const visibleRows =
+    items?.status === "ready"
+      ? items.rows.filter((row) => {
+          if (readFilter === "unread" && row.read_at) return false
+          if (readFilter === "read" && !row.read_at) return false
+          if (categoryFilter !== "all" && notificationCategory(row.event_type) !== categoryFilter) return false
+          return true
+        })
+      : []
   const visibleUnread = items?.status === "ready" ? items.rows.filter((row) => !row.read_at).length : 0
   const canMarkAll = items?.status === "ready" && unreadState.status === "ready" && unreadState.count > 0 && !markingAll && !markingId
 
@@ -122,6 +135,34 @@ export default function ActivityNotifications() {
         <button type="button" className="btn btn-secondary" disabled={!canMarkAll} onClick={markAll}>
           {markingAll ? "Marking…" : "Mark all activity read"}
         </button>
+      </div>
+      <div className="toolbar">
+        <FilterDropdown
+          id="activity-read-filter"
+          label="Read state"
+          value={readFilter}
+          onChange={setReadFilter}
+          options={[
+            { value: "all", label: "All activity" },
+            { value: "unread", label: "Unread" },
+            { value: "read", label: "Read" },
+          ]}
+        />
+        <FilterDropdown
+          id="activity-category-filter"
+          label="Category"
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          options={[
+            { value: "all", label: "All categories" },
+            { value: "activity", label: "Activity" },
+            { value: "messages", label: "Messages" },
+            { value: "meetings", label: "Meetings" },
+            { value: "finance", label: "Finance" },
+            { value: "reminders", label: "Reminders" },
+            { value: "account", label: "Account" },
+          ]}
+        />
       </div>
       {notice ? <p className="form-banner">{notice}</p> : null}
       {unreadState.status === "error" ? (
@@ -151,9 +192,14 @@ export default function ActivityNotifications() {
           />
         </div>
       ) : null}
-      {items?.status === "ready" && items.rows.length > 0 ? (
+      {items?.status === "ready" && items.rows.length > 0 && visibleRows.length === 0 ? (
+        <div className="card card-pad">
+          <EmptyState title="No matching activity alerts" text="Change the filters to see other alerts for this account." />
+        </div>
+      ) : null}
+      {items?.status === "ready" && visibleRows.length > 0 ? (
         <ul className="plain-list notice-list">
-          {items.rows.map((row) => {
+          {visibleRows.map((row) => {
             const href = notificationHref(row.link_path, profile?.role)
             const when = row.created_at ? formatDateTime(row.created_at) : ""
             const unread = !row.read_at
