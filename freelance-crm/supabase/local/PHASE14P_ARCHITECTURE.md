@@ -150,18 +150,20 @@ API key and secret stay in local Edge Function environment files that are not co
 
 ## Token revocation and residual access
 
-Official LiveKit documentation: Cloud revokes tokens after `RemoveParticipant`. Self-hosted deployments do not invalidate an existing token when a participant is removed. Short TTL is required.
+Official public documentation still describes token revocation as a Cloud feature. Installed self-hosted LiveKit `v1.14.1` supports `token_revocation.enabled` and `RemoveParticipant.revokeTokenTs`. Local configuration enables revocation with an 11m10s revocation TTL. Removal sends an explicit cutoff so a previously issued join token is rejected while the revocation remains in memory.
 
 Chosen self-hosted contract:
 
 - Join TTL: 60 seconds
 - Target: connected media removed within 5 seconds of a confirmed local `RemoveParticipant` or `DeleteRoom`
-- Residual reconnect bound: a previously issued unexpired token may reconnect until its remaining TTL, at most 60 seconds, because self-hosted LiveKit cannot revoke that JWT
-- Compensating controls: mark the connection session revoked; deny replacement tokens; remove the participant; delete the room on meeting end; reconcile with webhooks and the media-admin outbox
-- This residual window is documented. It is not instantaneous revocation
-- If measurement shows sustained access beyond this bound, that is a mandatory blocker
+- Reconnect denial requires a successful `RemoveParticipant` with revocation enabled
+- JWT expiry does not disconnect an already connected participant
+- Compensating controls: mark the connection session revoked; deny replacement tokens; remove the participant; delete the room on meeting end; reconcile with webhooks, the media-admin outbox, and an independent reconciler
+- Observed local removal latency is not a guaranteed bound
+- If reconciliation does not run, an unauthorized established connection can persist beyond token expiration
+- Production still lacks an authorized durable reconciler schedule
 
-LiveKit also refreshes tokens for already connected clients. Refresh does not restore CRM authorization. Revocation still requires server-side removal.
+LiveKit also refreshes tokens for already connected clients. Refresh does not restore CRM authorization. Revocation still requires server-side removal. Local in-memory revocation is lost on LiveKit restart.
 
 ## Direct-call policy
 

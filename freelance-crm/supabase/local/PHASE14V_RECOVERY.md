@@ -26,7 +26,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Original outbox rows: 6
 - Original meetings: 1 (`131c8ee7-11dd-4eda-9ef6-ff9c0c92d8d4`)
 - Original invoices: 0
-- Next operation: wait for final visual review and separate merge authorization. R69 residual reconnect remains possible within the 60-second join TTL. Do not merge, deploy, or start Phase 15.
+- Next operation: Phase 14P-CLOSURE recorded remaining visual evidence and local token revocation. R69 remains blocked because an unauthorized established connection persisted beyond token expiration when reconciliation was interrupted. Do not merge, deploy, or start Phase 15.
 - R69 reconciliation: `PHASE14V_R69_RECONCILIATION.md`
 - Push CI and PR CI on the acceptance documentation commit: pass.
 - Post-fix 320/375 recapture: dashboard, settings, clients, and payments had no document overflow. Disposable fixtures were removed. Original users remained 8.

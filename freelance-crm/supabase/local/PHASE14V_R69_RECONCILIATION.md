@@ -57,3 +57,5 @@ The measured residual window stayed inside the documented 60-second self-hosted 
 The master-spec sentence that reconnection is denied is not instantaneously true on self-hosted LiveKit. That residual reconnect window remains a documented limitation, not an unmeasured item.
 
 R69 is reconciled as measured residual access within the documented bound. It is not instantaneous reconnection denial.
+
+Phase 14P-CLOSURE later enabled self-hosted token revocation on LiveKit 1.14.1 and measured failure conditions. Successful removal now denies unexpired reconnect. Interrupting independent reconciliation left unauthorized established media connected after token expiration. See `PHASE14P_CLOSURE_ACCEPTANCE.md`. Observed latency is not a guaranteed bound.
