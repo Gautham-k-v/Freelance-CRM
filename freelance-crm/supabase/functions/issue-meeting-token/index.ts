@@ -29,6 +29,16 @@ async function handleIssue(request: Request) {
       return json({ error: "Meeting media is not configured." }, 500)
     }
 
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    })
+    const health = await admin.rpc("get_meeting_media_authorization_health")
+    const healthRow = Array.isArray(health.data) ? health.data[0] : health.data
+    if (health.error || healthRow?.fail_closed === true || healthRow?.livekit_stopped === true) {
+      return json({ error: "Meeting media is temporarily unavailable." }, 503)
+    }
+
     const caller = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: authHeader } },

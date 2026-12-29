@@ -57,6 +57,7 @@ export async function reconcileMeetingMediaCommands() {
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
+  await admin.rpc("touch_meeting_media_heartbeat", { p_role: "worker" })
   const pending = await admin.rpc("list_pending_meeting_media_commands", { p_limit: 20 })
   const commands = Array.isArray(pending.data) ? pending.data as MediaCommand[] : []
   let confirmed = 0

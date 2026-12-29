@@ -91,6 +91,11 @@ def main() -> int:
         "Authorization": f"Bearer {service_key}",
         "Content-Type": "application/json",
     }
+    request_json(
+        f"{supabase_url}/rest/v1/rpc/touch_meeting_media_heartbeat",
+        {"p_role": "worker"},
+        headers,
+    )
     pending = request_json(
         f"{supabase_url}/rest/v1/rpc/list_pending_meeting_media_commands",
         {"p_limit": 20},
