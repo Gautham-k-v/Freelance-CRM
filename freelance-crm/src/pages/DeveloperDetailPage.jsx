@@ -147,7 +147,7 @@ export default function DeveloperDetailPage() {
             <button type="button" className="btn btn-ghost" onClick={() => readiness.reload()}>Retry readiness</button>
           </p>
         ) : (
-          <AccountReadinessIndicators readiness={readiness.byId[developer.user_id]} readinessStatus={readiness.status} />
+          <AccountReadinessIndicators readiness={readiness.byId[developer.user_id]} readinessStatus={readiness.status} accountStatus={developer.profile?.status} />
         )}
       </section>
       <section className="card card-pad stack">

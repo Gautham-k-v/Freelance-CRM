@@ -7,7 +7,12 @@ export function AccountOriginText({ origin, verified = true }) {
   return <span>{accountOriginLabel(origin)}</span>
 }
 
-export default function AccountReadinessIndicators({ readiness, readinessStatus, compact = false }) {
+export default function AccountReadinessIndicators({
+  readiness,
+  readinessStatus,
+  compact = false,
+  accountStatus = "",
+}) {
   if (readinessStatus === "loading" || readinessStatus === "idle") {
     return <p className="readiness-line">Checking readiness…</p>
   }
@@ -15,12 +20,18 @@ export default function AccountReadinessIndicators({ readiness, readinessStatus,
     return <p className="readiness-line">Readiness could not be verified.</p>
   }
 
+  const pending = (accountStatus || readiness.status) === "pending_approval"
   const items = [
     ["Email", readiness.email_verified ? "Verified" : "Not verified"],
     ["Password", readiness.password_ready ? "Ready" : "Not ready"],
     ["Google", readiness.google_ready ? "Ready" : "Not ready"],
-    ["Approval", readiness.approval_eligible ? "Eligible" : "Not eligible"],
   ]
+  if (!compact || pending) {
+    items.push(["Approval", readiness.approval_eligible ? "Eligible" : "Not eligible"])
+  }
+
+  const showReason = Boolean(!compact && !readiness.approval_eligible && readiness.ineligible_reason)
+  const reasonClass = pending ? "readiness-reason" : "readiness-line"
 
   return (
     <div className={compact ? "readiness-compact" : "readiness-block"}>
@@ -38,8 +49,8 @@ export default function AccountReadinessIndicators({ readiness, readinessStatus,
       {!compact && readiness.status ? (
         <p className="readiness-line">Status {accountStatusLabel(readiness.status)}</p>
       ) : null}
-      {!readiness.approval_eligible && readiness.ineligible_reason ? (
-        <p className="readiness-reason">{readiness.ineligible_reason}</p>
+      {showReason ? (
+        <p className={reasonClass}>{readiness.ineligible_reason}</p>
       ) : null}
     </div>
   )

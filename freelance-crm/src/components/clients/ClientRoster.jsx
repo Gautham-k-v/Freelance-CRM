@@ -27,7 +27,7 @@ export default function ClientRoster({ clients, projectCounts, onEdit, onStatus,
               <th className="col-secondary">Company</th>
               <th>Projects</th>
               <th>Status</th>
-              <th className="col-secondary">Created</th>
+              <th className="col-secondary col-date">Created</th>
               <th className="col-actions">Actions</th>
             </tr>
           </thead>
@@ -46,7 +46,7 @@ export default function ClientRoster({ clients, projectCounts, onEdit, onStatus,
                 <td>
                   <StatusBadge status={statusLabel(client)} />
                 </td>
-                <td className="col-secondary">{client.created_at ? formatDate(client.created_at) : "—"}</td>
+                <td className="col-secondary col-date">{client.created_at ? formatDate(client.created_at) : "—"}</td>
                 <td className="col-actions">
                   <ClientTableActions client={client} onEdit={onEdit} onStatus={onStatus} onResend={onResend} />
                 </td>

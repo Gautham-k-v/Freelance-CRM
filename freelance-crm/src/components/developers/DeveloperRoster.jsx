@@ -27,6 +27,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
             </p>
             <AccountReadinessIndicators
               compact
+              accountStatus={developer.profile?.status}
               readiness={readinessState?.byId?.[developer.user_id]}
               readinessStatus={readinessState?.status}
             />
@@ -48,7 +49,7 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
               <th>Readiness</th>
               <th className="col-secondary">Designation</th>
               <th>Projects</th>
-              <th className="col-secondary">Joined</th>
+              <th className="col-secondary col-date">Joined</th>
               <th className="col-actions">Actions</th>
             </tr>
           </thead>
@@ -70,13 +71,14 @@ export default function DeveloperRoster({ developers, assignmentCounts, taskCoun
                 <td>
                   <AccountReadinessIndicators
                     compact
+                    accountStatus={developer.profile?.status}
                     readiness={readinessState?.byId?.[developer.user_id]}
                     readinessStatus={readinessState?.status}
                   />
                 </td>
                 <td className="col-secondary">{developer.designation || "—"}</td>
                 <td>{countLabel(assignmentCounts, developer.user_id)}</td>
-                <td className="col-secondary">{joinedLabel(developer)}</td>
+                <td className="col-secondary col-date">{joinedLabel(developer)}</td>
                 <td className="col-actions">
                   <DeveloperTableActions developer={developer} onEdit={onEdit} onStatus={onStatus} onResend={onResend} onReview={onReview} />
                 </td>

@@ -36,12 +36,33 @@ describe("design tokens", () => {
   })
 
   it("does not keep duplicated body hex colors after tokenization", () => {
-    const body = css.split("*,", 2)[1]
+    const body = css.slice(css.indexOf("*,"))
     expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}/)
+  })
+
+  it("styles meeting, team, and filter controls with the shared field system", () => {
+    expect(css).toContain(".meeting-settings select")
+    expect(css).toContain(".meeting-schedule input")
+    expect(css).toContain(".team-list select")
+    expect(css).toContain(".filter input")
+    expect(css).toContain("--media-tile:")
   })
 
   it("keeps admin dashboard stats in a single column on the narrowest phones", () => {
     expect(css).toContain(".admin-stats {\n  grid-template-columns: minmax(0, 1fr);")
     expect(css).toContain(".stat-card {\n  min-width: 0;")
+  })
+
+  it("keeps tables from compressing readiness and date columns", () => {
+    expect(css).toContain(".data {\n  width: max-content;\n  min-width: 100%;")
+    expect(css).toContain(".data th {\n  text-align: left;")
+    expect(css).toContain("white-space: nowrap;")
+    expect(css).toContain(".data th.col-date,\n.data td.col-date {")
+    expect(css).toContain(".readiness-compact .readiness-list {\n  grid-template-columns: 1fr;")
+    expect(css).toContain(".data td:has(.readiness-compact) {\n  min-width: 12.5rem;")
+    expect(css).toContain("@container table-region (max-width: 1319px)")
+    expect(css).toContain("@media (min-width: 1440px)")
+    expect(css).toContain(".content {\n    max-width: none;")
+    expect(css).toContain(".data td:not(.col-actions):not(.col-date):not(:has(.readiness-compact)):not(:has(.badge)) {\n  max-width: 16rem;")
   })
 })

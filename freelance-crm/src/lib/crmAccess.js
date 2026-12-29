@@ -68,7 +68,7 @@ export function moneyValue(row) {
 }
 
 export function recordTitle(row) {
-  for (const key of ["name", "title", "company", "full_name", "email"]) {
+  for (const key of ["name", "title", "full_name", "company_name", "company", "email"]) {
     if (row?.[key]) return String(row[key])
   }
   return row?.id ? `Record ${row.id}` : "Record"
@@ -78,7 +78,13 @@ export function recordFacts(row) {
   const preferred = ["status", "progress", "milestone", "amount", "due_date", "stage", "email"]
   const facts = []
   for (const key of preferred) {
-    if (row?.[key] != null && typeof row[key] !== "object") facts.push(`${key.replaceAll("_", " ")}: ${row[key]}`)
+    if (row?.[key] != null && typeof row[key] !== "object") {
+      const label = key.replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase())
+      let value = row[key]
+      if (key === "status") value = String(value).replaceAll("_", " ").replace(/^\w/, (letter) => letter.toUpperCase())
+      if (key === "progress" && Number.isFinite(Number(value))) value = `${Number(value)}%`
+      facts.push(`${label}: ${value}`)
+    }
   }
   return facts.slice(0, 3)
 }

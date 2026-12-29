@@ -3,6 +3,7 @@ import { Outlet } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
 import Header from "./Header.jsx"
 import Sidebar from "./Sidebar.jsx"
+import MeetingHost from "./meetings/MeetingHost.jsx"
 
 export default function AppLayout() {
   const { profile } = useAuth()
@@ -32,6 +33,7 @@ export default function AppLayout() {
         <main id="main" className="content">
           <Outlet />
         </main>
+        <MeetingHost />
       </div>
     </div>
   )

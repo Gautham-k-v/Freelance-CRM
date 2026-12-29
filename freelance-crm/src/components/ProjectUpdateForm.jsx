@@ -45,9 +45,11 @@ export function ProjectUpdateForm({ projectRef, onSaved }) {
         <label htmlFor={`update-${projectRef}`}>Update</label>
         <textarea id={`update-${projectRef}`} value={body} maxLength={2000} onChange={(event) => setBody(event.target.value)} />
       </div>
-      <PrimaryButton type="submit" disabled={busy || !body.trim()}>
-        {busy ? "Posting…" : "Post update"}
-      </PrimaryButton>
+      <div className="form-actions">
+        <PrimaryButton type="submit" disabled={busy || !body.trim()}>
+          {busy ? "Posting…" : "Post update"}
+        </PrimaryButton>
+      </div>
     </form>
   )
 }

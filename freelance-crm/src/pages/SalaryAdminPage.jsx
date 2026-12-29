@@ -393,7 +393,7 @@ function SalaryList({ rows, onEdit, onAction }) {
                   <span className="cell-note">{recordEmail(row) || "No email stored"}</span>
                 </td>
                 <td>{salaryPayTypeLabel(row.pay_type)}</td>
-                <td>{periodLabel(row)}</td>
+                <td className="period-cell">{periodLabel(row)}</td>
                 <td>{formatInr(row.gross_amount)}</td>
                 <td className="col-secondary">{formatInr(row.bonus)}</td>
                 <td className="col-secondary">{formatInr(row.deduction)}</td>

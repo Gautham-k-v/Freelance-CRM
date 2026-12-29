@@ -436,6 +436,18 @@ class RelationshipIntegrityCatalogTests(unittest.TestCase):
         issues = COMPARE.validate_installed_public_tracking(catalog, catalog)
         self.assertIn("working database public reader EXECUTE is too broad", issues)
 
+    def test_23_eligibility_keyword_case_is_equivalent(self):
+        reviewed = COMPARE.reviewed_eligibility_concurrency_bodies()[COMPARE.ELIGIBILITY_SIGNATURE]
+        live = COMPARE._fold_unquoted_sql(reviewed)
+        self.assertNotEqual(reviewed, live)
+        self.assertTrue(COMPARE.sql_bodies_equivalent(reviewed, live))
+        self.assertIn("for share", live)
+
+    def test_24_eligibility_missing_lock_is_not_equivalent(self):
+        reviewed = COMPARE.reviewed_eligibility_concurrency_bodies()[COMPARE.ELIGIBILITY_SIGNATURE]
+        unlocked = reviewed.lower().replace("for share", "")
+        self.assertFalse(COMPARE.sql_bodies_equivalent(reviewed, unlocked))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

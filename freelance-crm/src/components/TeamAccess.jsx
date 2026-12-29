@@ -243,9 +243,11 @@ export default function TeamAccess() {
           <label htmlFor="grant-record">Record id</label>
           <input id="grant-record" value={recordId} onChange={(event) => setRecordId(event.target.value)} />
         </div>
-        <PrimaryButton type="submit" disabled={granting}>
-          {granting ? "Granting…" : "Grant access"}
-        </PrimaryButton>
+        <div className="form-actions">
+          <PrimaryButton type="submit" disabled={granting}>
+            {granting ? "Granting…" : "Grant access"}
+          </PrimaryButton>
+        </div>
       </form>
       <ul>
         {grants.map((grant) => {

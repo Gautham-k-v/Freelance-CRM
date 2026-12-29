@@ -10,3 +10,13 @@ node_modules/
 dist/
 # Vite cache
 .vite/
+# Local database backups
+freelance-crm/supabase/local/.backups/
+# Unsanitized or fixture screenshots that may include original account names
+freelance-crm/supabase/local/phase14p-screens/
+freelance-crm/supabase/local/phase14p-ui-screens/
+freelance-crm/supabase/local/phase14p-final-screens/
+freelance-crm/supabase/local/phase14v-screens/
+freelance-crm/supabase/local/phase14v-repair-screens/
+freelance-crm/supabase/local/phase14p-closure-screens/
+freelance-crm/supabase/local/phase14p-r69-screens/

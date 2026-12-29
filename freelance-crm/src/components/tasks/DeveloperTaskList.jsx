@@ -28,7 +28,7 @@ export default function DeveloperTaskList({ tasks, drafts, savingId, onStatus })
               <th>Task</th>
               <th>Project</th>
               <th className="col-secondary">Priority</th>
-              <th>Due</th>
+              <th className="col-date">Due</th>
               <th className="col-actions">Status</th>
             </tr>
           </thead>
@@ -43,7 +43,7 @@ export default function DeveloperTaskList({ tasks, drafts, savingId, onStatus })
                 <td className="col-secondary">
                   <StatusBadge status={taskPriorityLabel(task.priority)} />
                 </td>
-                <td>{dueLabel(task)}</td>
+                <td className="col-date">{dueLabel(task)}</td>
                 <td className="col-actions">
                   <StatusControl task={task} drafts={drafts} savingId={savingId} onStatus={onStatus} />
                 </td>

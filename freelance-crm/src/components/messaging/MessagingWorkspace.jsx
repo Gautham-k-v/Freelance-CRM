@@ -39,6 +39,9 @@ import { formatDateTime } from "../../utils/format.js"
 import PrimaryButton from "../PrimaryButton.jsx"
 import Skeleton from "../Skeleton.jsx"
 import { initials } from "../../utils/format.js"
+import { joinMeeting, startConversationMeeting, startDirectCall } from "../../lib/meetingApi.js"
+import { requestMeetingStart } from "../../lib/meetingEvents.js"
+import MeetingPanel from "../meetings/MeetingPanel.jsx"
 
 const FILTERS = [
   ["all", "All"],
@@ -125,12 +128,17 @@ export default function MessagingWorkspace() {
     }
   }, [])
 
+  const selectedConversationId = inbox.find((item) => item.conversation_id === selectedId)?.conversation_id || ""
+
   useEffect(() => {
     const conversation = inbox.find((item) => item.conversation_id === selectedId)
     if (!conversation) return undefined
     let active = true
     async function loadThread() {
       setThreadLoading(true)
+      setMessages([])
+      setAttachments([])
+      setReceipts({})
       const result = await loadMessages(conversation.conversation_id)
       if (!active) return
       setThreadLoading(false)
@@ -217,7 +225,7 @@ export default function MessagingWorkspace() {
       liveRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- inbox is read only to resolve the selected conversation
-  }, [selectedId, userId])
+  }, [selectedId, selectedConversationId, userId])
 
   useEffect(() => {
     if (!composerOpen) return undefined
@@ -471,26 +479,83 @@ export default function MessagingWorkspace() {
                 <p>{live === "SUBSCRIBED" ? "Live" : "Reconnecting"}</p>
               </div>
               <div className="messaging-actions messaging-thread-tools">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { archived: !selected.archived }).then(refreshInbox)}>
-                  {selected.archived ? "Unarchive" : "Archive"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { muted: !selected.muted }).then(refreshInbox)}>
-                  {selected.muted ? "Unmute" : "Mute"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { pinned: !selected.pinned }).then(refreshInbox)}>
-                  {selected.pinned ? "Unpin" : "Pin"}
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { markedUnread: true }).then(refreshInbox)}>
-                  Mark unread
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => markConversationRead(selected.conversation_id).then(refreshInbox)}>
-                  Mark read
-                </button>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: true }).then(refreshInbox)}>
-                  Hide presence
-                </button>
+                {selected.kind === "direct" ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={async () => {
+                        const result = await startDirectCall(selected.conversation_id, "audio")
+                        if (!result.ok) toast.error(result.error)
+                        else if (result.call?.status === "busy") toast.warning("The other participant is busy.")
+                      }}
+                    >
+                      Voice call
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={async () => {
+                        const result = await startDirectCall(selected.conversation_id, "video")
+                        if (!result.ok) toast.error(result.error)
+                        else if (result.call?.status === "busy") toast.warning("The other participant is busy.")
+                      }}
+                    >
+                      Video call
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={async () => {
+                      const result = await startConversationMeeting(selected.conversation_id, "video", true)
+                      if (!result.ok) {
+                        toast.error(result.error)
+                        return
+                      }
+                      const joined = await joinMeeting(result.meeting.id)
+                      if (!joined.ok) {
+                        toast.error(joined.error)
+                        return
+                      }
+                      requestMeetingStart({
+                        kind: "meeting",
+                        meetingId: result.meeting.id,
+                        conversationId: selected.conversation_id,
+                        mediaMode: "video",
+                        title: selected.title,
+                        canEnd: true,
+                      })
+                    }}
+                  >
+                    Start meeting
+                  </button>
+                )}
+                <details className="messaging-more">
+                  <summary>Conversation information</summary>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { archived: !selected.archived }).then(refreshInbox)}>
+                    {selected.archived ? "Unarchive" : "Archive"}
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { muted: !selected.muted }).then(refreshInbox)}>
+                    {selected.muted ? "Unmute" : "Mute"}
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { pinned: !selected.pinned }).then(refreshInbox)}>
+                    {selected.pinned ? "Unpin" : "Pin"}
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { markedUnread: true }).then(refreshInbox)}>
+                    Mark unread
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => markConversationRead(selected.conversation_id).then(refreshInbox)}>
+                    Mark read
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: true }).then(refreshInbox)}>
+                    Hide presence
+                  </button>
+                </details>
               </div>
             </header>
+            <MeetingPanel conversation={selected} userId={userId} />
             <div className="chat-log" ref={logRef} aria-live="polite">
               {hasOlder ? <button type="button" className="btn btn-secondary" onClick={loadOlder}>Load older messages</button> : null}
               {threadLoading ? <div className="messaging-status"><Skeleton label="Loading messages" /><p>Loading messages…</p></div> : null}
@@ -501,10 +566,17 @@ export default function MessagingWorkspace() {
                 const files = attachments.filter((file) => file.project_message_id === item.id || file.conversation_message_id === item.id)
                 const previous = messages[index - 1]
                 const showDay = dayLabel(item.created_at) && dayLabel(item.created_at) !== dayLabel(previous?.created_at)
+                const grouped = Boolean(
+                  previous
+                  && previous.author_id === item.author_id
+                  && !showDay
+                  && !item.reply_to_id
+                  && !previous.deleted_at
+                )
                 return (
                   <div key={item.id} className="messaging-log-item">
                   {showDay ? <p className="messaging-day">{dayLabel(item.created_at)}</p> : null}
-                  <article className={mine ? "bubble mine" : "bubble"}>
+                  <article className={`${mine ? "bubble mine" : "bubble"}${grouped ? " is-grouped" : ""}`}>
                     <div>
                       <header>
                         <strong>{authorName(item, mine)}</strong>
@@ -573,10 +645,11 @@ export default function MessagingWorkspace() {
                 value={draft}
                 maxLength={2000}
                 onChange={(event) => {
-                  setDraft(event.target.value)
+                  const next = event.target.value
+                  setDraft(next)
                   clearTimeout(typingTimer.current)
-                  typingTimer.current = setTimeout(async () => {
-                    liveRef.current?.sendTyping(userId, event.target.value.trim().length > 0)
+                  typingTimer.current = setTimeout(() => {
+                    liveRef.current?.sendTyping(userId, next.trim().length > 0)
                   }, 350)
                 }}
               />

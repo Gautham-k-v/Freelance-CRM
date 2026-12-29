@@ -407,10 +407,10 @@ export function subscribeConversation(conversation, handlers) {
       supabase.removeChannel(channel)
     },
     sendTyping(_userId, active) {
-      supabase.rpc("publish_messaging_typing", {
+      void supabase.rpc("publish_messaging_typing", {
         p_conversation_id: id,
         p_active: Boolean(active),
-      })
+      }).then(() => {}, () => {})
     },
   }
 }

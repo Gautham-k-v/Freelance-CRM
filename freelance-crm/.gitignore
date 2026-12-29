@@ -18,6 +18,8 @@ dist-ssr
 !.env.example
 !.env.local.example
 !supabase/functions/.env.local.example
+supabase/local/livekit.local.yaml
+supabase/local/livekit.local.env
 
 # Editor directories and files
 .vscode/*
@@ -33,3 +35,5 @@ dist-ssr
 # Supabase CLI temporary files
 supabase/.temp/
 supabase/.branches/
+supabase/local/.phase14p_fixture_ids.json
+supabase/local/phase14p-r69-screens/
