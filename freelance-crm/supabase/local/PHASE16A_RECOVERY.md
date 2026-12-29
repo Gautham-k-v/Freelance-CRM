@@ -77,6 +77,15 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Concurrent 60.00 inserts against a 100.00 invoice leave one 60.00 row
 - Security SQL checks passed and rolled back
 
+## Regression and cleanup
+
+- ESLint passed
+- Vitest 226/226
+- Security, portal, timezone, document, notification, messaging, meeting, and atomic-save suites passed
+- Catalog and relationship comparators passed
+- Disposable dashboard and portal fixtures were removed
+- Original baseline restored: 8 Auth users, 7 Google identities, 4 active, 4 pending, 6 notifications, 6 pending outbox rows
+
 ## Next operation
 
-Run full regression, update the requirement matrix, and open the develop pull request.
+Open the develop pull request. Do not merge without explicit authorization.
