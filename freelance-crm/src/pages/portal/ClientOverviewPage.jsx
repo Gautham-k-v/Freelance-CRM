@@ -19,7 +19,7 @@ export default function ClientOverviewPage() {
   const active = rows.filter((row) => isActiveStatus(projectStatus(row))).length
   const completed = rows.filter((row) => isCompleteStatus(projectStatus(row))).length
   const pending = rows.filter((row) => isPendingStatus(projectStatus(row))).length
-  const hasStatus = rows.some((row) => projectStatus(row))
+  const hasStatus = rows.length === 0 || rows.some((row) => projectStatus(row))
 
   return (
     <div className="stack">
@@ -42,9 +42,9 @@ export default function ClientOverviewPage() {
         <>
           <section className="stat-grid admin-stats" aria-label="Summary">
             <StatCard icon={<IconProjects />} label="Total projects" value={String(rows.length)} hint="Projects this account can open" />
-            <StatCard icon={<IconProjects />} label="Active projects" value={hasStatus ? String(active) : "—"} hint={hasStatus ? "Status looks in progress" : "These rows have no status field"} />
-            <StatCard icon={<IconProjects />} label="Completed projects" value={hasStatus ? String(completed) : "—"} hint={hasStatus ? "Status looks complete" : "These rows have no status field"} />
-            <StatCard icon={<IconTasks />} label="Pending items" value={hasStatus ? String(pending) : "—"} hint={hasStatus ? "Status looks pending, on hold, or in review" : "Nothing is counted without a status"} />
+            <StatCard icon={<IconProjects />} label="Active projects" value={hasStatus ? String(active) : "—"} hint={hasStatus ? "In progress projects on this account" : "These rows have no status field"} />
+            <StatCard icon={<IconProjects />} label="Completed projects" value={hasStatus ? String(completed) : "—"} hint={hasStatus ? "Completed projects on this account" : "These rows have no status field"} />
+            <StatCard icon={<IconTasks />} label="Pending projects" value={hasStatus ? String(pending) : "—"} hint={hasStatus ? "Pending, on hold, or in review" : "Nothing is counted without a status"} />
           </section>
           {rows.length === 0 ? (
             <div className="card card-pad">

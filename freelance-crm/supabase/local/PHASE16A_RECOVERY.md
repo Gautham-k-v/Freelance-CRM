@@ -61,6 +61,14 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Meeting reminder timestamps are unchanged
 - Settings and employer account security can save the timezone
 
+## Portal package
+
+- Developer home reads `salary_records` instead of legacy milestone payments
+- Developer and client navigation include Settings
+- Client overview empty lists show zero counts
+- Direct URL checks redirect unauthorized roles
+- Portal SQL authorization checks passed
+
 ## Next operation
 
-Complete four-role portal authorization, remaining UI checks, security tests, regression, and the develop pull request.
+Complete remaining security tests, full regression, and the develop pull request.

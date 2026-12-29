@@ -420,6 +420,10 @@ These files are local working-database steps. Apply them only on working-local a
 
 The file adds `profiles.timezone` with IANA validation. Date-only project, task, and invoice reminders use the recipient local calendar date. Stored dates are not shifted. Meeting reminders keep their timestamps. Rollback is `supabase/local/phase16a_user_timezone_reminders_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_user_timezone_reminders_runtime_test.sql`. It ends with `ROLLBACK`.
 
+## Local Phase 16A portal authorization checks
+
+These checks do not install schema. Run `supabase/local/phase16a_portal_authorization_runtime_test.sql` on working-local after the Phase 16A timezone files. The suite ends with `ROLLBACK`. It verifies that anonymous, pending, client, developer, and employer accounts cannot read unauthorized invoices, salary, expenses, or projects.
+
 ## Local atomic project save
 
 

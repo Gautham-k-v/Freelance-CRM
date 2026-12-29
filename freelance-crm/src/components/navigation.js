@@ -75,6 +75,7 @@ export const CLIENT_NAV = [
     items: [
       { to: "/portal/notifications", label: "Notifications", icon: IconBell },
       { to: "/portal/profile", label: "My Profile", icon: IconProfile },
+      { to: "/settings", label: "Settings", icon: IconSettings },
     ],
   },
 ]
@@ -87,6 +88,7 @@ export function navForRole(role) {
       { to: "/work/tasks", label: "My tasks", icon: IconTasks },
       { to: "/work/salary", label: "Salary", icon: IconPayments },
       { to: "/work/notifications", label: "Notifications", icon: IconBell },
+      { to: "/settings", label: "Settings", icon: IconSettings },
     ]
   }
   if (role === "client") {
