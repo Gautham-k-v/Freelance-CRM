@@ -4,7 +4,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: local acceptance complete, pull request open, merge not authorized
+- Subphase: Phase 15B merged into develop; see `PHASE15_CLOSURE.md`
 - Branch: `feature/notification-delivery-workers`
 - Feature HEAD before this recovery update: `a6f802bc09bf534a8ef4378cd7b865cf61cb27e1`
 - Synchronized `develop`: `3932cd6f2419ac77518076a9a0d628ad92b08e83`

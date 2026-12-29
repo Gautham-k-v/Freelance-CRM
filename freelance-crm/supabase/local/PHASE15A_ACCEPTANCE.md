@@ -36,4 +36,4 @@ Install order: after `meeting_platform_identity_reconcile.sql`. The correction a
 
 ## Residual production work
 
-Hosted scheduling, Resend, Razorpay, and automatic PDF receipts remain deferred. PR `#10` is not merged.
+Hosted scheduling, Resend, Razorpay, and automatic PDF receipts remain deferred. PR `#10` merge and Phase 15 closure are recorded in `PHASE15_CLOSURE.md`.

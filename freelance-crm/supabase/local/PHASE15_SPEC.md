@@ -49,7 +49,13 @@ Feature branch: `feature/notification-delivery-workers`
 
 ## Mandatory upcoming roadmap
 
+### Phase 16A
+
+Complete remaining CRM business modules. Review user-timezone handling for reminders and correct it where required.
+
 ### Phase 16B
+
+Razorpay payment integration.
 
 - Administrator creates a payment request linked to client, project and invoice where applicable
 - Client receives an in-app notification and email
@@ -62,6 +68,8 @@ Feature branch: `feature/notification-delivery-workers`
 
 ### Phase 16C
 
+Automatic server-generated payment receipt PDF, automatic client download after verified payment, private receipt storage, authorized downloads, email delivery and financial synchronization.
+
 - Generate a server-side payment receipt PDF after verified successful payment
 - Automatically initiate client PDF download
 - Retain the receipt in private storage
@@ -70,3 +78,23 @@ Feature branch: `feature/notification-delivery-workers`
 - Prevent duplicate receipts
 - Preserve the original invoice separately
 - Handle interrupted checkout and blocked automatic downloads
+
+### Phase 17
+
+GitHub integration.
+
+### Phase 17A
+
+Final messaging, video-call and meeting completion, including physical devices, real-device testing, network recovery, accessibility and fresh acceptance scoring.
+
+### Phase 18
+
+Full CRM functional QA, end-to-end testing, security, UI, accessibility, error correction, regression testing and complete technical and user documentation.
+
+### Phase 19
+
+Production readiness, hosted email, scheduling, Razorpay live activation subject to authorization, public media infrastructure, TLS, TURN, monitoring, recovery and hosted acceptance.
+
+### Phase 20
+
+Final demo and portfolio preparation.
