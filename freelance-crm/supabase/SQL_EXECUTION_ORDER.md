@@ -402,6 +402,15 @@ These files are local working-database steps. Apply them only on working-local a
 
 The file includes client accounts in `admin_list_account_readiness` and applies the same credential checks used for developers and employers. Rollback is `supabase/local/phase16a_client_account_readiness_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_client_account_readiness_runtime_test.sql`. It ends with `ROLLBACK`.
 
+## Local Phase 16A project file removal
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the private `project-files` bucket and existing select/insert policies installed.
+2. `supabase/local/phase16a_project_file_removal.sql`
+
+The file adds an authenticated delete policy. Administrators can remove files on projects they can read. Other authorized users can remove only files in their own uploader folder. Employers stay excluded. Rollback is `supabase/local/phase16a_project_file_removal_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_project_file_removal_runtime_test.sql`. It ends with `ROLLBACK`. Signed download URLs remain valid until their 60-second expiry. MIME and size checks are not malware scanning.
+
 ## Local atomic project save
 
 

@@ -33,6 +33,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Admin and developer task lists load every authorized task
 - Admin tasks filter by project and due date; developer tasks add search, priority, and due filters
 
+## Documents package
+
+- Project file lists page through storage folders
+- Authorized administrators and uploaders can remove a file through a private delete policy
+- Signed URLs still expire after 60 seconds
+- MIME and size checks are not malware scanning
+
 ## Next operation
 
-Complete remaining document management gaps.
+Complete remaining invoice, payment, expense, salary, and report gaps.
