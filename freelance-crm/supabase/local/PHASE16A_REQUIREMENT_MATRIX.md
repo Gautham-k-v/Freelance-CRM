@@ -42,6 +42,8 @@ In-scope scored items: 27.
 Starting score sum: 16.7. Starting Phase 16A score: **62%**.  
 Final score sum: 27.0. Final Phase 16A score: **27.0 / 27 = 100%**.
 
+This percentage covers only the 27 in-scope Phase 16A items. It is not overall CRM completion. Deferred items D-01 through D-06 remain outside the Phase 16A score.
+
 ## Acceptance criteria for remaining 16A work
 
 - Dashboard metrics come from authorized records and distinguish billed, collected, outstanding, and expenses.
