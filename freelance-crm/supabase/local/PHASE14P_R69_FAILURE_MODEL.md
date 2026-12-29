@@ -32,12 +32,14 @@ If the worker is unavailable and webhooks or Edge Functions are also unavailable
 
 If LiveKit itself is down, media stops because the media plane is gone. That is an outage, not authorization enforcement. After recovery, revoked participants must not regain media with an old token.
 
-If the CRM database, functions, and worker are all down while LiveKit remains up, current architecture leaves established media running. That is a mandatory gap.
+If the CRM database, functions, and worker are all down while LiveKit remains up, the independent watchdog must still fail closed within the defined bound. Database unavailability is enforced by deleting current meeting rooms, or by stopping LiveKit if room administration also fails.
 
 ## Recovery conditions
 
 After the failed component recovers, pending commands must be retried, disallowed identities removed, revoked tokens rejected, and legitimate participants able to obtain new authorized tokens. Recovery measurements are not a substitute for a bound during the failure.
 
-## Untested conditions
+## Option B bound
 
-Working-local Postgres was not stopped, because that database holds the original CRM records. Database-unavailability behavior is therefore documented from architecture, not from a destructive local outage. Hosted production failure modes are out of scope for this phase.
+Authorized local enforcement uses an independent watchdog. The defined maximum unauthorized media-access duration is 8000 ms. Affected-room `DeleteRoom` is preferred. LiveKit stop is reserved for media-administration failure.
+
+Working-local database unavailability was measured by pausing Postgres. Original CRM records were preserved. Hosted production failure modes remain out of scope.

@@ -4,7 +4,7 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 
 ## Result
 
-R69 is not satisfied. No narrowly scoped local change can make LiveKit enforce CRM authorization after a participant is already connected. Material fail-closed or infrastructure changes were not implemented. PR `#9` remains open. `main` is unchanged. Production was not deployed. Phase 15 was not started.
+Option B was authorized and implemented for working-local acceptance. An independent fail-closed watchdog now terminates affected rooms, or stops LiveKit if administration fails, within a defined 8000 ms bound. PR `#9` remains open. `main` is unchanged. Production was not deployed. Phase 15 was not started.
 
 ## Exact requirement
 
@@ -80,30 +80,28 @@ A custom media server or LiveKit fork would also be a material change.
 
 ## Failure model
 
-See `PHASE14P_R69_FAILURE_MODEL.md`. Current architecture tolerates webhook delay when the independent worker is healthy. It does not tolerate worker hang, worker crash, or combined reconciliation outage while LiveKit remains up.
+See `PHASE14P_R69_FAILURE_MODEL.md`. Healthy webhook delay remains tolerable when the independent worker is running. Worker hang, worker crash, database unavailability, and media-administration failure are now bounded by the Option B watchdog.
 
 ## Selected decision
 
-Stop before implementation. The user must choose one of:
+Option B is authorized: a fail-closed watchdog with a defined bound, accepting legitimate-participant disruption in the affected room or on the media server.
 
-1. Authorize Option B: a fail-closed watchdog with a defined bound, accepting legitimate-participant disruption in the affected room or on the media server.
-2. Authorize Option C plus B: Redis-backed LiveKit and a production fail-closed reconciler or watchdog.
-3. Authorize Option D: LiveKit Cloud or another provider, with a new revocation and fail-closed design.
-4. Explicitly weaken R69 to a supervised-reconciliation residual window. This phase does not do that.
-
-Recommended safest practical option: authorize Option B for local acceptance, with `DeleteRoom` limited to meetings that have overdue pending revocations, and a separate decision before any production scheduler, Redis, or hosted media service.
+Redis, LiveKit Cloud, and any R69 weakening were not authorized.
 
 ## Implementation changes
 
-None to meeting runtime, LiveKit configuration, or the reconciler. Documentation and hang/crash measurements only.
+- Fail-closed health latch and service-role RPCs in `meeting_platform_failclosed.sql`
+- Independent watchdog `scripts/start-meeting-media-watchdog.mjs`
+- Local supervisor `scripts/start-meeting-media-supervisor.mjs`
+- Worker heartbeats from the reconciler and Edge reconciliation path
+- Token issuance denies admission while fail-closed or LiveKit is stopped
 
 ## Remaining limitations
 
-- No architecturally enforced upper bound on unauthorized established media
-- JWT expiry does not disconnect media
+- JWT expiry still does not disconnect media; enforcement uses RemoveParticipant, DeleteRoom, or LiveKit stop
 - Local revocation is not persistent across LiveKit restart
-- Production has no authorized durable reconciler or watchdog
-- Database-unavailability was not tested against the original working-local database
+- Production has no authorized durable watchdog
+- The bound requires the watchdog or supervisor to remain available
 - Hosted production is not ready
 
 ## Production requirements for Phase 19
