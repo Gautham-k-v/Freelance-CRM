@@ -45,6 +45,8 @@ import ClientDocumentsPage from "./pages/portal/ClientDocumentsPage.jsx"
 import ClientInvoiceDetailPage from "./pages/portal/ClientInvoiceDetailPage.jsx"
 import ClientInvoicePrintPage from "./pages/portal/ClientInvoicePrintPage.jsx"
 import ClientInvoicesPage from "./pages/portal/ClientInvoicesPage.jsx"
+import ClientPaymentRequestDetailPage from "./pages/portal/ClientPaymentRequestDetailPage.jsx"
+import ClientPaymentRequestsPage from "./pages/portal/ClientPaymentRequestsPage.jsx"
 import ClientNotificationsPage from "./pages/portal/ClientNotificationsPage.jsx"
 import ClientOverviewPage from "./pages/portal/ClientOverviewPage.jsx"
 import ClientProjectPage from "./pages/portal/ClientProjectPage.jsx"
@@ -200,6 +202,8 @@ export default function App() {
               <Route path="documents" element={<ClientDocumentsPage />} />
               <Route path="invoices" element={<ClientInvoicesPage />} />
               <Route path="invoices/:invoiceId" element={<ClientInvoiceDetailPage />} />
+              <Route path="payments" element={<ClientPaymentRequestsPage />} />
+              <Route path="payments/:requestId" element={<ClientPaymentRequestDetailPage />} />
               <Route path="notifications" element={<ClientNotificationsPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>

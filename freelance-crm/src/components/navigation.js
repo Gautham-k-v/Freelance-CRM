@@ -68,7 +68,8 @@ export const CLIENT_NAV = [
       { to: "/portal/projects", label: "My Projects", icon: IconProjects },
       { to: "/portal/messages", label: "Messages", icon: IconMessages },
       { to: "/portal/documents", label: "Documents", icon: IconInvoices },
-      { to: "/portal/invoices", label: "Invoices", icon: IconPayments },
+      { to: "/portal/invoices", label: "Invoices", icon: IconInvoices },
+      { to: "/portal/payments", label: "Payments", icon: IconPayments },
     ],
   },
   {

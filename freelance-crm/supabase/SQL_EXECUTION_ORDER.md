@@ -440,6 +440,9 @@ The file creates normalized Razorpay gateway tables for payment requests, provid
 3. `supabase/local/phase16b_payment_requests.sql`
 
 The file adds administrator create and cancel RPCs. Requested amounts cannot exceed the remaining reservable invoice balance. The targeted suite is `supabase/local/phase16b_payment_requests_runtime_test.sql`. It ends with `ROLLBACK`.
+4. `supabase/local/phase16b_payment_orders.sql`
+
+The file lets an active client begin a durable local order before the Edge Function calls Razorpay. The targeted suite is `supabase/local/phase16b_payment_orders_runtime_test.sql`. It ends with `ROLLBACK`.
 
 ## Local Phase 16A portal authorization checks
 
