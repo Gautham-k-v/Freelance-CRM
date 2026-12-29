@@ -4,14 +4,22 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 
 ## Current checkpoint
 
-- Subphase: specification and baseline audit persisted
+- Subphase: administrator dashboard completed from authorized records
 - Branch: `feature/crm-business-completion`
 - Starting `develop`: `2322f37fe24aefb58512590c4a4339c6e4fbd321`
 - `origin/main`: `7ba4755bf6b86525986d235c5947d92098eca237`
 - Starting Phase 16A score: 62%
 - Production: unchanged
 - Phase 16B: not started
+- Disposable dashboard fixture remains for remaining admin browser checks and will be removed with fixture-specific cleanup
+
+## Dashboard package
+
+- Metrics load from authorized CRM tables and distinguish billed, collected, outstanding, expenses, and salary obligations
+- Recent activity uses project updates, invoices, tasks, and leads; conversation bodies are omitted
+- Date-range filters apply to money and activity
+- Dashboard list rows no longer stretch from a column flex-basis on `.plain-list`
 
 ## Next operation
 
-Implement remaining dashboard, search, finance, document, and timezone gaps as separate verified commits.
+Complete remaining lead pagination and account-lifecycle gaps.

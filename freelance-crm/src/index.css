@@ -2353,7 +2353,6 @@ button.record-card.is-selected {
 .plain-list strong,
 .plain-list span {
   min-width: 0;
-  flex: 1 1 12rem;
   overflow-wrap: anywhere;
 }
 
