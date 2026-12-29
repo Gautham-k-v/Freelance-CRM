@@ -54,6 +54,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Keyboard selection, empty, loading, and error states are present
 - Mobile header keeps a usable search field and a full-width result panel
 
+## Timezone package
+
+- Profiles store a validated IANA timezone
+- Date-only project, task, and invoice reminders use the recipient local calendar date
+- Meeting reminder timestamps are unchanged
+- Settings and employer account security can save the timezone
+
 ## Next operation
 
-Implement user-timezone reminder handling.
+Complete four-role portal authorization, remaining UI checks, security tests, regression, and the develop pull request.

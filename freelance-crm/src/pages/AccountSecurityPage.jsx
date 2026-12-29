@@ -1,6 +1,7 @@
 import PageHeader from "../components/PageHeader.jsx"
 import ChangePasswordForm from "../components/ChangePasswordForm.jsx"
 import NotificationPreferences from "../components/NotificationPreferences.jsx"
+import TimezoneSettings from "../components/TimezoneSettings.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { roleLabel } from "../lib/roles.js"
@@ -19,6 +20,7 @@ export default function AccountSecurityPage() {
         </p>
         <ChangePasswordForm />
       </section>
+      <TimezoneSettings />
       <NotificationPreferences />
     </div>
   )

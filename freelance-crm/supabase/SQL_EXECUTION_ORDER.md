@@ -411,6 +411,15 @@ These files are local working-database steps. Apply them only on working-local a
 
 The file adds an authenticated delete policy. Administrators can remove files on projects they can read. Other authorized users can remove only files in their own uploader folder. Employers stay excluded. Rollback is `supabase/local/phase16a_project_file_removal_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_project_file_removal_runtime_test.sql`. It ends with `ROLLBACK`. Signed download URLs remain valid until their 60-second expiry. MIME and size checks are not malware scanning.
 
+## Local Phase 16A user-timezone reminders
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 15 reminder functions installed.
+2. `supabase/local/phase16a_user_timezone_reminders.sql`
+
+The file adds `profiles.timezone` with IANA validation. Date-only project, task, and invoice reminders use the recipient local calendar date. Stored dates are not shifted. Meeting reminders keep their timestamps. Rollback is `supabase/local/phase16a_user_timezone_reminders_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_user_timezone_reminders_runtime_test.sql`. It ends with `ROLLBACK`.
+
 ## Local atomic project save
 
 
