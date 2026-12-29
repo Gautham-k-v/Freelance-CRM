@@ -6,13 +6,25 @@ import LoadingState from "../components/LoadingState.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import SearchInput from "../components/SearchInput.jsx"
 import { emptyTaskCount, fetchMyTasks, updateDeveloperTaskStatus } from "../lib/tasksApi.js"
-import { TASK_STATUSES } from "../lib/taskValidation.js"
+import { TASK_PRIORITIES, TASK_STATUSES } from "../lib/taskValidation.js"
+
+const PAGE_SIZE = 8
+
+function todayKey() {
+  const today = new Date()
+  return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+}
 
 export default function DeveloperTasksPage() {
   const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [status, setStatus] = useState("all")
+  const [query, setQuery] = useState("")
+  const [priority, setPriority] = useState("all")
+  const [due, setDue] = useState("all")
+  const [page, setPage] = useState(0)
   const [drafts, setDrafts] = useState({})
   const [savingId, setSavingId] = useState("")
   const [notice, setNotice] = useState("")
@@ -38,9 +50,22 @@ export default function DeveloperTasksPage() {
   }, [result.rows])
 
   const visible = useMemo(() => {
-    if (status === "all") return result.rows
-    return result.rows.filter((task) => task.status === status)
-  }, [result.rows, status])
+    const needle = query.trim().toLowerCase()
+    const today = todayKey()
+    return result.rows.filter((task) => {
+      if (status !== "all" && task.status !== status) return false
+      if (priority !== "all" && task.priority !== priority) return false
+      if (due === "overdue" && !(task.status !== "completed" && task.due_date && task.due_date < today)) return false
+      if (due === "dated" && !task.due_date) return false
+      if (needle && !`${task.title || ""} ${task.project?.name || ""}`.toLowerCase().includes(needle)) return false
+      return true
+    })
+  }, [due, priority, query, result.rows, status])
+
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageRows = visible.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE)
+  const filtered = Boolean(query.trim()) || status !== "all" || priority !== "all" || due !== "all"
 
   const isLoading = result.status === "loading"
   const isError = result.status === "error" || result.status === "missing"
@@ -101,29 +126,64 @@ export default function DeveloperTasksPage() {
             ))}
           </dl>
           <div className="toolbar">
+            <SearchInput id="my-task-search" label="Search tasks" value={query} onChange={(value) => { setQuery(value); setPage(0) }} placeholder="Search tasks" />
             <div className="filter">
               <label className="sr-only" htmlFor="my-task-status-filter">Status</label>
-              <select id="my-task-status-filter" value={status} onChange={(event) => setStatus(event.target.value)} disabled={Boolean(savingId)}>
+              <select id="my-task-status-filter" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }} disabled={Boolean(savingId)}>
                 <option value="all">All tasks ({counts.total})</option>
                 {TASK_STATUSES.map(([value, label]) => (
                   <option key={value} value={value}>{label} ({counts[value]})</option>
                 ))}
               </select>
             </div>
+            <div className="filter">
+              <label className="sr-only" htmlFor="my-task-priority-filter">Priority</label>
+              <select id="my-task-priority-filter" value={priority} onChange={(event) => { setPriority(event.target.value); setPage(0) }} disabled={Boolean(savingId)}>
+                <option value="all">All priorities</option>
+                {TASK_PRIORITIES.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="filter">
+              <label className="sr-only" htmlFor="my-task-due-filter">Due</label>
+              <select id="my-task-due-filter" value={due} onChange={(event) => { setDue(event.target.value); setPage(0) }} disabled={Boolean(savingId)}>
+                <option value="all">All due dates</option>
+                <option value="dated">Has a due date</option>
+                <option value="overdue">Overdue</option>
+              </select>
+            </div>
+            {filtered ? (
+              <button type="button" className="btn btn-ghost" onClick={() => { setQuery(""); setStatus("all"); setPriority("all"); setDue("all"); setPage(0) }}>
+                Clear filters
+              </button>
+            ) : null}
           </div>
           {result.message ? <p className="stat-hint">{result.message}</p> : null}
           <p className="stat-hint">{visible.length} of {result.rows.length} tasks</p>
           {visible.length === 0 ? (
             <div className="card card-pad">
               <EmptyState
-                title={status === "all" ? "No assigned tasks" : "No tasks in this status"}
-                text={status === "all"
-                  ? "When an admin assigns a task to this account, it will appear here."
-                  : "None of your assigned tasks use this status."}
+                title={filtered ? "No matches" : "No assigned tasks"}
+                text={filtered
+                  ? "None of your assigned tasks match that search or filter."
+                  : "When an admin assigns a task to this account, it will appear here."}
               />
             </div>
           ) : (
-            <DeveloperTaskList tasks={visible} drafts={drafts} savingId={savingId} onStatus={changeStatus} />
+            <>
+              <DeveloperTaskList tasks={pageRows} drafts={drafts} savingId={savingId} onStatus={changeStatus} />
+              {visible.length > PAGE_SIZE ? (
+                <div className="form-actions">
+                  <button type="button" className="btn btn-secondary" disabled={currentPage === 0} onClick={() => setPage((value) => value - 1)}>
+                    Previous
+                  </button>
+                  <button type="button" className="btn btn-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage((value) => value + 1)}>
+                    Next
+                  </button>
+                </div>
+              ) : null}
+            </>
           )}
         </>
       ) : null}

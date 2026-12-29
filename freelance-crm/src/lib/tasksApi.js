@@ -1,3 +1,4 @@
+import { loadAllSelect } from "./crmAccess.js"
 import { fetchDevelopers, fetchProjectTeam } from "./developersApi.js"
 import { supabase } from "./supabase.js"
 import { TASK_STATUSES, taskPayload } from "./taskValidation.js"
@@ -36,17 +37,13 @@ export async function fetchMyTasks() {
   if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
   const userId = await currentUserId()
   if (!userId) return { rows: [], status: "error", message: "Your account could not be confirmed." }
-  const { data, error } = await supabase
-    .from("tasks")
-    .select(TASK_COLUMNS)
-    .eq("assignee_user_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(200)
-  if (error) {
-    if (error.code === "42501") return { rows: [], status: "error", message: "This account cannot read its assigned tasks yet." }
-    return { rows: [], ...taskLoadProblem(error) }
+  const loaded = await loadAllSelect("tasks", TASK_COLUMNS)
+  if (loaded.status !== "ready") {
+    if (!loaded.error) return { rows: [], status: "error", message: loaded.message || "Supabase is not connected." }
+    if (loaded.error?.code === "42501") return { rows: [], status: "error", message: "This account cannot read its assigned tasks yet." }
+    return { rows: [], ...taskLoadProblem(loaded.error) }
   }
-  return attachTaskPeople(data ?? [])
+  return attachTaskPeople(loaded.rows.filter((row) => row.assignee_user_id === userId))
 }
 
 export async function updateDeveloperTaskStatus(taskId, status) {
@@ -69,21 +66,22 @@ export async function updateDeveloperTaskStatus(taskId, status) {
 
 export async function fetchTasks() {
   if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase.from("tasks").select(TASK_COLUMNS).order("created_at", { ascending: false }).limit(200)
-  if (error) return { rows: [], ...taskLoadProblem(error) }
-  return attachTaskPeople(data ?? [])
+  const loaded = await loadAllSelect("tasks", TASK_COLUMNS)
+  if (loaded.status !== "ready") {
+    if (!loaded.error) return { rows: [], status: "error", message: loaded.message || "Supabase is not connected." }
+    return { rows: [], ...taskLoadProblem(loaded.error) }
+  }
+  return attachTaskPeople(loaded.rows)
 }
 
 export async function fetchTasksForProject(projectId) {
   if (!supabase || projectId == null) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase
-    .from("tasks")
-    .select(TASK_COLUMNS)
-    .eq("project_id", projectId)
-    .order("created_at", { ascending: false })
-    .limit(200)
-  if (error) return { rows: [], ...taskLoadProblem(error) }
-  return attachTaskPeople(data ?? [])
+  const loaded = await loadAllSelect("tasks", TASK_COLUMNS)
+  if (loaded.status !== "ready") {
+    if (!loaded.error) return { rows: [], status: "error", message: loaded.message || "Supabase is not connected." }
+    return { rows: [], ...taskLoadProblem(loaded.error) }
+  }
+  return attachTaskPeople(loaded.rows.filter((row) => String(row.project_id) === String(projectId)))
 }
 
 export async function fetchProjectTaskChoices(project) {

@@ -27,6 +27,12 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Client approval uses the same readiness review as developers and employers
 - Client readiness is included in the administrator readiness RPC
 
+## Projects and tasks package
+
+- Admin project list loads every authorized project, filters by status, and paginates
+- Admin and developer task lists load every authorized task
+- Admin tasks filter by project and due date; developer tasks add search, priority, and due filters
+
 ## Next operation
 
-Complete remaining project and task list gaps.
+Complete remaining document management gaps.

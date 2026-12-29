@@ -1,7 +1,7 @@
 import { supabase } from "./supabase.js"
 import { atomicSaveArguments, projectPayload } from "./projectValidation.js"
 
-export async function fetchAdminProjects(limit = 50) {
+export async function fetchAdminProjects(limit = null) {
   if (!supabase) return { rows: [], status: "unavailable", code: "" }
   const { data, error } = await supabase.rpc("admin_read_projects")
   if (error) return { rows: [], status: "unavailable", code: error.code || "" }

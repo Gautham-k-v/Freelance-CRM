@@ -1855,11 +1855,13 @@ img {
 
   .toolbar {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
   }
 
   .toolbar .search {
-    flex: 1;
+    flex: 1 1 16rem;
+    min-width: 12rem;
   }
 
   .toolbar .filter {
