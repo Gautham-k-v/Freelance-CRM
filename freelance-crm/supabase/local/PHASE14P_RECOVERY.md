@@ -16,7 +16,7 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Working-local notifications: 6
 - Working-local outbox rows: 6
 - Working-local project messages: 2
-- Next operation: R69 remains blocked on a guaranteed unauthorized-media bound and durable production reconciliation. Do not merge, deploy, or start Phase 15.
+- Next operation: Phase 14P-R69 stopped at the architecture decision gate. Worker hang and crash still leave unauthorized live video connected. Do not merge, deploy, or start Phase 15.
 - Production: unchanged
 - Phase 15: not started
 
