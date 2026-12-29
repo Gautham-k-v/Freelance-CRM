@@ -305,7 +305,7 @@ begin
     return false;
   end if;
 
-  if pending_count > 0 then
+  if pending_count > 0 and (health_row.fail_closed or health_row.recovery_complete is not true) then
     return false;
   end if;
 

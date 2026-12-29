@@ -117,7 +117,8 @@ export function admissionDecision(health, nowMs, pendingCount = 0) {
   if (workerSuccessIsStale(health, nowMs)) return { allowed: false, reason: "worker_success_stale" }
   const holdUntil = parseTimeMs(health.restart_hold_until)
   if (holdUntil && nowMs < holdUntil) return { allowed: false, reason: "restart_hold" }
-  if (Number(pendingCount) > 0 || Number(health.pending_command_count) > 0) {
+  if ((Number(pendingCount) > 0 || Number(health.pending_command_count) > 0)
+    && (health.fail_closed === true || health.recovery_complete !== true)) {
     return { allowed: false, reason: "pending_revocation" }
   }
   return { allowed: true, reason: null }

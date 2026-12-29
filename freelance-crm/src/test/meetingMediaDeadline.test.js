@@ -156,7 +156,8 @@ describe("meeting media deadline enforcement", () => {
   it("denies recovery admission while restart hold or pending commands remain", () => {
     expect(admissionDecision(healthy({ restart_hold_until: NOW + TOKEN_RESTART_HOLD_MS }), NOW).reason).toBe("restart_hold")
     expect(admissionDecision(healthy({ restart_hold_until: NOW }), NOW).allowed).toBe(true)
-    expect(admissionDecision(healthy({ pending_command_count: 1 }), NOW).reason).toBe("pending_revocation")
+    expect(admissionDecision(healthy({ pending_command_count: 1, recovery_complete: false, fail_closed: true }), NOW).allowed).toBe(false)
+    expect(admissionDecision(healthy({ pending_command_count: 1 }), NOW).allowed).toBe(true)
     expect(admissionDecision(healthy({ recovery_complete: false }), NOW).reason).toBe("recovery_incomplete")
   })
 
