@@ -420,6 +420,15 @@ These files are local working-database steps. Apply them only on working-local a
 
 The file adds `profiles.timezone` with IANA validation. Date-only project, task, and invoice reminders use the recipient local calendar date. Stored dates are not shifted. Meeting reminders keep their timestamps. Rollback is `supabase/local/phase16a_user_timezone_reminders_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_user_timezone_reminders_runtime_test.sql`. It ends with `ROLLBACK`.
 
+## Local Phase 16A invoice payment idempotency
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep `public.invoice_payments` installed.
+2. `supabase/local/phase16a_invoice_payment_idempotency.sql`
+
+The file adds an optional idempotency key and a unique recorded reference per invoice. It does not change salary records or legacy `public.payments`. Rollback is `supabase/local/phase16a_invoice_payment_idempotency_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_security_runtime_test.sql`. It ends with `ROLLBACK`. Concurrent payment behavior is checked by `supabase/local/run_phase16a_payment_concurrency.py`, which removes its fixture invoice.
+
 ## Local Phase 16A portal authorization checks
 
 These checks do not install schema. Run `supabase/local/phase16a_portal_authorization_runtime_test.sql` on working-local after the Phase 16A timezone files. The suite ends with `ROLLBACK`. It verifies that anonymous, pending, client, developer, and employer accounts cannot read unauthorized invoices, salary, expenses, or projects.

@@ -69,6 +69,14 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Direct URL checks redirect unauthorized roles
 - Portal SQL authorization checks passed
 
+## Payment idempotency package
+
+- Recorded payment references are unique per invoice
+- Optional `invoice_payments.idempotency_key` rejects a retried insert
+- Negative, zero, and overpayment amounts are rejected
+- Concurrent 60.00 inserts against a 100.00 invoice leave one 60.00 row
+- Security SQL checks passed and rolled back
+
 ## Next operation
 
-Complete remaining security tests, full regression, and the develop pull request.
+Run full regression, update the requirement matrix, and open the develop pull request.

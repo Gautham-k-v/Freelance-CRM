@@ -33,3 +33,5 @@ Do not record Razorpay collections in `salary_records` or legacy `public.payment
 - Secure payment history
 
 Phase 16A must keep invoice totals, recorded payments, and outstanding balances consistent so Phase 16B can settle invoices idempotently.
+
+`invoice_payments.idempotency_key` is optional and unique per invoice when present. A recorded payment reference is unique per invoice. Phase 16B gateway recording must reuse these constraints instead of writing a second collection for the same order or reference.

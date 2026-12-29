@@ -492,6 +492,10 @@ export async function createInvoicePayment(payment) {
   if (amount == null || amount <= 0) return { ok: false, message: "Enter an amount greater than zero." }
   const method = payment.method || null
   if (method && !INVOICE_PAYMENT_METHODS.some(([value]) => value === method)) return { ok: false, message: "Choose a payment method from the list." }
+  const idempotencyKey = String(payment.idempotencyKey || "").trim() || null
+  if (idempotencyKey && (idempotencyKey.length < 8 || idempotencyKey.length > 80)) {
+    return { ok: false, message: "This payment could not be recorded." }
+  }
   const created = await supabase
     .from("invoice_payments")
     .insert({
@@ -502,6 +506,7 @@ export async function createInvoicePayment(payment) {
       method,
       reference: payment.reference?.trim() || null,
       notes: payment.notes?.trim() || null,
+      idempotency_key: idempotencyKey,
     })
     .select("id")
     .maybeSingle()
@@ -567,6 +572,9 @@ function invoicePaymentMessage(error, action = "record") {
     return "A recorded payment can only be saved for a sent or paid invoice."
   }
   if (/payment client must match/i.test(text)) return "The payment client must match the invoice client."
+  if (/invoice_payments_recorded_reference_uidx|invoice_payments_idempotency_uidx|duplicate key/i.test(text)) {
+    return "This payment was already recorded."
+  }
   if (/PGRST205|42P01|could not find the table/i.test(text)) return "Invoice payments are not available."
   if (error?.code === "42501") {
     if (action === "load") return "This account cannot read invoice payments."
