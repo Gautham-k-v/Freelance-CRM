@@ -9,6 +9,7 @@ import { resolve } from "node:path"
 
 const APP = resolve(new URL("..", import.meta.url).pathname)
 const INTERVAL_MS = Number(process.env.NOTIFICATION_WORKER_INTERVAL_MS || 30000)
+let cycleRunning = false
 
 function envValue(key) {
   const text = readFileSync(resolve(APP, "supabase/functions/.env.local"), "utf8")
@@ -50,17 +51,42 @@ async function runEmailWorker() {
 }
 
 async function cycle() {
-  const reminders = await rpc("run_notification_reminders")
-  const email = await runEmailWorker()
-  console.info("notification workers", {
-    reminders,
-    claimed: email.claimed ?? 0,
-    sent: email.sent ?? 0,
-    failed: email.failed ?? 0,
-    mode: email.mode ?? "",
-  })
+  if (cycleRunning) {
+    console.info("notification workers", { skipped: "overlap" })
+    return { skipped: true }
+  }
+  cycleRunning = true
+  let locked = false
+  try {
+    locked = (await rpc("try_notification_scheduler_lock")) === true
+    if (!locked) {
+      console.info("notification workers", { skipped: "locked" })
+      return { skipped: true }
+    }
+    const reminders = await rpc("run_notification_reminders")
+    const email = await runEmailWorker()
+    const result = {
+      reminders,
+      claimed: email.claimed ?? 0,
+      sent: email.sent ?? 0,
+      failed: email.failed ?? 0,
+      mode: email.mode ?? "",
+    }
+    console.info("notification workers", result)
+    return result
+  } finally {
+    if (locked) {
+      try {
+        await rpc("release_notification_scheduler_lock")
+      } catch {
+        console.error("notification workers", "unlock_failed")
+      }
+    }
+    cycleRunning = false
+  }
 }
 
+console.info("notification workers", { started: true, interval_ms: INTERVAL_MS })
 const once = process.argv.includes("--once")
 await cycle()
 if (!once) {
@@ -70,3 +96,5 @@ if (!once) {
     })
   }, INTERVAL_MS)
 }
+
+export { cycle }

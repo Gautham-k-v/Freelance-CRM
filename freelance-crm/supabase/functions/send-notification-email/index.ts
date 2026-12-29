@@ -1,7 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
 
 const BATCH_SIZE = 5
-const PROVIDER_TIMEOUT_MS = 10000
+const DEFAULT_PROVIDER_TIMEOUT_MS = 10000
+const LOCAL_FAULTS = new Set(["drop_after_accept"])
 const RESEND_URL = "https://api.resend.com/emails"
 const WORKER_SECRET_HEADER = "x-email-worker-secret"
 const LOCAL_API_HOSTS = new Set(["127.0.0.1", "localhost", "kong", "supabase_kong_freelance-crm-local"])
@@ -36,6 +37,9 @@ Deno.serve(async (request) => {
   }
 
   const deliveryMode = localMailpitRequested() ? "mailpit" : "resend"
+  const localFault = deliveryMode === "mailpit" ? localFaultRequested(request) : ""
+  const localProvider = deliveryMode === "mailpit" ? localProviderOverride(request) : ""
+  const localTimeout = deliveryMode === "mailpit" ? localTimeoutOverride(request) : 0
   const missing = []
   if (!supabaseUrl) missing.push("SUPABASE_URL")
   if (!serviceKey) missing.push("SUPABASE_SERVICE_ROLE_KEY")
@@ -77,7 +81,7 @@ Deno.serve(async (request) => {
     }
 
     const delivery = prepared.canSend
-      ? await deliver(prepared, deliveryMode, resendKey, emailFrom)
+      ? await deliver(prepared, deliveryMode, resendKey, emailFrom, localFault, localProvider, localTimeout)
       : { ok: false, category: "invalid_queue_row" }
     const recorded = await recordResult(supabase, prepared, delivery)
     if (delivery.ok && recorded) sent += 1
@@ -88,6 +92,42 @@ Deno.serve(async (request) => {
   console.info("notification email worker", { claimed: rows.length, sent, failed, mode: deliveryMode })
   return json({ claimed: rows.length, sent, failed, mode: deliveryMode })
 })
+
+function providerTimeoutMs(overrideMs = 0) {
+  if (Number.isInteger(overrideMs) && overrideMs >= 200 && overrideMs <= 10000) return overrideMs
+  const raw = Number(Deno.env.get("NOTIFICATION_PROVIDER_TIMEOUT_MS") ?? DEFAULT_PROVIDER_TIMEOUT_MS)
+  if (!Number.isInteger(raw) || raw < 200 || raw > 10000) return DEFAULT_PROVIDER_TIMEOUT_MS
+  return raw
+}
+
+function localFaultRequested(request) {
+  if (!localMailpitRequested()) return ""
+  const fault = (request.headers.get("x-notification-fault") ?? "").trim().toLowerCase()
+  return LOCAL_FAULTS.has(fault) ? fault : ""
+}
+
+function localProviderOverride(request) {
+  if (!localMailpitRequested()) return ""
+  const value = (request.headers.get("x-notification-provider-url") ?? "").trim()
+  if (!value) return ""
+  try {
+    const url = new URL(value)
+    if (url.protocol !== "http:") return ""
+    if (url.username || url.password || url.search || url.hash) return ""
+    if (url.pathname !== "/" && url.pathname !== "") return ""
+    if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost" && url.hostname !== "host.docker.internal") return ""
+    return url.origin
+  } catch {
+    return ""
+  }
+}
+
+function localTimeoutOverride(request) {
+  if (!localMailpitRequested()) return 0
+  const raw = Number(request.headers.get("x-notification-timeout-ms") ?? "")
+  if (!Number.isInteger(raw) || raw < 200 || raw > 10000) return 0
+  return raw
+}
 
 function localMailpitRequested() {
   const notificationMode = (Deno.env.get("NOTIFICATION_DELIVERY") ?? "").trim().toLowerCase()
@@ -163,17 +203,17 @@ function renderEmail(row) {
   return { subject, text, html }
 }
 
-async function deliver(row, mode, resendKey, emailFrom) {
+async function deliver(row, mode, resendKey, emailFrom, localFault, localProvider, localTimeout) {
   const rendered = renderEmail(row)
-  if (mode === "mailpit") return deliverMailpit(row, rendered, emailFrom)
+  if (mode === "mailpit") return deliverMailpit(row, rendered, emailFrom, localFault, localProvider, localTimeout)
   return deliverResend(row, rendered, resendKey, emailFrom)
 }
 
-async function deliverMailpit(row, rendered, emailFrom) {
-  const mailpitUrl = mailpitEndpoint()
+async function deliverMailpit(row, rendered, emailFrom, localFault, localProvider, localTimeout) {
+  const mailpitUrl = localProvider || mailpitEndpoint()
   if (!mailpitUrl) return { ok: false, category: "invalid_request" }
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), providerTimeoutMs(localTimeout))
   try {
     const response = await fetch(`${mailpitUrl}/api/v1/send`, {
       method: "POST",
@@ -188,13 +228,16 @@ async function deliverMailpit(row, rendered, emailFrom) {
       }),
     })
     await response.body?.cancel()
+    if (response.ok && localFault === "drop_after_accept") return { ok: false, category: "network" }
     if (response.ok) return { ok: true, category: "" }
     if (response.status === 429) return { ok: false, category: "provider_rate_limited", status: response.status }
     if (response.status >= 500) return { ok: false, category: "provider_unavailable", status: response.status }
     return { ok: false, category: "provider_rejected", status: response.status }
   } catch (error) {
-    const name = error && typeof error === "object" && "name" in error ? error.name : ""
-    return { ok: false, category: name === "AbortError" ? "timeout" : "network" }
+    const name = error && typeof error === "object" && "name" in error ? String(error.name) : ""
+    const message = error && typeof error === "object" && "message" in error ? String(error.message).toLowerCase() : ""
+    const timedOut = name === "AbortError" || name === "TimeoutError" || message.includes("abort")
+    return { ok: false, category: timedOut ? "timeout" : "network" }
   } finally {
     clearTimeout(timer)
   }
@@ -202,7 +245,7 @@ async function deliverMailpit(row, rendered, emailFrom) {
 
 async function deliverResend(row, rendered, resendKey, emailFrom) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), providerTimeoutMs())
   try {
     const response = await fetch(RESEND_URL, {
       method: "POST",
