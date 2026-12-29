@@ -20,6 +20,13 @@ Sanitized checkpoint log. Do not record credentials, tokens, original message bo
 - Date-range filters apply to money and activity
 - Dashboard list rows no longer stretch from a column flex-basis on `.plain-list`
 
+## Accounts package
+
+- Lead lists paginate and load every authorized lead row
+- Client, developer, and employer lists load every authorized row
+- Client approval uses the same readiness review as developers and employers
+- Client readiness is included in the administrator readiness RPC
+
 ## Next operation
 
-Complete remaining lead pagination and account-lifecycle gaps.
+Complete remaining project and task list gaps.

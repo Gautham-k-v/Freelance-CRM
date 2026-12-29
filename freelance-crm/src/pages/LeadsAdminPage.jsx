@@ -33,12 +33,15 @@ import {
 } from "../lib/leadValidation.js"
 import { formatDate, formatInr } from "../utils/format.js"
 
+const PAGE_SIZE = 8
+
 export default function LeadsAdminPage() {
   const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "", truncated: false })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
   const [sort, setSort] = useState("newest")
+  const [page, setPage] = useState(0)
   const [editor, setEditor] = useState(null)
   const [form, setForm] = useState(emptyLeadForm)
   const [errors, setErrors] = useState({})
@@ -80,10 +83,15 @@ export default function LeadsAdminPage() {
       return haystack.includes(needle)
     })
     return [...rows].sort((left, right) => {
+      if (sort === "name") return String(left.name || "").localeCompare(String(right.name || ""))
       const compared = String(left.created_at || "").localeCompare(String(right.created_at || ""))
       return sort === "oldest" ? compared : -compared
     })
   }, [query, result.rows, sort, status])
+
+  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE))
+  const currentPage = Math.min(page, pageCount - 1)
+  const pageRows = visible.slice(currentPage * PAGE_SIZE, currentPage * PAGE_SIZE + PAGE_SIZE)
 
   const filtered = Boolean(query.trim()) || status !== "all" || sort !== "newest"
   const isLoading = result.status === "loading"
@@ -340,10 +348,10 @@ export default function LeadsAdminPage() {
         <p className={notice.tone === "success" ? "save-note" : "form-banner"}>{notice.text}</p>
       ) : null}
       <div className="toolbar">
-        <SearchInput id="lead-search" label="Search leads" value={query} onChange={setQuery} placeholder="Search by name, company, or email" />
+        <SearchInput id="lead-search" label="Search leads" value={query} onChange={(value) => { setQuery(value); setPage(0) }} placeholder="Search by name, company, or email" />
         <div className="filter">
           <label className="sr-only" htmlFor="lead-status-filter">Status</label>
-          <select id="lead-status-filter" value={status} onChange={(event) => setStatus(event.target.value)}>
+          <select id="lead-status-filter" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}>
             <option value="all">All statuses</option>
             {LEAD_STATUSES.map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
@@ -352,13 +360,14 @@ export default function LeadsAdminPage() {
         </div>
         <div className="filter">
           <label className="sr-only" htmlFor="lead-sort">Sort</label>
-          <select id="lead-sort" value={sort} onChange={(event) => setSort(event.target.value)}>
+          <select id="lead-sort" value={sort} onChange={(event) => { setSort(event.target.value); setPage(0) }}>
             <option value="newest">Newest</option>
             <option value="oldest">Oldest</option>
+            <option value="name">Name</option>
           </select>
         </div>
         {filtered ? (
-          <button type="button" className="btn btn-ghost" onClick={() => { setQuery(""); setStatus("all"); setSort("newest") }}>
+          <button type="button" className="btn btn-ghost" onClick={() => { setQuery(""); setStatus("all"); setSort("newest"); setPage(0) }}>
             Clear filters
           </button>
         ) : null}
@@ -378,9 +387,9 @@ export default function LeadsAdminPage() {
           />
         </div>
       ) : null}
-      {result.status === "ready" && visible.length > 0 ? (
+      {result.status === "ready" && pageRows.length > 0 ? (
         <LeadList
-          rows={visible}
+          rows={pageRows}
           busy={saving}
           onEdit={openEdit}
           onDelete={(row) => { setNotice({ tone: "", text: "" }); setRemoving(row) }}
@@ -389,8 +398,15 @@ export default function LeadsAdminPage() {
           onReview={(row) => { setNotice({ tone: "", text: "" }); openProjectReview(row) }}
         />
       ) : null}
-      {result.status === "ready" && result.truncated ? (
-        <p className="stat-hint">Showing the 1000 newest leads. Search applies to those loaded rows.</p>
+      {result.status === "ready" && visible.length > PAGE_SIZE ? (
+        <div className="form-actions">
+          <button type="button" className="btn btn-secondary" disabled={currentPage === 0} onClick={() => setPage((value) => value - 1)}>
+            Previous
+          </button>
+          <button type="button" className="btn btn-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage((value) => value + 1)}>
+            Next
+          </button>
+        </div>
       ) : null}
       {editor ? (
         <Modal

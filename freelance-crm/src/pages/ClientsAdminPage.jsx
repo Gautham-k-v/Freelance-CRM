@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useAuth } from "../context/AuthContext.jsx"
 import { useToast } from "../context/ToastContext.jsx"
+import AccountReviewDialog from "../components/approval/AccountReviewDialog.jsx"
 import ClientForm from "../components/clients/ClientForm.jsx"
 import ClientRoster from "../components/clients/ClientRoster.jsx"
 import EmptyState from "../components/EmptyState.jsx"
@@ -11,6 +12,7 @@ import Modal from "../components/Modal.jsx"
 import PageHeader from "../components/PageHeader.jsx"
 import PrimaryButton from "../components/PrimaryButton.jsx"
 import SearchInput from "../components/SearchInput.jsx"
+import { useAccountReadiness } from "../hooks/useAccountReadiness.js"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { ACCOUNT_STATUS_FILTERS, accountStatusNotice } from "../lib/accountStatus.js"
 import { createClientAccount, fetchClients, fetchProjectCounts, resendClientInvite, saveClientDetails, setClientStatus } from "../lib/clientsApi.js"
@@ -34,7 +36,10 @@ export default function ClientsAdminPage() {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState("")
   const [confirming, setConfirming] = useState(null)
+  const [reviewing, setReviewing] = useState(null)
+  const [reviewNotice, setReviewNotice] = useState("")
   usePageTitle("Clients")
+  const readiness = useAccountReadiness(result.rows.map((row) => row.user_id), result.status === "ready")
 
   function reload() {
     setResult((current) => ({ ...current, status: "loading" }))
@@ -133,22 +138,26 @@ export default function ClientsAdminPage() {
     reload()
   }
 
-  async function applyStatus() {
-    if (!confirming) return
+  async function applyStatus(client, nextStatus, reason) {
+    if (!client || saving) return
     setSaving(true)
-    const message = await setClientStatus(confirming.client.user_id, confirming.action.status, confirming.client.profile?.status)
+    const message = await setClientStatus(client.user_id, nextStatus, client.profile?.status, reason)
     setSaving(false)
     if (message) {
       setNotice(message)
+      setReviewNotice(message)
       if (/status has changed/i.test(message)) {
         setConfirming(null)
+        setReviewing(null)
         reload()
       }
       return
     }
-    setNotice(accountStatusNotice(confirming.client.profile?.status, confirming.action.status, "Client"))
-    toast.success(accountStatusNotice(confirming.client.profile?.status, confirming.action.status, "Client"))
+    setNotice(accountStatusNotice(client.profile?.status, nextStatus, "Client"))
+    toast.success(accountStatusNotice(client.profile?.status, nextStatus, "Client"))
     setConfirming(null)
+    setReviewing(null)
+    setReviewNotice("")
     reload()
   }
 
@@ -160,6 +169,12 @@ export default function ClientsAdminPage() {
         actions={<PrimaryButton onClick={openCreate}>Add client</PrimaryButton>}
       />
       {notice ? <p className="form-banner">{notice}</p> : null}
+      {result.status === "ready" && readiness.status === "error" ? (
+        <p className="form-banner">
+          {readiness.message}{" "}
+          <button type="button" className="btn btn-ghost" onClick={() => readiness.reload()}>Retry readiness</button>
+        </p>
+      ) : null}
       <div className="toolbar">
         <SearchInput id="client-search" label="Search clients" value={query} onChange={(value) => { setQuery(value); setPage(0) }} placeholder="Search by name, email, or company" />
         <div className="filter">
@@ -207,6 +222,13 @@ export default function ClientsAdminPage() {
             return
           }
           setConfirming({ client, action })
+        }} onReview={(client) => {
+          if (client.user_id === profile?.id) {
+            setNotice("You cannot change your own role or status.")
+            return
+          }
+          setReviewNotice("")
+          setReviewing(client)
         }} />
       ) : null}
       {result.status === "ready" && visible.length > PAGE_SIZE ? (
@@ -236,7 +258,7 @@ export default function ClientsAdminPage() {
       {confirming ? (
         <Modal title={confirming.action.title} subtitle={confirming.action.subtitle} onClose={() => { if (!saving) setConfirming(null) }}>
           <div className="form-actions">
-            <PrimaryButton onClick={applyStatus} disabled={saving}>
+            <PrimaryButton onClick={() => applyStatus(confirming.client, confirming.action.status)} disabled={saving}>
               {saving ? "Saving…" : confirming.action.label}
             </PrimaryButton>
             <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setConfirming(null)}>
@@ -244,6 +266,26 @@ export default function ClientsAdminPage() {
             </button>
           </div>
         </Modal>
+      ) : null}
+      {reviewing ? (
+        <AccountReviewDialog
+          account={{
+            userId: reviewing.user_id,
+            fullName: reviewing.profile?.full_name,
+            email: reviewing.profile?.email,
+            role: "Client",
+            origin: reviewing.profile?.account_origin,
+            registeredAt: readiness.byId[reviewing.user_id]?.registered_at || reviewing.profile?.created_at || reviewing.created_at,
+            status: reviewing.profile?.status,
+            detailPath: `/clients/${reviewing.id}`,
+          }}
+          readinessState={readiness}
+          saving={saving}
+          notice={reviewNotice}
+          onClose={() => { if (!saving) setReviewing(null) }}
+          onApprove={() => applyStatus(reviewing, "active")}
+          onReject={(reason) => applyStatus(reviewing, "rejected", reason)}
+        />
       ) : null}
     </div>
   )

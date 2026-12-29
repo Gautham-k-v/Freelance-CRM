@@ -393,6 +393,15 @@ Rollback is `supabase/local/phase15a_notification_corrections_rollback.sql`, the
 
 The `--messaging-installed` catalog comparator requires the Phase 14 meeting-revocation triggers on `profiles`, `project_assignments`, and `projects`. Confirm `meeting_membership_revoke_media` on `conversation_members` as well. A disposable database that skipped `meeting_platform_active_revoke.sql` is an incomplete baseline, not a reason to drop those triggers from working-local. Phase 15A notification triggers on `projects` and `project_assignments` do not replace the meeting-revocation triggers.
 
+## Local Phase 16A client account readiness
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep the Phase 11B approval files installed.
+2. `supabase/local/phase16a_client_account_readiness.sql`
+
+The file includes client accounts in `admin_list_account_readiness` and applies the same credential checks used for developers and employers. Rollback is `supabase/local/phase16a_client_account_readiness_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_client_account_readiness_runtime_test.sql`. It ends with `ROLLBACK`.
+
 ## Local atomic project save
 
 

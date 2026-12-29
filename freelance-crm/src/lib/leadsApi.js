@@ -1,19 +1,16 @@
+import { loadAllSelect } from "./crmAccess.js"
 import { leadPayload } from "./leadValidation.js"
 import { supabase } from "./supabase.js"
 
 const LEAD_COLUMNS = "id, name, company_name, email, phone, source, service_required, budget, status, client_user_id, converted_at, created_at, updated_at"
-const LEAD_LIST_LIMIT = 1000
 
 export async function fetchLeads() {
-  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected.", truncated: false }
-  const { data, error } = await supabase
-    .from("leads")
-    .select(LEAD_COLUMNS)
-    .order("created_at", { ascending: false })
-    .limit(LEAD_LIST_LIMIT)
-  if (error) return { rows: [], truncated: false, ...leadProblem(error, "load") }
-  const rows = data ?? []
-  return { rows, status: "ready", message: "", truncated: rows.length >= LEAD_LIST_LIMIT }
+  const loaded = await loadAllSelect("leads", LEAD_COLUMNS)
+  if (loaded.status !== "ready") {
+    if (!loaded.error) return { rows: [], status: "error", message: loaded.message || "Supabase is not connected.", truncated: false }
+    return { rows: [], truncated: false, ...leadProblem(loaded.error, "load") }
+  }
+  return { rows: loaded.rows, status: "ready", message: "", truncated: false }
 }
 
 export async function fetchLeadById(leadId) {
