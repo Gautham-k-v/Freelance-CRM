@@ -16,7 +16,7 @@ $preflight$;
 
 create table if not exists public.meeting_media_authorization_health (
   id boolean primary key default true check (id),
-  fail_closed boolean not null default false,
+  fail_closed boolean not null default true,
   reason text,
   worker_heartbeat_at timestamptz,
   watchdog_heartbeat_at timestamptz,

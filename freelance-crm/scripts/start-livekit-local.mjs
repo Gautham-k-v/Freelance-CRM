@@ -87,6 +87,8 @@ run("docker", [
   container,
   "--restart",
   "unless-stopped",
+  "--stop-timeout",
+  "0",
   "-p",
   "127.0.0.1:7880:7880",
   "-p",

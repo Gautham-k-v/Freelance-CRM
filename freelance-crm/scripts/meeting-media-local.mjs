@@ -6,12 +6,24 @@ import { createHmac } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { OP_CAP_MS } from "./meeting-media-deadline.mjs"
+
+export {
+  COMMAND_OVERDUE_MS,
+  EMERGENCY_RESERVE_MS,
+  ENFORCED_BOUND_MS,
+  OP_CAP_MS,
+  SUPERVISOR_INTERVAL_MS,
+  TOKEN_RESTART_HOLD_MS,
+  WATCHDOG_INTERVAL_MS,
+  WATCHDOG_STALE_MS,
+  WORKER_CYCLE_TIMEOUT_MS,
+  WORKER_INTERVAL_MS,
+  WORKER_STALE_MS,
+  WORKER_SUCCESS_STALE_MS,
+} from "./meeting-media-deadline.mjs"
 
 export const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..")
-export const WORKER_STALE_MS = 3000
-export const COMMAND_OVERDUE_MS = 5000
-export const WATCHDOG_INTERVAL_MS = 500
-export const ENFORCED_BOUND_MS = 8000
 
 export function loadEnv(path) {
   const values = {}
@@ -56,7 +68,13 @@ export function livekitAdminToken(apiKey, apiSecret, room = "") {
   return `${header}.${payload}.${signature}`
 }
 
-export async function livekitAdmin(path, body, room = "") {
+function boundedTimeout(timeoutMs) {
+  const value = Number(timeoutMs)
+  if (!Number.isFinite(value) || value <= 0) return 1
+  return Math.max(1, Math.floor(value))
+}
+
+export async function livekitAdmin(path, body, room = "", timeoutMs = OP_CAP_MS) {
   const env = localMediaEnv()
   const response = await fetch(`${env.livekitAdminUrl}/twirp/livekit.RoomService/${path}`, {
     method: "POST",
@@ -65,7 +83,7 @@ export async function livekitAdmin(path, body, room = "") {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(1500),
+    signal: AbortSignal.timeout(boundedTimeout(timeoutMs)),
   })
   const text = await response.text()
   if (!response.ok && !(response.status === 404 && /not_found|does not exist/i.test(text))) {
@@ -74,7 +92,7 @@ export async function livekitAdmin(path, body, room = "") {
   return text ? JSON.parse(text) : {}
 }
 
-export async function serviceRpc(name, body = {}) {
+export async function serviceRpc(name, body = {}, timeoutMs = OP_CAP_MS) {
   const env = localMediaEnv()
   const response = await fetch(`${env.supabaseUrl}/rest/v1/rpc/${name}`, {
     method: "POST",
@@ -84,17 +102,17 @@ export async function serviceRpc(name, body = {}) {
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(1500),
+    signal: AbortSignal.timeout(boundedTimeout(timeoutMs)),
   })
   if (!response.ok) throw new Error("database")
   const text = await response.text()
   return text ? JSON.parse(text) : null
 }
 
-export async function livekitHealthy() {
+export async function livekitHealthy(timeoutMs = OP_CAP_MS) {
   const env = localMediaEnv()
   try {
-    const response = await fetch(`${env.livekitUrl}/`, { signal: AbortSignal.timeout(1500) })
+    const response = await fetch(`${env.livekitUrl}/`, { signal: AbortSignal.timeout(boundedTimeout(timeoutMs)) })
     return response.ok
   } catch {
     return false

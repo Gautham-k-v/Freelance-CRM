@@ -33,9 +33,8 @@ async function handleIssue(request: Request) {
     const admin = createClient(supabaseUrl, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     })
-    const health = await admin.rpc("get_meeting_media_authorization_health")
-    const healthRow = Array.isArray(health.data) ? health.data[0] : health.data
-    if (health.error || healthRow?.fail_closed === true || healthRow?.livekit_stopped === true) {
+    const admission = await admin.rpc("meeting_media_admission_allowed")
+    if (admission.error || admission.data !== true) {
       return json({ error: "Meeting media is temporarily unavailable." }, 503)
     }
 
@@ -43,8 +42,8 @@ async function handleIssue(request: Request) {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: authHeader } },
     })
-    const token = authHeader.replace(/^Bearer\s+/i, "")
-    const { data: userData, error: userError } = await caller.auth.getUser(token)
+    const sessionToken = authHeader.replace(/^Bearer\s+/i, "")
+    const { data: userData, error: userError } = await caller.auth.getUser(sessionToken)
     if (userError || !userData.user) return json({ error: "Sign in before joining a meeting." }, 401)
 
     const body = await request.json().catch(() => ({}))
@@ -86,6 +85,11 @@ async function handleIssue(request: Request) {
       sources.push(TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO)
     }
 
+    const admissionBeforeSign = await admin.rpc("meeting_media_admission_allowed")
+    if (admissionBeforeSign.error || admissionBeforeSign.data !== true) {
+      return json({ error: "Meeting media is temporarily unavailable." }, 503)
+    }
+
     const access = new AccessToken(apiKey, apiSecret, {
       identity: session.livekit_identity,
       ttl: 60,
@@ -103,8 +107,14 @@ async function handleIssue(request: Request) {
       canUpdateOwnMetadata: false,
     })
 
+    const token = await access.toJwt()
+    const admissionAfterSign = await admin.rpc("meeting_media_admission_allowed")
+    if (admissionAfterSign.error || admissionAfterSign.data !== true) {
+      return json({ error: "Meeting media is temporarily unavailable." }, 503)
+    }
+
     return json({
-      token: await access.toJwt(),
+      token,
       url: livekitUrl.startsWith("ws") ? livekitUrl : livekitUrl.replace(/^http/, "ws"),
       identity: session.livekit_identity,
     })

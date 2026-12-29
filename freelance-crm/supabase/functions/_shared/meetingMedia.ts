@@ -37,6 +37,7 @@ async function twirp(path: string, room: string, body: Record<string, unknown>) 
       "Content-Type": "application/json",
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(400),
   })
   return response
 }
@@ -57,7 +58,7 @@ export async function reconcileMeetingMediaCommands() {
   const admin = createClient(supabaseUrl, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   })
-  await admin.rpc("touch_meeting_media_heartbeat", { p_role: "worker" })
+  await admin.rpc("touch_meeting_media_heartbeat", { p_role: "edge" })
   const pending = await admin.rpc("list_pending_meeting_media_commands", { p_limit: 20 })
   const commands = Array.isArray(pending.data) ? pending.data as MediaCommand[] : []
   let confirmed = 0
@@ -147,6 +148,10 @@ export async function reconcileMeetingMediaCommands() {
     }
   } catch {
     failed += 1
+  }
+
+  if (failed === 0) {
+    await admin.rpc("mark_meeting_media_reconcile_success", { p_role: "edge" })
   }
 
   return { confirmed, failed, examined: commands.length }

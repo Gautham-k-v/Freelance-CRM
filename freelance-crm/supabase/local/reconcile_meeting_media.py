@@ -57,7 +57,7 @@ def livekit_admin_token(api_key: str, api_secret: str, room: str = "") -> str:
 def request_json(url: str, payload: dict | None, headers: dict[str, str]) -> object:
     body = None if payload is None else json.dumps(payload).encode()
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=10) as response:
+    with urllib.request.urlopen(req, timeout=0.4) as response:
         raw = response.read().decode()
         return json.loads(raw) if raw else {}
 
@@ -66,7 +66,7 @@ def livekit_admin_request(url: str, payload: dict, headers: dict[str, str]) -> N
     body = json.dumps(payload).encode()
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
-        with urllib.request.urlopen(req, timeout=10) as response:
+        with urllib.request.urlopen(req, timeout=0.4) as response:
             response.read()
     except urllib.error.HTTPError as error:
         detail = error.read().decode() if error.fp else ""
@@ -220,6 +220,13 @@ def main() -> int:
             confirmed += 1
     except (urllib.error.URLError, urllib.error.HTTPError, RuntimeError, TimeoutError, AttributeError):
         failed += 1
+
+    if failed == 0:
+        request_json(
+            f"{supabase_url}/rest/v1/rpc/mark_meeting_media_reconcile_success",
+            {"p_role": "worker"},
+            headers,
+        )
 
     print(f"confirmed={confirmed} failed={failed} examined={len(pending)}")
     return 0 if failed == 0 else 1
