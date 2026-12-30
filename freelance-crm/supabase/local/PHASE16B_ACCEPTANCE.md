@@ -4,7 +4,7 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 
 ## Result
 
-Phase 16B-D recovery work is on `feature/razorpay-payment-integration`. Genuine failed-payment recovery is verified. Genuine Razorpay webhook delivery is still blocked. Phase 16B is not complete.
+Phase 16B-E conditional integration is in progress on `feature/razorpay-payment-integration`. Genuine failed-payment recovery remains verified from preserved evidence. Genuine Razorpay webhook delivery is deferred to Phase 19. Phase 16B is not complete.
 
 ## Financial baseline preserved
 
@@ -82,11 +82,21 @@ Do not purchase services, deploy hosted Supabase, or expose additional services 
 - Production bundles contain no Razorpay key secret, webhook secret, recovery secret, or `rzp_live_` value
 - Phase 14 media and Phase 15 notification contracts were preserved
 
+## Conditional integration cleanup
+
+- The user confirmed that the temporary Test Mode webhook was disabled
+- The temporary Quick Tunnel and restricted proxy were stopped
+- Port `8787` is no longer listening
+- Disposable Phase 16B fixtures were removed after identity checks
+- Original working-local baseline was restored: 8 Auth users, 6 original notifications, 6 original pending outbox rows, empty financial tables
+- Razorpay Test Mode provider history remains in the Razorpay account
+
 ## Remaining blockers
 
 1. Genuine signed Razorpay webhook delivery
 2. Genuine webhook duplicate, replay and out-of-order acceptance
 3. Dashboard confirmation of webhook account identity and delivery errors
+4. Phase 19 payment release gates `P19-PAY-01` through `P19-PAY-08`
 
 ## Restrictions observed
 

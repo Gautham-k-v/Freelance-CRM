@@ -6,7 +6,8 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 
 - Branch: `feature/razorpay-payment-integration`
 - Phase 16B-E conditional integration work is in progress
-- Genuine failed attempt `pay_UILOyz5YK2TAwo` is stored once
+- Genuine failed-attempt evidence is preserved in `PHASE16B_PROVIDER_EVIDENCE.md`
+- Disposable working-local payment fixtures were cleaned after evidence capture
 - Genuine webhook delivery remains blocked and is deferred to Phase 19
 - Classification: CONDITIONALLY INTEGRATED — GENUINE WEBHOOK ACCEPTANCE DEFERRED — PRODUCTION RELEASE BLOCKED
 - `main` unchanged

@@ -62,6 +62,23 @@ See `PHASE16B_PROVIDER_EVIDENCE.md`. No new payment was requested for this condi
 
 Quick Tunnels were used because Dashboard webhooks cannot target localhost. Observed failures included DNS resolution failure, tunnel request timeouts, URL replacement, and delivery attempts that left no `Razorpay-Webhook/` user agent in local diagnostics. Signature verification remained mandatory. Unsigned POSTs continued to receive 400.
 
+The user confirmed that the temporary Test Mode webhook at `https://exotic-pick-ana-deaths.trycloudflare.com/razorpay-webhook` was disabled. The enabled event configuration before disabling was:
+
+- `payment.authorized`
+- `payment.captured`
+- `payment.failed`
+- `order.paid`
+- `refund.created`
+- `refund.processed`
+- `refund.failed`
+- `payment.downtime.updated`
+- `payment.downtime.resolved`
+- `payment.downtime.started`
+- `payment.downtime.cancelled`
+- `payment.downtime.scheduled`
+
+Unrelated webhooks, Live Mode and API credentials were not changed.
+
 ## Authoritative API recovery architecture
 
 Checkout callbacks and the recovery worker are reconciliation signals. `razorpay-reconcile` verifies caller ownership or an active administrator, fetches stored orders and payments from Razorpay, and records outcomes through the same RPCs used by webhook processing. Failed attempts do not mark a request permanently failed. Uncaptured payments never create collections.

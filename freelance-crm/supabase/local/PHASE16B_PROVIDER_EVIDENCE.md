@@ -80,3 +80,5 @@ The failed attempt was recovered from Razorpay server APIs. Browser failure stat
 ## Webhook evidence limitation
 
 Stored local webhook rows were ignored `payment.authorized` and `payment.downtime.started` probes. They are not genuine Razorpay capture, failure or refund delivery.
+
+The temporary Test Mode webhook was later disabled by the user. Its event configuration is preserved in `PHASE16B_CONDITIONAL_INTEGRATION.md`. Genuine webhook acceptance remains a Phase 19 blocker.
