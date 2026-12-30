@@ -463,7 +463,7 @@ These files are local working-database steps. Apply them only on working-local a
 2. `supabase/local/phase16c_payment_receipts.sql`
 3. `supabase/local/phase16c_receipt_email_delivery.sql`
 
-The first file adds receipt identity, numbering, immutable snapshots, generation jobs, claim leases, and authorized RPCs. The second file lets the trusted email worker read a prepared receipt attachment. It extends `payment_verified_events.receipt_status` without creating a second financial ledger. Rollback is `supabase/local/phase16c_payment_receipts_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16c_payment_receipts_runtime_test.sql`. It ends with `ROLLBACK`. Do not roll back working-local. If generated receipts must be retained, keep the Phase 16C schema installed and recover forward.
+The first file adds receipt identity, numbering, immutable snapshots, generation jobs, claim leases, and authorized RPCs. The second file lets the trusted email worker read a prepared receipt attachment. It extends `payment_verified_events.receipt_status` without creating a second financial ledger. Rollback is `supabase/local/phase16c_payment_receipts_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase16c_payment_receipts_runtime_test.sql`, `supabase/local/phase16c_payment_receipts_security_test.sql`, and `supabase/local/phase16c_payment_receipts_concurrency_test.sql`. Each ends with `ROLLBACK`. Do not roll back working-local. If generated receipts must be retained, keep the Phase 16C schema installed and recover forward.
 
 ## Local Phase 16A portal authorization checks
 
