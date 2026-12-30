@@ -80,8 +80,18 @@ Deno.serve(async (request) => {
       continue
     }
 
+    let attachments: Array<{ filename: string; contentType: string; content: string }> = []
+    if (prepared.canSend && prepared.templateKey === "payment.receipt") {
+      const loaded = await loadReceiptAttachment(supabase, prepared.id)
+      if (!loaded.ok) {
+        await recordResult(supabase, prepared, { ok: false, category: loaded.category })
+        failed += 1
+        continue
+      }
+      attachments = [loaded.attachment]
+    }
     const delivery = prepared.canSend
-      ? await deliver(prepared, deliveryMode, resendKey, emailFrom, localFault, localProvider, localTimeout)
+      ? await deliver(prepared, deliveryMode, resendKey, emailFrom, localFault, localProvider, localTimeout, attachments)
       : { ok: false, category: "invalid_queue_row" }
     const recorded = await recordResult(supabase, prepared, delivery)
     if (delivery.ok && recorded) sent += 1
@@ -203,13 +213,39 @@ function renderEmail(row) {
   return { subject, text, html }
 }
 
-async function deliver(row, mode, resendKey, emailFrom, localFault, localProvider, localTimeout) {
-  const rendered = renderEmail(row)
-  if (mode === "mailpit") return deliverMailpit(row, rendered, emailFrom, localFault, localProvider, localTimeout)
-  return deliverResend(row, rendered, resendKey, emailFrom)
+async function loadReceiptAttachment(supabase: ReturnType<typeof createClient>, outboxId: string) {
+  const prepared = await supabase.rpc("get_email_outbox_receipt_attachment", { p_outbox_id: outboxId })
+  if (prepared.error) return { ok: false as const, category: "attachment_unavailable" }
+  const meta = prepared.data
+  if (!meta?.storage_path || !meta?.filename) return { ok: false as const, category: "attachment_missing" }
+  const downloaded = await supabase.storage.from("payment-receipts").download(meta.storage_path)
+  if (downloaded.error || !downloaded.data) return { ok: false as const, category: "attachment_unavailable" }
+  const bytes = new Uint8Array(await downloaded.data.arrayBuffer())
+  if (bytes.byteLength < 5 || String.fromCharCode(...bytes.slice(0, 4)) !== "%PDF") {
+    return { ok: false as const, category: "attachment_invalid" }
+  }
+  if (bytes.byteLength > 5242880 || (meta.byte_size && bytes.byteLength !== meta.byte_size)) {
+    return { ok: false as const, category: "attachment_invalid" }
+  }
+  let binary = ""
+  for (const value of bytes) binary += String.fromCharCode(value)
+  return {
+    ok: true as const,
+    attachment: {
+      filename: meta.filename,
+      contentType: "application/pdf",
+      content: btoa(binary),
+    },
+  }
 }
 
-async function deliverMailpit(row, rendered, emailFrom, localFault, localProvider, localTimeout) {
+async function deliver(row, mode, resendKey, emailFrom, localFault, localProvider, localTimeout, attachments = []) {
+  const rendered = renderEmail(row)
+  if (mode === "mailpit") return deliverMailpit(row, rendered, emailFrom, localFault, localProvider, localTimeout, attachments)
+  return deliverResend(row, rendered, resendKey, emailFrom, attachments)
+}
+
+async function deliverMailpit(row, rendered, emailFrom, localFault, localProvider, localTimeout, attachments = []) {
   const mailpitUrl = localProvider || mailpitEndpoint()
   if (!mailpitUrl) return { ok: false, category: "invalid_request" }
   const controller = new AbortController()
@@ -225,6 +261,11 @@ async function deliverMailpit(row, rendered, emailFrom, localFault, localProvide
         Subject: rendered.subject,
         Text: rendered.text,
         HTML: rendered.html,
+        Attachments: attachments.map((item) => ({
+          Filename: item.filename,
+          ContentType: item.contentType,
+          Content: item.content,
+        })),
       }),
     })
     await response.body?.cancel()
@@ -243,7 +284,7 @@ async function deliverMailpit(row, rendered, emailFrom, localFault, localProvide
   }
 }
 
-async function deliverResend(row, rendered, resendKey, emailFrom) {
+async function deliverResend(row, rendered, resendKey, emailFrom, attachments = []) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), providerTimeoutMs())
   try {
@@ -261,6 +302,10 @@ async function deliverResend(row, rendered, resendKey, emailFrom) {
         subject: rendered.subject,
         text: rendered.text,
         html: rendered.html,
+        attachments: attachments.map((item) => ({
+          filename: item.filename,
+          content: item.content,
+        })),
       }),
     })
     if (response.ok) {

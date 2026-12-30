@@ -81,7 +81,7 @@ After authoritative payment recording the client portal shows payment success im
 
 ## Email
 
-When a receipt is generated, the worker creates one `payment.receipt` notification with a stable dedupe key, prepares the PDF attachment through `prepare_receipt_email_attachment`, and lets the existing email worker deliver it. Local acceptance uses Mailpit and disposable `example.invalid` recipients. Original pending CRM emails are not sent. Email delivery remains at-least-once if provider acknowledgement is lost.
+When a receipt is generated, the worker creates one `payment.receipt` notification with a stable dedupe key, prepares the PDF attachment through `prepare_receipt_email_attachment`, and lets the existing email worker deliver it. The email worker reads the prepared attachment through `get_email_outbox_receipt_attachment`, verifies PDF bytes, and attaches the file. If the attachment is not ready, delivery retries instead of sending an incomplete receipt email. Local acceptance uses Mailpit and disposable `example.invalid` recipients. Original pending CRM emails are not sent. Email delivery remains at-least-once if provider acknowledgement is lost.
 
 ## Security
 
