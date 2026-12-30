@@ -429,6 +429,32 @@ These files are local working-database steps. Apply them only on working-local a
 
 The file adds an optional idempotency key and a unique recorded reference per invoice. It does not change salary records or legacy `public.payments`. Rollback is `supabase/local/phase16a_invoice_payment_idempotency_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16a_security_runtime_test.sql`. It ends with `ROLLBACK`. If working-local has only one original client, the suite creates a disposable second client inside that transaction. Concurrent payment behavior is checked by `supabase/local/run_phase16a_payment_concurrency.py`, which removes its fixture invoice.
 
+## Local Phase 16B payment-gateway foundation
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep `public.invoice_payments` and the Phase 16A payment idempotency file installed.
+2. `supabase/local/phase16b_payment_gateway.sql`
+
+The file creates normalized Razorpay gateway tables for payment requests, provider orders, attempts, captures, refunds, webhook events, reconciliation, verified-payment events and audit history. Client collections remain in `invoice_payments`. Rollback is `supabase/local/phase16b_payment_gateway_rollback.sql`. That rollback drops later Phase 16B functions, including recovery jobs, and restores the accepted Phase 16A invoice settlement functions. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16b_payment_gateway_runtime_test.sql`. It ends with `ROLLBACK`. Do not use destructive rollback on a database that contains legitimate payment records. If payment records must be retained, keep the Phase 16B schema installed and recover forward.
+3. `supabase/local/phase16b_payment_requests.sql`
+
+The file adds administrator create and cancel RPCs. Requested amounts cannot exceed the remaining reservable invoice balance. The targeted suite is `supabase/local/phase16b_payment_requests_runtime_test.sql`. It ends with `ROLLBACK`.
+4. `supabase/local/phase16b_payment_orders.sql`
+
+The file lets an active client begin a durable local order before the Edge Function calls Razorpay. The targeted suite is `supabase/local/phase16b_payment_orders_runtime_test.sql`. It ends with `ROLLBACK`.
+5. `supabase/local/phase16b_payment_recording.sql`
+
+The file records a verified captured Razorpay payment once into `invoice_payments` and stores webhook event identifiers. The targeted suite is `supabase/local/phase16b_payment_recording_runtime_test.sql`. It ends with `ROLLBACK`. Simulated provider identifiers in that suite are not genuine Razorpay evidence.
+6. `supabase/local/phase16b_refunds_notifications.sql`
+
+The file records refund adjustments, updates invoice net balances, and adds administrator refund RPCs. The targeted suite is `supabase/local/phase16b_refunds_runtime_test.sql`. It ends with `ROLLBACK`.
+7. `supabase/local/phase16b_payment_recovery.sql`
+
+The file stores failed, created and authorized attempts without creating collections, keeps a failed request retryable, and adds durable recovery jobs with bounded backoff. The targeted suite is `supabase/local/phase16b_payment_recovery_runtime_test.sql`. It ends with `ROLLBACK`. Simulated provider identifiers in that suite are not genuine Razorpay evidence.
+
+Local Edge Functions must serve `razorpay-webhook` with `[functions.razorpay-webhook] verify_jwt = false` because Razorpay cannot send a Supabase JWT. Signature verification remains mandatory inside the function. If Checkout verification is lost after a genuine capture, `razorpay-create-order` recovers the paid provider order and records the captured payment.
+
 ## Local Phase 16A portal authorization checks
 
 These checks do not install schema. Run `supabase/local/phase16a_portal_authorization_runtime_test.sql` on working-local after the Phase 16A timezone files. The suite ends with `ROLLBACK`. It verifies that anonymous, pending, client, developer, and employer accounts cannot read unauthorized invoices, salary, expenses, or projects.

@@ -4,7 +4,7 @@ import EmptyState from "../components/EmptyState.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { PrintParty, PrintPayments } from "../components/invoices/PrintPayments.jsx"
-import { fetchInvoice, fetchInvoicePayments } from "../lib/invoicesApi.js"
+import { fetchInvoice, fetchInvoicePayments, fetchInvoiceRefunds } from "../lib/invoicesApi.js"
 import { fetchWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
 import { formatDate, formatInr } from "../utils/format.js"
 import { clientInvoiceView, clientStatusLabel, formatQuantity, formatTaxRate } from "./portal/clientInvoiceDisplay.js"
@@ -15,6 +15,7 @@ export default function InvoicePrintPage() {
   const [result, setResult] = useState({ status: "loading", invoiceId: "", row: null, items: [], itemsStatus: "idle", itemsMessage: "", message: "" })
   const [taxLabel, setTaxLabel] = useState("Tax")
   const [payments, setPayments] = useState({ status: "loading", invoiceId: "", rows: [], message: "" })
+  const [refunds, setRefunds] = useState({ status: "loading", invoiceId: "", rows: [], message: "" })
   const ready = result.status === "ready" && result.invoiceId === invoiceId && result.itemsStatus === "ready"
   const paymentsReady = payments.status === "ready" && payments.invoiceId === invoiceId
   usePageTitle(ready ? result.row?.invoice_number || "Invoice" : "Invoice")
@@ -42,6 +43,9 @@ export default function InvoicePrintPage() {
     fetchInvoicePayments(invoiceId).then((next) => {
       if (active) setPayments({ ...next, invoiceId })
     })
+    fetchInvoiceRefunds(invoiceId).then((next) => {
+      if (active) setRefunds({ ...next, invoiceId })
+    })
     return () => { active = false }
   }, [invoiceId])
 
@@ -60,7 +64,8 @@ export default function InvoicePrintPage() {
       />
     )
   }
-  if (!paymentsReady && (payments.invoiceId !== invoiceId || payments.status === "loading")) return <p className="invoice-print-message">Loading invoice…</p>
+  const refundsReady = refunds.status === "ready" && refunds.invoiceId === invoiceId
+  if ((!paymentsReady && (payments.invoiceId !== invoiceId || payments.status === "loading")) || (!refundsReady && (refunds.invoiceId !== invoiceId || refunds.status === "loading"))) return <p className="invoice-print-message">Loading invoice…</p>
   if (!paymentsReady) {
     return (
       <PrintProblem
@@ -75,7 +80,7 @@ export default function InvoicePrintPage() {
   const notes = invoice.notes?.trim() || ""
   const senderName = profile?.full_name?.trim() || ""
   const senderEmail = profile?.email?.trim() || ""
-  const view = clientInvoiceView(invoice, payments.rows)
+  const view = clientInvoiceView(invoice, payments.rows, refunds.rows)
   const status = view.display === "void" ? "VOID" : clientStatusLabel(view.display)
 
   return (

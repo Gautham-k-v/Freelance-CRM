@@ -9,7 +9,7 @@ import PrimaryButton from "../components/PrimaryButton.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { INVOICE_PAYMENT_METHODS, createInvoicePayment, deleteInvoice, fetchInvoice, fetchInvoicePayments, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, outstandingPaise, recordedPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
+import { INVOICE_PAYMENT_METHODS, createInvoicePayment, deleteInvoice, fetchInvoice, fetchInvoicePayments, fetchInvoiceRefunds, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, netCollectedPaise, outstandingPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
 import { fetchWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
 import { formatDate, formatInr } from "../utils/format.js"
 
@@ -49,6 +49,7 @@ export default function InvoiceDetailPage() {
   const [actionError, setActionError] = useState("")
   const [saving, setSaving] = useState(false)
   const [payments, setPayments] = useState({ status: "loading", invoiceId: "", rows: [], message: "" })
+  const [refunds, setRefunds] = useState({ status: "loading", invoiceId: "", rows: [], message: "" })
   const [paymentReload, setPaymentReload] = useState(0)
   const [recording, setRecording] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -95,6 +96,9 @@ export default function InvoiceDetailPage() {
     let active = true
     fetchInvoicePayments(invoiceId).then((next) => {
       if (active) setPayments({ ...next, invoiceId })
+    })
+    fetchInvoiceRefunds(invoiceId).then((next) => {
+      if (active) setRefunds({ ...next, invoiceId })
     })
     return () => { active = false }
   }, [invoiceId, paymentReload])
@@ -212,7 +216,7 @@ export default function InvoiceDetailPage() {
     event.preventDefault()
     const invoice = result.row
     if (paymentLock.current || !invoice) return
-    const outstanding = outstandingPaise(invoice.total_amount, recordedPaise(payments.rows))
+    const outstanding = outstandingPaise(invoice.total_amount, netCollectedPaise(payments.rows, refunds.rows))
     const errors = validatePaymentForm(paymentForm, outstanding)
     setPaymentErrors(errors)
     if (Object.keys(errors).length > 0) return
@@ -254,7 +258,7 @@ export default function InvoiceDetailPage() {
     const invoice = result.row
     if (paymentLock.current || !invoice || !editing || editing.status !== "recorded") return
     const others = payments.rows.filter((row) => row.id !== editing.id)
-    const room = outstandingPaise(invoice.total_amount, recordedPaise(others))
+    const room = outstandingPaise(invoice.total_amount, netCollectedPaise(others, refunds.rows))
     const errors = validatePaymentForm(paymentForm, room)
     setPaymentErrors(errors)
     if (Object.keys(errors).length > 0) return
@@ -395,7 +399,8 @@ export default function InvoiceDetailPage() {
   const invoice = result.row
   const notes = invoice.notes?.trim()
   const paymentsReady = payments.status === "ready" && payments.invoiceId === invoiceId
-  const paidPaise = paymentsReady ? recordedPaise(payments.rows) : null
+  const refundsReady = refunds.status === "ready" && refunds.invoiceId === invoiceId
+  const paidPaise = paymentsReady && refundsReady ? netCollectedPaise(payments.rows, refunds.rows) : null
   const balanceCents = outstandingPaise(invoice.total_amount, paidPaise)
   const displayStatus = paidPaise == null ? invoice.status : invoiceDisplayStatus(invoice, paidPaise)
   const canMarkPaid = invoice.status === "sent" && balanceCents === 0

@@ -71,7 +71,7 @@ export default function ClientInvoicePrintPage() {
   if (!billingReady) return <p className="invoice-print-message">Loading invoice…</p>
 
   const invoice = result.invoice
-  const view = clientInvoiceView(invoice, result.payments)
+  const view = clientInvoiceView(invoice, result.payments, result.refunds)
   const notes = invoice.notes?.trim() || ""
 
   return (

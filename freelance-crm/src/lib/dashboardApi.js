@@ -42,6 +42,7 @@ export function summarizeDashboard({
   tasks = [],
   invoices = [],
   payments = [],
+  refunds = [],
   expenses = [],
   salary = [],
   updates = [],
@@ -67,13 +68,17 @@ export function summarizeDashboard({
   const rangedPayments = payments.filter((row) => row.status === "recorded" && inRange(row.paid_on, from, to))
   const collectedPaise = recordedPaise(rangedPayments)
   if (collectedPaise == null) return { status: "error", message: "A recorded payment amount could not be read." }
+  const refundedPaise = recordedPaise(refunds.filter((row) => row.status === "processed" && inRange(String(row.created_at || "").slice(0, 10), from, to)).map((row) => ({ ...row, status: "recorded", paid_on: row.created_at })))
+  if (refundedPaise == null) return { status: "error", message: "A processed refund amount could not be read." }
+  const netCollectedPaise = Math.max(0, collectedPaise - refundedPaise)
 
   const openInvoices = invoices.filter((row) => row.status === "sent")
   let outstandingPaiseTotal = 0
   let overdueInvoiceCount = 0
   for (const invoice of openInvoices) {
     const paid = recordedPaise(payments.filter((row) => row.invoice_id === invoice.id))
-    const remaining = outstandingPaise(invoice.total_amount, paid)
+    const refunded = recordedPaise(refunds.filter((row) => row.invoice_id === invoice.id && row.status === "processed").map((row) => ({ ...row, status: "recorded" })))
+    const remaining = outstandingPaise(invoice.total_amount, paid == null || refunded == null ? null : Math.max(0, paid - refunded))
     if (remaining == null) return { status: "error", message: "An outstanding invoice balance could not be read." }
     if (remaining > 0) {
       outstandingPaiseTotal += remaining
@@ -142,7 +147,7 @@ export function summarizeDashboard({
     pendingTasks: pendingTasks.length,
     overdueTasks: overdueTasks.length,
     billed: rupees(billedPaise),
-    collected: rupees(collectedPaise),
+    collected: rupees(netCollectedPaise),
     outstanding: rupees(outstandingPaiseTotal),
     overdueInvoices: overdueInvoiceCount,
     expenses: rupees(expensePaise),
@@ -164,6 +169,7 @@ export async function fetchDashboardSummary({ from = "", to = "" } = {}) {
     tasks,
     invoices,
     payments,
+    refunds,
     expenses,
     salary,
     updates,
@@ -176,13 +182,14 @@ export async function fetchDashboardSummary({ from = "", to = "" } = {}) {
     loadAll("tasks", "id, title, status, due_date, created_at"),
     loadAll("invoices", "id, invoice_number, status, issue_date, due_date, total_amount, created_at"),
     loadAll("invoice_payments", "id, invoice_id, amount, status, paid_on, created_at"),
+    loadAll("payment_refunds", "id, invoice_id, amount, status, created_at"),
     loadAll("expenses", "id, amount, expense_date, created_at"),
     loadAll("salary_records", "id, net_amount, status, created_at"),
     loadAll("project_updates", "id, project_id, created_at"),
     loadAll("leads", "id, name, created_at"),
   ])
 
-  const failed = [clients, developers, employers, projects, tasks, invoices, payments, expenses, salary, updates, leads]
+  const failed = [clients, developers, employers, projects, tasks, invoices, payments, refunds, expenses, salary, updates, leads]
     .find((result) => result.status !== "ready")
   if (failed) return { status: "error", message: failed.message || "Dashboard records could not be loaded." }
 
@@ -194,6 +201,7 @@ export async function fetchDashboardSummary({ from = "", to = "" } = {}) {
     tasks: tasks.rows,
     invoices: invoices.rows,
     payments: payments.rows,
+    refunds: refunds.rows,
     expenses: expenses.rows,
     salary: salary.rows,
     updates: updates.rows,

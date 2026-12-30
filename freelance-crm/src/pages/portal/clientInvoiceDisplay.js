@@ -1,10 +1,10 @@
-import { INVOICE_PAYMENT_METHODS, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, outstandingPaise, recordedPaise } from "../../lib/invoicesApi.js"
+import { INVOICE_PAYMENT_METHODS, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, netCollectedPaise, outstandingPaise } from "../../lib/invoicesApi.js"
 import { formatInr } from "../../utils/format.js"
 
 const METHOD_LABELS = Object.fromEntries(INVOICE_PAYMENT_METHODS)
 
-export function clientInvoiceView(invoice, payments) {
-  const paid = recordedPaise(payments)
+export function clientInvoiceView(invoice, payments, refunds = []) {
+  const paid = netCollectedPaise(payments, refunds)
   const display = invoice?.status === "void" || invoice?.status === "paid" || paid == null
     ? invoice?.status
     : invoiceDisplayStatus(invoice, paid)
