@@ -80,6 +80,40 @@ export async function createPaymentRequest(form) {
   return { ok: true, row: data }
 }
 
+export async function fetchPaymentAttempts(requestId) {
+  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
+  let query = supabase
+    .from("payment_attempts")
+    .select("id, payment_request_id, razorpay_payment_id, amount_paise, status, method, error_code, error_description, created_at")
+    .order("created_at", { ascending: false })
+    .limit(200)
+  if (requestId) query = query.eq("payment_request_id", requestId)
+  const { data, error } = await query
+  if (error) return { rows: [], status: "error", message: "Payment attempts could not be loaded." }
+  return { rows: data || [], status: "ready", message: "" }
+}
+
+export async function fetchPaymentRecoveryJobs() {
+  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
+  const { data, error } = await supabase
+    .from("payment_recovery_jobs")
+    .select("id, payment_request_id, reason, status, attempt_count, next_attempt_at, last_error, created_at")
+    .in("status", ["pending", "running", "exhausted"])
+    .order("created_at", { ascending: false })
+    .limit(100)
+  if (error) return { rows: [], status: "error", message: "Payment recovery jobs could not be loaded." }
+  return { rows: data || [], status: "ready", message: "" }
+}
+
+export async function reconcilePaymentRequest(requestId, reason = "lost_callback") {
+  if (!supabase) return { ok: false, message: "Supabase is not connected." }
+  const { data, error } = await supabase.functions.invoke("razorpay-reconcile", {
+    body: { requestId, reason },
+  })
+  if (error || !data?.ok) return { ok: false, message: data?.error || "The payment could not be reconciled.", data }
+  return { ok: true, data }
+}
+
 export async function fetchPaymentCaptures() {
   if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
   const { data, error } = await supabase

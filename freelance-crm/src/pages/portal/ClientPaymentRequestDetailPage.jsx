@@ -8,19 +8,20 @@ import PrimaryButton from "../../components/PrimaryButton.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
 import { fetchInvoicePayments, fetchInvoiceRefunds, netCollectedPaise, outstandingPaise } from "../../lib/invoicesApi.js"
-import { fetchPaymentRequest } from "../../lib/paymentRequestsApi.js"
+import { fetchPaymentAttempts, fetchPaymentRequest, reconcilePaymentRequest } from "../../lib/paymentRequestsApi.js"
 import { purposeLabel, requestStatusLabel } from "../../lib/paymentRequestValidation.js"
 import { openRazorpayCheckout } from "../../lib/razorpayCheckout.js"
 import { supabase } from "../../lib/supabase.js"
 import { formatDate, formatInr } from "../../utils/format.js"
 
-const PAYABLE = new Set(["pending", "order_created", "payment_attempted", "failed"])
+const PAYABLE = new Set(["pending", "order_created", "payment_attempted", "payment_authorized", "failed"])
 
 export default function ClientPaymentRequestDetailPage() {
   const { requestId } = useParams()
   const [result, setResult] = useState({ status: "loading", requestId: "" })
   const [payments, setPayments] = useState([])
   const [refunds, setRefunds] = useState([])
+  const [attempts, setAttempts] = useState([])
   const [phase, setPhase] = useState("idle")
   const [message, setMessage] = useState("")
   const ready = result.status === "ready" && result.requestId === requestId
@@ -30,13 +31,21 @@ export default function ClientPaymentRequestDetailPage() {
     const next = await fetchPaymentRequest(requestId)
     setResult({ ...next, requestId })
     if (next.row?.invoice_id) {
-      const [history, refundHistory] = await Promise.all([
+      const [history, refundHistory, attemptHistory] = await Promise.all([
         fetchInvoicePayments(next.row.invoice_id),
         fetchInvoiceRefunds(next.row.invoice_id),
+        fetchPaymentAttempts(requestId),
       ])
       setPayments(history.rows || [])
       setRefunds(refundHistory.rows || [])
+      setAttempts(attemptHistory.rows || [])
     }
+  }
+
+  async function reconcileAttempt(reason) {
+    const reconciled = await reconcilePaymentRequest(requestId, reason)
+    await reload()
+    return reconciled
   }
 
   useEffect(() => {
@@ -45,13 +54,15 @@ export default function ClientPaymentRequestDetailPage() {
       if (!active) return
       setResult({ ...next, requestId })
       if (next.row?.invoice_id) {
-        const [history, refundHistory] = await Promise.all([
+        const [history, refundHistory, attemptHistory] = await Promise.all([
           fetchInvoicePayments(next.row.invoice_id),
           fetchInvoiceRefunds(next.row.invoice_id),
+          fetchPaymentAttempts(requestId),
         ])
         if (active) {
           setPayments(history.rows || [])
           setRefunds(refundHistory.rows || [])
+          setAttempts(attemptHistory.rows || [])
         }
       }
     })
@@ -87,13 +98,18 @@ export default function ClientPaymentRequestDetailPage() {
         description: result.row.request_number,
         onFailure() {
           setPhase("failed")
-          setMessage("The payment attempt failed. You can try again.")
+          setMessage("The payment attempt failed. Checking the provider before any retry.")
+          reconcileAttempt("checkout_failure").then((reconciled) => {
+            setMessage(reconciled.ok
+              ? "The payment attempt failed. You can try again."
+              : (reconciled.message || "The payment attempt failed. You can try again."))
+          })
         },
       })
       if (outcome.status === "dismissed") {
         setPhase("idle")
         setMessage("Checkout was closed. If a payment was submitted, verification may still be pending.")
-        await reload()
+        await reconcileAttempt("checkout_dismissed")
         return
       }
       setPhase("verification_pending")
@@ -169,7 +185,21 @@ export default function ClientPaymentRequestDetailPage() {
         ) : null}
         {row.status === "cancelled" ? <p>This payment request was cancelled.</p> : null}
         {row.status === "recorded" ? <p>This payment request is already paid.</p> : null}
+        {row.status === "payment_attempted" || row.status === "failed" ? <p>A previous attempt did not complete. You can try again.</p> : null}
         {phase === "verification_pending" ? <p>Payment verification pending.</p> : null}
+      </section>
+      <section className="card card-pad">
+        <h2>Payment attempts</h2>
+        {attempts.length === 0 ? <p>No provider attempts recorded yet.</p> : (
+          <ul>
+            {attempts.map((attempt) => (
+              <li key={attempt.id}>
+                {formatDate(attempt.created_at)} · {attempt.razorpay_payment_id} · {attempt.status}
+                {attempt.error_description ? ` · ${attempt.error_description}` : ""}
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
       <section className="card card-pad">
         <h2>Payment history</h2>

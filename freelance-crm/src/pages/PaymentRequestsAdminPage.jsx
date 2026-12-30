@@ -16,11 +16,14 @@ import { usePageTitle } from "../hooks/usePageTitle.js"
 import {
   cancelPaymentRequest,
   createPaymentRequest,
+  fetchPaymentAttempts,
   fetchPaymentCaptures,
   fetchPaymentReconciliations,
+  fetchPaymentRecoveryJobs,
   fetchPaymentRequestLookups,
   fetchPaymentRequests,
   invoiceOutstandingAmount,
+  reconcilePaymentRequest,
   refundCapturedPayment,
 } from "../lib/paymentRequestsApi.js"
 import {
@@ -49,7 +52,10 @@ export default function PaymentRequestsAdminPage() {
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
   const [captures, setCaptures] = useState([])
   const [reconciliations, setReconciliations] = useState([])
+  const [attempts, setAttempts] = useState([])
+  const [recoveryJobs, setRecoveryJobs] = useState([])
   const [refunding, setRefunding] = useState("")
+  const [reconciling, setReconciling] = useState("")
   const [lookups, setLookups] = useState({ status: "loading", clients: [], invoices: [], message: "" })
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
@@ -66,16 +72,20 @@ export default function PaymentRequestsAdminPage() {
     fetchPaymentRequests().then(setResult)
     fetchPaymentCaptures().then((next) => setCaptures(next.rows || []))
     fetchPaymentReconciliations().then((next) => setReconciliations(next.rows || []))
+    fetchPaymentAttempts().then((next) => setAttempts(next.rows || []))
+    fetchPaymentRecoveryJobs().then((next) => setRecoveryJobs(next.rows || []))
   }
 
   useEffect(() => {
     let active = true
-    Promise.all([fetchPaymentRequests(), fetchPaymentRequestLookups(), fetchPaymentCaptures(), fetchPaymentReconciliations()]).then(([requests, nextLookups, nextCaptures, nextReconciliations]) => {
+    Promise.all([fetchPaymentRequests(), fetchPaymentRequestLookups(), fetchPaymentCaptures(), fetchPaymentReconciliations(), fetchPaymentAttempts(), fetchPaymentRecoveryJobs()]).then(([requests, nextLookups, nextCaptures, nextReconciliations, nextAttempts, nextJobs]) => {
       if (!active) return
       setResult(requests)
       setLookups(nextLookups)
       setCaptures(nextCaptures.rows || [])
       setReconciliations(nextReconciliations.rows || [])
+      setAttempts(nextAttempts.rows || [])
+      setRecoveryJobs(nextJobs.rows || [])
     })
     return () => {
       active = false
@@ -119,6 +129,17 @@ export default function PaymentRequestsAdminPage() {
     toast.success("Payment request created.")
     setCreating(false)
     reload()
+  }
+
+  async function reconcileRequest(row) {
+    setReconciling(row.id)
+    const reconciled = await reconcilePaymentRequest(row.id, "lost_callback")
+    setReconciling("")
+    if (!reconciled.ok) toast.error(reconciled.message)
+    else {
+      toast.success("Provider payment state refreshed.")
+      reload()
+    }
   }
 
   async function cancelRequest(row) {
@@ -179,9 +200,14 @@ export default function PaymentRequestsAdminPage() {
               <p>{row.invoice?.invoice_number || "Invoice"} · {purposeLabel(row.purpose)}</p>
               <StatusBadge status={requestStatusLabel(row.status)} />
               <p>{row.due_date ? formatDate(row.due_date) : "No due date"}</p>
-              {["pending", "order_created", "payment_attempted", "failed"].includes(row.status) ? (
+              {["pending", "order_created", "payment_attempted", "payment_authorized", "failed"].includes(row.status) ? (
                 <Button variant="secondary" size="sm" loading={cancelling === row.id} onClick={() => cancelRequest(row)}>
                   Cancel
+                </Button>
+              ) : null}
+              {["order_created", "payment_attempted", "payment_authorized", "failed", "verification_pending"].includes(row.status) ? (
+                <Button variant="secondary" size="sm" loading={reconciling === row.id} onClick={() => reconcileRequest(row)}>
+                  Reconcile
                 </Button>
               ) : null}
               {row.status === "recorded" || row.status === "partially_refunded" ? (
@@ -236,10 +262,17 @@ export default function PaymentRequestsAdminPage() {
                   <td><StatusBadge status={requestStatusLabel(row.status)} /></td>
                   <td>{row.due_date ? formatDate(row.due_date) : "—"}</td>
                   <td>
-                    {["pending", "order_created", "payment_attempted", "failed"].includes(row.status) ? (
-                      <Button variant="secondary" size="sm" loading={cancelling === row.id} onClick={() => cancelRequest(row)}>
-                        Cancel
-                      </Button>
+                    {["pending", "order_created", "payment_attempted", "payment_authorized", "failed"].includes(row.status) ? (
+                      <>
+                        <Button variant="secondary" size="sm" loading={cancelling === row.id} onClick={() => cancelRequest(row)}>
+                          Cancel
+                        </Button>
+                        {row.status !== "pending" ? (
+                          <Button variant="secondary" size="sm" loading={reconciling === row.id} onClick={() => reconcileRequest(row)}>
+                            Reconcile
+                          </Button>
+                        ) : null}
+                      </>
                     ) : row.status === "recorded" || row.status === "partially_refunded" ? (
                       <Button
                         variant="secondary"
@@ -278,6 +311,29 @@ export default function PaymentRequestsAdminPage() {
           <ul>
             {reconciliations.map((item) => (
               <li key={item.id}>{item.kind}: {item.detail || "Needs review"}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {recoveryJobs.length > 0 ? (
+        <section className="card card-pad">
+          <h2>Payment recovery</h2>
+          <ul>
+            {recoveryJobs.map((job) => (
+              <li key={job.id}>{job.reason}: {job.status} · attempt {job.attempt_count}{job.last_error ? ` · ${job.last_error}` : ""}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {attempts.length > 0 ? (
+        <section className="card card-pad">
+          <h2>Provider attempts</h2>
+          <ul>
+            {attempts.map((attempt) => (
+              <li key={attempt.id}>
+                {attempt.razorpay_payment_id} · {attempt.status}
+                {attempt.error_description ? ` · ${attempt.error_description}` : ""}
+              </li>
             ))}
           </ul>
         </section>
