@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
 import { withBrowserCors } from "../_shared/cors.ts"
 import { razorpayConfigured, razorpayKeyId, razorpayRequest } from "../_shared/razorpay.ts"
+import { reconcileStoredOrder } from "../_shared/razorpayReconcile.ts"
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -59,6 +60,7 @@ async function handleCreate(request: Request) {
       const recovered = await recoverCapturedOrder(admin, local.razorpay_order_id, local.amount_paise)
       if (recovered?.error) return json(recovered, 502)
       if (recovered) return json(recovered)
+      await reconcileStoredOrder(admin, requestId)
       return json({
         keyId: razorpayKeyId(),
         orderId: local.razorpay_order_id,

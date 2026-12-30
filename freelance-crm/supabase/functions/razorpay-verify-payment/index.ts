@@ -76,6 +76,15 @@ async function handleVerify(request: Request) {
       return json({ error: "The payment amount or currency does not match." }, 400)
     }
     if (payment.body?.status === "authorized") {
+      await admin.rpc("record_razorpay_payment_attempt", {
+        p_razorpay_payment_id: paymentId,
+        p_razorpay_order_id: orderRow.data.razorpay_order_id,
+        p_amount_paise: orderRow.data.amount_paise,
+        p_currency: "INR",
+        p_method: payment.body?.method ?? null,
+        p_provider_status: "authorized",
+      })
+      await admin.rpc("enqueue_payment_recovery_job", { p_request_id: requestId, p_reason: "authorized_uncaptured" })
       return json({ recorded: false, error: "The payment is authorized but not captured yet." }, 409)
     }
     if (payment.body?.status !== "captured") {
