@@ -95,6 +95,10 @@ const BADGE_KEYS = {
   Sent: "progress",
   Void: "hold",
   VOID: "hold",
+  Preparing: "pending",
+  Ready: "paid",
+  Retrying: "review",
+  "Needs attention": "overdue",
 }
 
 export function badgeClass(status) {

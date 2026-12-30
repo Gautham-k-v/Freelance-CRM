@@ -11,6 +11,7 @@ import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { INVOICE_PAYMENT_METHODS, createInvoicePayment, deleteInvoice, fetchInvoice, fetchInvoicePayments, fetchInvoiceRefunds, invoiceDisplayLabel, invoiceDisplayStatus, invoiceIsOverdue, localDateKey, moneyPaise, netCollectedPaise, outstandingPaise, updateInvoicePayment, updateInvoiceStatus, voidInvoicePayment } from "../lib/invoicesApi.js"
 import { fetchWorkspaceTaxSettings } from "../lib/taxSettingsApi.js"
+import InvoiceReceiptsSection from "../components/receipts/InvoiceReceiptsSection.jsx"
 import { formatDate, formatInr } from "../utils/format.js"
 
 const STATUS_ACTIONS = {
@@ -480,6 +481,7 @@ export default function InvoiceDetailPage() {
           <PaymentHistory rows={payments.rows} disabled={saving} onEdit={openEdit} onVoid={openVoid} />
         ) : null}
       </section>
+      <InvoiceReceiptsSection invoiceId={invoiceId} />
       {notes ? (
         <section className="card card-pad stack">
           <h2>Notes</h2>

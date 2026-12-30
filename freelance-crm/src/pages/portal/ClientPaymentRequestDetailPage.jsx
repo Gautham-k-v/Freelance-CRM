@@ -12,6 +12,7 @@ import { fetchPaymentAttempts, fetchPaymentRequest, reconcilePaymentRequest } fr
 import { purposeLabel, requestStatusLabel } from "../../lib/paymentRequestValidation.js"
 import { openRazorpayCheckout } from "../../lib/razorpayCheckout.js"
 import { supabase } from "../../lib/supabase.js"
+import ReceiptPreparation from "../../components/receipts/ReceiptPreparation.jsx"
 import { formatDate, formatInr } from "../../utils/format.js"
 
 const PAYABLE = new Set(["pending", "order_created", "payment_attempted", "payment_authorized", "failed"])
@@ -188,6 +189,7 @@ export default function ClientPaymentRequestDetailPage() {
         {row.status === "payment_attempted" || row.status === "failed" ? <p>A previous attempt did not complete. You can try again.</p> : null}
         {phase === "verification_pending" ? <p>Payment verification pending.</p> : null}
       </section>
+      <ReceiptPreparation requestId={row.id} paymentRecorded={row.status === "recorded" || phase === "success"} />
       <section className="card card-pad">
         <h2>Payment attempts</h2>
         {attempts.length === 0 ? <p>No provider attempts recorded yet.</p> : (

@@ -11,4 +11,8 @@ describe("role navigation", () => {
     expect(navForRole("employer").some((item) => item.to === "/company/security")).toBe(true)
     expect(navForRole("employer").some((item) => item.to === "/invoices")).toBe(false)
   })
+
+  it("gives clients a receipts path", () => {
+    expect(navForRole("client").some((item) => item.to === "/portal/receipts")).toBe(true)
+  })
 })
