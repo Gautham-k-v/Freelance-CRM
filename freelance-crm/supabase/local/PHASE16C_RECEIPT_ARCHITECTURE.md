@@ -1,0 +1,107 @@
+# Phase 16C receipt architecture
+
+Sanitized. Do not record credentials, tokens, original message bodies, original account emails, raw webhook payloads, or disposable login passwords.
+
+## Reused contracts
+
+Phase 16C reuses:
+
+- `invoice_payments` as the authoritative client collection
+- `payment_captures` and `payment_refunds` as gateway evidence
+- `payment_verified_events` as the durable Phase 16C input created at recording time
+- Phase 15 private `payment-receipts` storage, hashed receipt links, PDF-only paths, and 5 MiB limit
+- `payment.receipt` notification catalog entry and email outbox attachment preparation
+- Existing payment recovery jobs, which remain independent of receipt generation
+
+No second financial ledger, competing receipt-event table, or parallel notification system is introduced.
+
+## Eligibility
+
+A receipt may be created only when all of the following are true:
+
+- `payment_captures.recorded = true`
+- matching `invoice_payments.status = 'recorded'`
+- matching `payment_verified_events` row exists
+- the capture, collection, invoice, and client belong together
+- the verified event is still eligible for receipt processing
+
+No receipt is created for failed payments, dismissed Checkout, unverified browser callbacks, authorized-but-uncaptured payments, unallocated captures, duplicate callbacks, or unverified provider responses.
+
+Recording may arrive from Checkout verification, authoritative API reconciliation, or signed webhook processing. Receipt generation does not depend on the browser remaining open. Payment success is committed before PDF generation starts.
+
+## Receipt identity
+
+`payment_receipts` stores one row per `invoice_payment_id` and one row per `payment_verified_event_id`. Database unique constraints enforce that rule. Worker retries reuse the same receipt identity and receipt number.
+
+Display numbers use `RCT-YYYY-NNNN`, matching the existing `INV-YYYY-NNNN` and `PR-YYYY-NNNN` pattern. A dedicated sequence assigns numbers. Numbers are never reused or reassigned. Numbering does not imply statutory tax compliance.
+
+## Immutable snapshot
+
+At eligibility time the receipt stores:
+
+- client identity snapshot
+- invoice number and invoice total
+- payment request number when present
+- verified amount and currency
+- previous collected amount
+- remaining balance from `payment_verified_events.remaining_balance`
+- payment date, method, and Razorpay payment reference when safely available
+
+Later payments, refunds, profile edits, or invoice edits do not rewrite the stored snapshot or the generated PDF. Re-download serves the stored file. Refunds remain separate financial adjustments. Refund acknowledgement PDFs are deferred; the CRM shows refund status beside the original receipt.
+
+## Generation lifecycle
+
+Statuses:
+
+- `pending` / `pending_phase_16c`
+- `processing`
+- `generated`
+- `retryable_failed`
+- `terminal_failed`
+
+The worker claims due jobs with a lease, generates the PDF, uploads to the private bucket, verifies stored bytes and SHA-256, then finalizes the receipt. Interrupted uploads reuse the same object path. Orphaned incomplete objects for the same receipt path may be replaced by the trusted worker. Generated receipts are not overwritten by clients.
+
+If generation fails, the collection remains recorded. Administrators may retry eligible failed generation. Retry does not create a second collection or receipt number.
+
+## PDF content
+
+The PDF is generated server-side with `pdf-lib`. It includes configured business identity when stored, client identity, receipt number, payment date, invoice and request references, verified amount, currency, method, Razorpay payment reference, invoice total, previous collected amount, current payment, remaining balance at recording time, receipt status, and a system-generated footer.
+
+The CRM currently stores tax rate and label in `workspace_settings`, and client company, address, and profile name. Optional business name, contact, address, and logo fields may be stored later. Missing optional values are omitted. Business addresses, GST numbers, tax registration, and signatures are never invented. The document is labeled as a payment receipt, not a GST tax invoice.
+
+## Storage and download
+
+Object path: `receipts/{client_user_id}/{receipt_number}.pdf`
+
+The bucket remains private. Authenticated users do not receive unrestricted storage listing. Authorized download uses a short-lived signed URL created by a trusted function after ownership checks. Public receipt URLs are not issued.
+
+After authoritative payment recording the client portal shows payment success immediately, then receipt preparation status. When the receipt is ready, the portal initiates one automatic download and keeps a visible Download receipt button. Browser download restrictions fall back to the manual button. Closing the page does not cancel generation.
+
+## Email
+
+When a receipt is generated, the worker creates one `payment.receipt` notification with a stable dedupe key, prepares the PDF attachment through `prepare_receipt_email_attachment`, and lets the existing email worker deliver it. Local acceptance uses Mailpit and disposable `example.invalid` recipients. Original pending CRM emails are not sent. Email delivery remains at-least-once if provider acknowledgement is lost.
+
+## Security
+
+RLS, RPC privileges, Edge Function authorization, and storage policy enforce access. Frontend routes are not the authorization boundary. Active administrators can read and retry. Active owning clients can read and download their receipts. Developers, employers, pending, inactive, anonymous, and cross-client callers are denied.
+
+## Numbering policy
+
+- Format: `RCT-YYYY-NNNN`
+- Year is the UTC year of receipt identity creation
+- Sequence values are unique and never recycled
+- Concurrent workers cannot allocate the same number because identity creation is transactional and unique
+- Historical receipts remain traceable by number, collection, and verified event
+
+## Correction policy
+
+The original PDF is historical evidence of the collection at recording time. Corrections are represented in CRM status, refunds, and later documents. The original receipt file is not silently rewritten.
+
+## Out of scope
+
+- Live Mode
+- Production deployment
+- Public receipt URLs
+- Statutory credit notes or tax invoices
+- Genuine Razorpay webhook-driven receipt acceptance, which remains Phase 19
+- Reopening the temporary public webhook tunnel

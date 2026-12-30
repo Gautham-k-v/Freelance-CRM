@@ -71,8 +71,11 @@ Complete any remaining genuine provider acceptance for:
 - Overpayment reconciliation
 - Failed payment recovery
 - Receipt-generation integration
+- Genuine webhook-driven receipt generation, storage, download, and email after provider-originated capture delivery
 
 Reuse previous verified evidence where valid, but rerun affected acceptance against the final integrated architecture.
+
+Local Phase 16C receipts generated from authoritative API reconciliation do not replace this webhook-driven receipt test.
 
 ## P19-PAY-06 — Hosted recovery and monitoring
 

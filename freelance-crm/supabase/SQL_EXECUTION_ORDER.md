@@ -455,6 +455,15 @@ The file stores failed, created and authorized attempts without creating collect
 
 Local Edge Functions must serve `razorpay-webhook` with `[functions.razorpay-webhook] verify_jwt = false` because Razorpay cannot send a Supabase JWT. Signature verification remains mandatory inside the function. If Checkout verification is lost after a genuine capture, `razorpay-create-order` recovers the paid provider order and records the captured payment.
 
+## Local Phase 16C payment receipts
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep Phase 16B gateway, recording, refund, notification, and recovery files installed.
+2. `supabase/local/phase16c_payment_receipts.sql`
+
+The file adds receipt identity, numbering, immutable snapshots, generation jobs, claim leases, and authorized RPCs. It extends `payment_verified_events.receipt_status` without creating a second financial ledger. Rollback is `supabase/local/phase16c_payment_receipts_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suite is `supabase/local/phase16c_payment_receipts_runtime_test.sql`. It ends with `ROLLBACK`. Do not roll back working-local. If generated receipts must be retained, keep the Phase 16C schema installed and recover forward.
+
 ## Local Phase 16A portal authorization checks
 
 These checks do not install schema. Run `supabase/local/phase16a_portal_authorization_runtime_test.sql` on working-local after the Phase 16A timezone files. The suite ends with `ROLLBACK`. It verifies that anonymous, pending, client, developer, and employer accounts cannot read unauthorized invoices, salary, expenses, or projects.
