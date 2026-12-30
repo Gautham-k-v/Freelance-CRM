@@ -4,7 +4,7 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 
 ## Result
 
-Phase 16B-E conditional integration is in progress on `feature/razorpay-payment-integration`. Genuine failed-payment recovery remains verified from preserved evidence. Genuine Razorpay webhook delivery is deferred to Phase 19. Phase 16B is not complete.
+Phase 16B-E conditional integration gates passed on `feature/razorpay-payment-integration`. Genuine failed-payment recovery remains verified from preserved evidence. Genuine Razorpay webhook delivery is deferred to Phase 19. Phase 16B is not complete.
 
 ## Financial baseline preserved
 
@@ -45,7 +45,7 @@ Leftover rows in `freelance_crm_concurrency_test` were copies of the original ei
 
 ## Inactive-account acceptance
 
-Disposable inactive client and administrator fixtures were created, denied payment request, order, verification, reconciliation and refund access, then removed. Working-local profiles returned to 10.
+Disposable inactive client and administrator fixtures were created, denied payment request, order, verification, reconciliation and refund access, then removed. After Phase 16B-E cleanup, working-local profiles returned to the original 8 accounts.
 
 ## Genuine webhook investigation
 
@@ -68,19 +68,22 @@ Do not purchase services, deploy hosted Supabase, or expose additional services 
 ## Independent gates
 
 - ESLint passed
-- Vitest 231/231
+- Vitest 235/235
 - Phase 16B SQL suites passed, including recovery 6/6
 - Recovery concurrency passed
 - Disposable concurrency 307/307
-- Messaging 12/12 plus query, group, attachment and realtime suites
+- Messaging 12/12 plus query 9, group 9, attachment 8 and realtime 5
 - Meeting 14/14
 - Admin approval 22/22 on working-local rollback
-- Phase 16A final checks passed
+- Atomic project save 46/46
+- Phase 16A final, security 24, portal 12, timezone, readiness and file-removal checks passed
+- Phase 15A receipt and project notification checks passed
 - Hardened catalog comparison passed
 - Relationship audit reported zero confirmed invalid relationships
 - Local and GitHub Pages production builds passed
-- Production bundles contain no Razorpay key secret, webhook secret, recovery secret, or `rzp_live_` value
+- Production bundles contain no Razorpay key secret, webhook secret, recovery secret, `rzp_live_` or `rzp_test_` value
 - Phase 14 media and Phase 15 notification contracts were preserved
+- Signed-out `/payment-requests`, `/portal/payments` and a cleaned payment-request URL redirected to `/login`
 
 ## Conditional integration cleanup
 
