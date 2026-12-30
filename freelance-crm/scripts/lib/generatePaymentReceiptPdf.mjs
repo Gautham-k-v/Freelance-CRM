@@ -1,0 +1,133 @@
+import { readFileSync } from "node:fs"
+import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+import { PDFDocument, rgb } from "pdf-lib"
+import fontkit from "@pdf-lib/fontkit"
+
+const FONT_PATH = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../supabase/functions/_shared/fonts/NotoSans-Regular.ttf",
+)
+
+const PAGE_WIDTH = 595.28
+const PAGE_HEIGHT = 841.89
+const MARGIN = 48
+const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2
+
+function money(value) {
+  const raw = String(value ?? "0").trim()
+  const negative = raw.startsWith("-")
+  const unsigned = negative ? raw.slice(1) : raw
+  const match = unsigned.match(/^(\d+)(?:\.(\d{1,2}))?$/)
+  if (!match) return "INR 0.00"
+  const whole = match[1].replace(/^0+(?=\d)/, "")
+  const frac = `${match[2] || ""}00`.slice(0, 2)
+  const lastThree = whole.slice(-3)
+  const rest = whole.slice(0, -3)
+  const grouped = rest ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${lastThree}` : lastThree
+  return `INR ${negative ? "-" : ""}${grouped}.${frac}`
+}
+
+function text(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim()
+}
+
+function wrap(value, font, size, width) {
+  const words = text(value).split(" ").filter(Boolean)
+  if (words.length === 0) return []
+  const lines = []
+  let current = words[0]
+  for (const word of words.slice(1)) {
+    const next = `${current} ${word}`
+    if (font.widthOfTextAtSize(next, size) <= width) current = next
+    else {
+      lines.push(current)
+      current = word
+    }
+  }
+  lines.push(current)
+  return lines
+}
+
+export async function generatePaymentReceiptPdf(snapshot) {
+  const pdf = await PDFDocument.create()
+  pdf.registerFontkit(fontkit)
+  const fontBytes = Uint8Array.from(readFileSync(FONT_PATH))
+  const font = await pdf.embedFont(fontBytes, { subset: true })
+  let page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT])
+  let y = PAGE_HEIGHT - MARGIN
+
+  const ensure = (needed) => {
+    if (y - needed < MARGIN + 36) {
+      page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT])
+      y = PAGE_HEIGHT - MARGIN
+    }
+  }
+
+  const draw = (value, size, color = rgb(0.12, 0.16, 0.22), x = MARGIN) => {
+    const lines = wrap(value, font, size, CONTENT_WIDTH - (x - MARGIN))
+    for (const line of lines) {
+      ensure(size + 6)
+      page.drawText(line, { x, y, size, font, color })
+      y -= size + 6
+    }
+  }
+
+  const row = (label, value) => {
+    ensure(18)
+    page.drawText(label, { x: MARGIN, y, size: 10, font, color: rgb(0.35, 0.4, 0.46) })
+    const lines = wrap(value, font, 10, 300)
+    let rowY = y
+    for (const line of lines) {
+      page.drawText(line, { x: MARGIN + 190, y: rowY, size: 10, font, color: rgb(0.12, 0.16, 0.22) })
+      rowY -= 14
+    }
+    y = Math.min(y - 16, rowY - 2)
+  }
+
+  draw(text(snapshot.business_name) || "Freelance CRM", 18)
+  if (snapshot.business_address) draw(snapshot.business_address, 10, rgb(0.35, 0.4, 0.46))
+  const contact = [snapshot.business_email, snapshot.business_phone].map(text).filter(Boolean).join(" · ")
+  if (contact) draw(contact, 10, rgb(0.35, 0.4, 0.46))
+  y -= 8
+  draw("Payment receipt", 16)
+  draw("This document confirms a recorded payment. It is not a tax invoice.", 9, rgb(0.35, 0.4, 0.46))
+  y -= 10
+
+  row("Receipt number", text(snapshot.receipt_number))
+  row("Payment date", text(snapshot.payment_date))
+  row("Invoice", text(snapshot.invoice_number) || "Invoice")
+  if (snapshot.request_number) row("Payment request", snapshot.request_number)
+  if (snapshot.project_name) row("Project", snapshot.project_name)
+  row("Client", snapshot.client_name)
+  if (snapshot.client_company) row("Client company", snapshot.client_company)
+  if (snapshot.client_address) row("Billing address", snapshot.client_address)
+  if (snapshot.client_email) row("Client email", snapshot.client_email)
+  row("Amount received", money(snapshot.amount))
+  row("Currency", text(snapshot.currency) || "INR")
+  if (snapshot.payment_method) row("Payment method", snapshot.payment_method)
+  if (snapshot.razorpay_payment_id) row("Payment reference", snapshot.razorpay_payment_id)
+  row("Invoice total", money(snapshot.invoice_total))
+  row("Previously collected", money(snapshot.previous_collected_amount))
+  row("This payment", money(snapshot.amount))
+  row("Remaining balance", money(snapshot.remaining_balance))
+  row("Status", "Payment recorded")
+
+  y -= 16
+  draw("System-generated payment receipt. Amounts are the financial snapshot at recording time.", 8, rgb(0.4, 0.44, 0.5))
+  draw("Later payments, refunds, or profile changes do not rewrite this receipt.", 8, rgb(0.4, 0.44, 0.5))
+
+  const bytes = await pdf.save()
+  if (bytes.byteLength < 5 || String.fromCharCode(...bytes.slice(0, 4)) !== "%PDF") {
+    throw new Error("The generated receipt is not a valid PDF.")
+  }
+  if (bytes.byteLength > 5242880) {
+    throw new Error("The generated receipt exceeds the 5 MiB limit.")
+  }
+  return bytes
+}
+
+export async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes)
+  return Array.from(new Uint8Array(digest)).map((value) => value.toString(16).padStart(2, "0")).join("")
+}

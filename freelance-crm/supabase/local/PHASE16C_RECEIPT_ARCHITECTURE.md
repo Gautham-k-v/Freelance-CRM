@@ -61,6 +61,8 @@ Statuses:
 
 The worker claims due jobs with a lease, generates the PDF, uploads to the private bucket, verifies stored bytes and SHA-256, then finalizes the receipt. Interrupted uploads reuse the same object path. Orphaned incomplete objects for the same receipt path may be replaced by the trusted worker. Generated receipts are not overwritten by clients.
 
+Local generation runs in the trusted Node worker because the local Edge compiler does not bundle font files. The Edge worker remains available for hosted runtimes and embeds Noto Sans so Unicode and wrapping stay consistent. Both paths reuse the same receipt identity, storage path, and finalization RPCs.
+
 If generation fails, the collection remains recorded. Administrators may retry eligible failed generation. Retry does not create a second collection or receipt number.
 
 ## PDF content
