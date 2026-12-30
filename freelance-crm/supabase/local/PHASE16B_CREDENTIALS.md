@@ -10,6 +10,7 @@ Configure these only in the local Edge Function environment, for example `freela
 - `RAZORPAY_KEY_SECRET`
 - `RAZORPAY_WEBHOOK_SECRET`
 - `payment_recovery_secret` for the local recovery worker only
+- `RAZORPAY_LIVE_MODE_ENABLED` defaults to `false`. Only the exact server value `true` can open Live Mode. Browser variables cannot override this gate.
 
 The key id is the publishable identifier returned to Checkout by the order function. The key secret and webhook secret stay server-side.
 
@@ -26,8 +27,8 @@ Do not add `VITE_RAZORPAY_KEY_SECRET` or `VITE_RAZORPAY_WEBHOOK_SECRET`.
 
 ## Current local status
 
-At Phase 16B start, and at this acceptance checkpoint, none of the three Razorpay variables were configured. Implementation and deterministic tests continue. Genuine Razorpay Test Mode acceptance cannot be claimed until the secrets are configured locally and actual provider tests pass.
+Test Mode credentials are configured only in the local function environment file. Secret values are not recorded here. Live Mode remains disabled. `RAZORPAY_LIVE_MODE_ENABLED` must stay `false` until Phase 19 release authorization.
 
 Configure the secrets only in the local function environment file. Do not paste them into chat. After saving, restart local Edge Functions.
 
-Do not activate Live Mode. Do not collect real money. Do not create a paid account without authorization.
+Do not activate Live Mode. Do not collect real money. Do not create a paid account without authorization. The configuration gate is not a substitute for operational release approval.

@@ -5,9 +5,10 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 ## Current recovery point
 
 - Branch: `feature/razorpay-payment-integration`
-- Phase 16B-D recovery implementation is present
+- Phase 16B-E conditional integration work is in progress
 - Genuine failed attempt `pay_UILOyz5YK2TAwo` is stored once
-- Genuine webhook delivery remains blocked
+- Genuine webhook delivery remains blocked and is deferred to Phase 19
+- Classification: CONDITIONALLY INTEGRATED — GENUINE WEBHOOK ACCEPTANCE DEFERRED — PRODUCTION RELEASE BLOCKED
 - `main` unchanged
 - Production not deployed
 - Phase 16C not started
@@ -19,5 +20,5 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 3. Keep Test Mode secrets and `payment_recovery_secret` in local env files only.
 4. Restart local Edge Functions if recovery secrets changed.
 5. Start `node scripts/start-payment-recovery-worker.mjs` only for local recovery.
-6. Complete genuine signed webhook acceptance on a stable HTTPS endpoint.
-7. Do not merge, deploy, activate Live Mode, or start Phase 16C.
+6. Keep genuine signed webhook acceptance as a Phase 19 production release blocker.
+7. Do not merge into `main`, deploy, activate Live Mode, or start Phase 16C.

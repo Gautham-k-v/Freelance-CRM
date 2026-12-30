@@ -100,3 +100,7 @@ Durable `payment_recovery_jobs` use bounded retries, backoff, a 90-second worker
 - Dashboard webhooks cannot target localhost.
 
 These cases keep the provider payment, avoid duplicate accounting, and surface reconciliation to an administrator.
+
+## Production payment activation gate
+
+Local Test Mode remains available with `rzp_test_` keys. Live keys are rejected unless the server-side `RAZORPAY_LIVE_MODE_ENABLED` flag is exactly `true`. The flag defaults to disabled. Browser configuration cannot override it. Order creation, verification, refund, reconciliation and webhook financial recording enforce the gate. If the gate is closed, webhook events that need financial recording stay failed and retryable. This configuration gate is not operational release approval. Phase 19 remains responsible for `P19-PAY-01` through `P19-PAY-08`.

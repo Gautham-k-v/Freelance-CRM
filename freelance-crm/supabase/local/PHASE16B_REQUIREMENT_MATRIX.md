@@ -49,14 +49,18 @@ This matrix uses the same requirement-level rubric. The eleven genuine items rem
 
 This percentage covers only the 28 in-scope Phase 16B items. It is not overall CRM completion. Phase 16B is not complete while genuine webhook acceptance remains blocked.
 
+No score was raised in Phase 16B-E merely because genuine webhook acceptance was deferred to Phase 19.
+
 ## Separate completeness dimensions
 
 | Dimension | Result |
 | --- | --- |
-| Source implementation completeness | Recovery, reconciliation, retry eligibility and administrator visibility are implemented |
-| Genuine Razorpay API acceptance | Orders, Checkout, captures, refunds and failed-attempt recovery verified; no new payment was requested in 16B-D |
-| Financial integrity | INV-2026-0056 remains ₹150 total, ₹90 net collected, ₹60 outstanding |
+| Source implementation completeness | Recovery, reconciliation, retry eligibility, administrator visibility and the fail-closed Live Mode gate are implemented |
+| Genuine Razorpay API acceptance | Orders, Checkout, captures, refunds and failed-attempt recovery verified; evidence preserved in `PHASE16B_PROVIDER_EVIDENCE.md` |
+| Financial integrity | Disposable `INV-2026-0056` evidence remains ₹150 total, ₹90 net collected, ₹60 outstanding |
 | Payment recovery resilience | Failed, created, authorized, captured and refund recovery paths exist with bounded jobs |
 | Genuine webhook acceptance | Not accepted. Local signed events and ignored downtime events are not counted |
-| Security and regression | Independent lint, Vitest, SQL, concurrency, inactive-account, catalog, relationship and build gates passed |
-| Overall Phase 16B completion | **87.1%**. Closure still requires genuine signed webhook delivery |
+| Security and regression | Independent implementation checks remain required; genuine webhook attacks stay outstanding |
+| Conditional integration readiness | Independent implementation and acceptance can support `develop` integration with webhook acceptance deferred |
+| Production readiness | Blocked. Phase 19 payment release gates remain mandatory |
+| Overall Phase 16B completion | **87.1%**. Conditional integration is not full Phase 16B completion |
