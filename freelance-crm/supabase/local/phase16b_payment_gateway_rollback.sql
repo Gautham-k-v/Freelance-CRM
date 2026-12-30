@@ -16,12 +16,23 @@ begin
   end if;
 end $$;
 
+drop trigger if exists payment_recovery_jobs_touch_updated_at on public.payment_recovery_jobs;
 drop trigger if exists payment_requests_notify on public.payment_requests;
 drop trigger if exists payment_refunds_sync_invoice on public.payment_refunds;
 drop trigger if exists payment_requests_touch_updated_at on public.payment_requests;
 drop trigger if exists payment_orders_touch_updated_at on public.payment_orders;
 drop trigger if exists payment_attempts_touch_updated_at on public.payment_attempts;
 drop trigger if exists payment_refunds_touch_updated_at on public.payment_refunds;
+
+drop function if exists public.finish_payment_recovery_job(uuid, boolean, text);
+drop function if exists public.claim_payment_recovery_jobs(integer);
+drop function if exists public.release_payment_recovery_lock();
+drop function if exists public.try_payment_recovery_lock();
+drop function if exists public.enqueue_stale_payment_recovery_jobs();
+drop function if exists public.enqueue_payment_recovery_job(uuid, text);
+drop function if exists public.record_razorpay_payment_attempt(text, text, integer, text, text, text);
+drop table if exists public.payment_recovery_jobs;
+drop table if exists public.payment_recovery_lease;
 
 drop function if exists public.payment_requests_notify();
 drop function if exists public.payment_refunds_sync_invoice();

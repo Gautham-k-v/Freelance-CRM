@@ -10,8 +10,24 @@ PSQL = [
     "exec", "-i", "supabase_db_freelance-crm-local",
     "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt",
 ]
-CLIENT_ID = "7d9a1d7e-2ff0-4529-872d-981a499ae42b"
-ADMIN_ID = "dd7c05c7-8063-4954-b973-43b2b5a8885e"
+CLIENT_ID = "38766705-2897-452f-8ae0-295ac6214872"
+ADMIN_ID = "a484b474-5ff0-49fd-a8cd-de47eaf9ce49"
+ORIGINAL_NOTIFICATIONS = (
+    "3f5a1067-04d7-46c7-9723-b2c665925c7d",
+    "10c30cf7-6e4b-4d2a-82bb-5d6252ed2cfa",
+    "15ac9924-0779-4c71-b8ed-95534c0cd8a1",
+    "3fb2a52d-7c58-4c40-a4dd-1d029a10344a",
+    "ae4f7130-a6c6-4141-999b-59758c1d63df",
+    "f02d9e79-0aa9-4786-8d80-b53210915d15",
+)
+ORIGINAL_OUTBOX = (
+    "bc163ffc-ea46-457b-b734-d7a61a2e5b69",
+    "4347cf5f-32f6-401f-8730-49937cc3ec9b",
+    "be380aa5-5bd6-4418-8ca5-853b84deb5f8",
+    "26f49b2e-9a89-4b6e-bc8b-6cd8bfad736a",
+    "d24a2182-4fd0-49aa-b3a2-ee818d0582fd",
+    "0929b83b-e97d-4d35-ab72-2afba6228f01",
+)
 
 
 def psql(sql: str) -> str:
@@ -33,6 +49,7 @@ def cleanup(invoice_id: str | None, request_id: str | None) -> None:
         psql(f"delete from public.payment_attempts where payment_request_id = '{request_id}';")
         psql(f"delete from public.payment_recovery_jobs where payment_request_id = '{request_id}';")
         psql(f"delete from public.payment_orders where payment_request_id = '{request_id}';")
+        psql(f"delete from public.payment_audit_events where entity_id in ('{request_id}', '{invoice_id}');")
         psql(f"delete from public.payment_requests where id = '{request_id}';")
     if invoice_id:
         psql(f"delete from public.invoice_payments where invoice_id = '{invoice_id}';")
@@ -136,10 +153,27 @@ def main() -> None:
         print("PHASE16B RECOVERY CONCURRENCY PASSED")
     finally:
         cleanup(invoice_id, request_id)
-        leftover = psql("select public.invoice_net_collected(id) from public.invoices where invoice_number = 'INV-2026-0056';")
-        collections = psql("select count(*) from public.invoice_payments where status = 'recorded';")
-        if leftover != "90.00" or collections != "4":
-            raise SystemExit(f"PHASE16B RECOVERY CONCURRENCY CLEANUP FAILED net={leftover} collections={collections}")
+        notifications = ",".join(f"'{item}'" for item in ORIGINAL_NOTIFICATIONS)
+        outbox = ",".join(f"'{item}'" for item in ORIGINAL_OUTBOX)
+        psql(
+            "delete from public.email_outbox where notification_id in ("
+            f"select id from public.notifications where id not in ({notifications})"
+            ");"
+        )
+        psql(f"delete from public.notifications where id not in ({notifications});")
+        leftover_invoices = psql("select count(*) from public.invoices;")
+        leftover_payments = psql("select count(*) from public.invoice_payments;")
+        leftover_jobs = psql("select count(*) from public.payment_recovery_jobs;")
+        notifications = ",".join(f"'{item}'" for item in ORIGINAL_NOTIFICATIONS)
+        outbox = ",".join(f"'{item}'" for item in ORIGINAL_OUTBOX)
+        extra_notifications = psql(f"select count(*) from public.notifications where id not in ({notifications});")
+        extra_outbox = psql(f"select count(*) from public.email_outbox where id not in ({outbox});")
+        if leftover_invoices != "0" or leftover_payments != "0" or leftover_jobs != "0" or extra_notifications != "0" or extra_outbox != "0":
+            raise SystemExit(
+                "PHASE16B RECOVERY CONCURRENCY CLEANUP FAILED "
+                f"invoices={leftover_invoices} payments={leftover_payments} jobs={leftover_jobs} "
+                f"notifications={extra_notifications} outbox={extra_outbox}"
+            )
 
 
 if __name__ == "__main__":
