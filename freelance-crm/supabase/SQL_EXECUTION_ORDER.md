@@ -450,6 +450,8 @@ The file records a verified captured Razorpay payment once into `invoice_payment
 
 The file records refund adjustments, updates invoice net balances, and adds administrator refund RPCs. The targeted suite is `supabase/local/phase16b_refunds_runtime_test.sql`. It ends with `ROLLBACK`.
 
+Local Edge Functions must serve `razorpay-webhook` with `[functions.razorpay-webhook] verify_jwt = false` because Razorpay cannot send a Supabase JWT. Signature verification remains mandatory inside the function. If Checkout verification is lost after a genuine capture, `razorpay-create-order` recovers the paid provider order and records the captured payment.
+
 ## Local Phase 16A portal authorization checks
 
 These checks do not install schema. Run `supabase/local/phase16a_portal_authorization_runtime_test.sql` on working-local after the Phase 16A timezone files. The suite ends with `ROLLBACK`. It verifies that anonymous, pending, client, developer, and employer accounts cannot read unauthorized invoices, salary, expenses, or projects.

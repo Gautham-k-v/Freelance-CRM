@@ -54,19 +54,36 @@ async function handleRefund(request: Request) {
       .maybeSingle()
     if (!capture.data?.razorpay_payment_id) return json({ error: "The captured payment was not found." }, 404)
 
-    const refund = await razorpayRequest(`/payments/${capture.data.razorpay_payment_id}/refund`, {
-      method: "POST",
-      headers: { "X-Refund-Idempotency": idempotencyKey },
-      body: JSON.stringify({ amount: begun.data.amount_paise }),
-    })
-    if (!refund.ok || !refund.body?.id) {
-      return json({ error: "The refund was started, but Razorpay has not confirmed it yet.", refundId: begun.data.id }, 502)
+    let refundId = typeof begun.data.razorpay_refund_id === "string" ? begun.data.razorpay_refund_id : ""
+    let providerStatus = typeof begun.data.status === "string" ? begun.data.status : "pending"
+    if (!refundId) {
+      const refund = await razorpayRequest(`/payments/${capture.data.razorpay_payment_id}/refund`, {
+        method: "POST",
+        headers: { "X-Refund-Idempotency": idempotencyKey },
+        body: JSON.stringify({ amount: begun.data.amount_paise }),
+      })
+      if (!refund.ok || !refund.body?.id) {
+        return json({ error: "The refund was started, but Razorpay has not confirmed it yet.", refundId: begun.data.id }, 502)
+      }
+      refundId = refund.body.id
+      providerStatus = refund.body.status
+    }
+
+    if (providerStatus !== "processed" && providerStatus !== "failed") {
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const fetched = await razorpayRequest(`/refunds/${refundId}`)
+        if (fetched.ok && (fetched.body?.status === "processed" || fetched.body?.status === "failed")) {
+          providerStatus = fetched.body.status
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 400))
+      }
     }
 
     const completed = await admin.rpc("complete_payment_refund", {
       p_refund_id: begun.data.id,
-      p_razorpay_refund_id: refund.body.id,
-      p_provider_status: refund.body.status === "processed" ? "processed" : refund.body.status === "failed" ? "failed" : "pending",
+      p_razorpay_refund_id: refundId,
+      p_provider_status: providerStatus === "processed" ? "processed" : providerStatus === "failed" ? "failed" : "pending",
     })
     if (completed.error) return json({ error: "The refund confirmation could not be stored." }, 500)
     return json({ ok: true, refund: completed.data })

@@ -23,10 +23,14 @@ async function handleCreate(request: Request) {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? ""
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? ""
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     const authHeader = request.headers.get("Authorization") ?? ""
     const caller = createClient(supabaseUrl, anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
       global: { headers: { Authorization: authHeader } },
+    })
+    const admin = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
     })
     const sessionToken = authHeader.replace(/^Bearer\s+/i, "")
     const { data: userData, error: userError } = await caller.auth.getUser(sessionToken)
@@ -52,6 +56,9 @@ async function handleCreate(request: Request) {
     }
 
     if (local.razorpay_order_id) {
+      const recovered = await recoverCapturedOrder(admin, local.razorpay_order_id, local.amount_paise)
+      if (recovered?.error) return json(recovered, 502)
+      if (recovered) return json(recovered)
       return json({
         keyId: razorpayKeyId(),
         orderId: local.razorpay_order_id,
@@ -62,9 +69,14 @@ async function handleCreate(request: Request) {
     }
 
     if (local.status === "uncertain" || local.status === "creating") {
-      const recovered = await razorpayRequest(`/orders?receipt=${encodeURIComponent(local.receipt)}&count=1`)
-      const items = Array.isArray(recovered.body?.items) ? recovered.body.items : []
-      const match = items.find((item: { receipt?: string; id?: string }) => item.receipt === local.receipt && item.id)
+      let match: { receipt?: string; id?: string } | undefined
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        const recovered = await razorpayRequest(`/orders?receipt=${encodeURIComponent(local.receipt)}&count=1`)
+        const items = Array.isArray(recovered.body?.items) ? recovered.body.items : []
+        match = items.find((item: { receipt?: string; id?: string }) => item.receipt === local.receipt && item.id)
+        if (match?.id) break
+        await new Promise((resolve) => setTimeout(resolve, 400))
+      }
       if (match?.id) {
         const attached = await caller.rpc("attach_client_payment_order", {
           p_local_order_id: local.local_order_id,
@@ -115,5 +127,49 @@ async function handleCreate(request: Request) {
     })
   } catch {
     return json({ error: "The payment order could not be created." }, 500)
+  }
+}
+
+async function recoverCapturedOrder(
+  admin: ReturnType<typeof createClient>,
+  orderId: string,
+  amountPaise: number,
+) {
+  const order = await razorpayRequest(`/orders/${orderId}`)
+  if (!order.ok || order.body?.status !== "paid") return null
+
+  const payments = await razorpayRequest(`/orders/${orderId}/payments`)
+  const items = Array.isArray(payments.body?.items) ? payments.body.items : []
+  const captured = items.find((item: {
+    id?: string
+    status?: string
+    amount?: number
+    currency?: string
+    order_id?: string
+    method?: string
+  }) => item.id && item.status === "captured" && item.amount === amountPaise && item.currency === "INR" && item.order_id === orderId)
+
+  if (!captured?.id) {
+    return { error: "The provider order is paid, but the captured payment could not be confirmed yet.", orderId }
+  }
+
+  const recorded = await admin.rpc("record_verified_razorpay_payment", {
+    p_razorpay_payment_id: captured.id,
+    p_razorpay_order_id: orderId,
+    p_amount_paise: amountPaise,
+    p_currency: "INR",
+    p_method: captured.method ?? null,
+    p_provider_status: "captured",
+  })
+  if (recorded.error) {
+    return { error: "The captured payment could not be recorded yet.", orderId }
+  }
+  return {
+    recorded: Boolean(recorded.data?.recorded) || Boolean(recorded.data?.reconciliation_required),
+    reconciliation_required: Boolean(recorded.data?.reconciliation_required),
+    orderId,
+    keyId: razorpayKeyId(),
+    amount: amountPaise,
+    currency: "INR",
   }
 }
