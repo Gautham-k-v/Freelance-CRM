@@ -82,8 +82,11 @@ export function summarizeFinancialReports({
     const collected = recordedPaise(
       payments.filter((row) => row.invoice_id === invoice.id && row.status === "recorded" && inRange(row.paid_on, from, to)),
     )
-    if (collected == null) return { status: "error", message: "A project payment amount could not be read." }
-    current.collectedPaise += collected
+    const refunded = recordedPaise(
+      refunds.filter((row) => row.invoice_id === invoice.id && row.status === "processed" && inRange(row.created_at, from, to)).map((row) => ({ ...row, status: "recorded" })),
+    )
+    if (collected == null || refunded == null) return { status: "error", message: "A project payment amount could not be read." }
+    current.collectedPaise += Math.max(0, collected - refunded)
     projects.set(key, current)
   }
 

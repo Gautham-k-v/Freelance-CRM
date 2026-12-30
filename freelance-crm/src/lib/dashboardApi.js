@@ -68,7 +68,7 @@ export function summarizeDashboard({
   const rangedPayments = payments.filter((row) => row.status === "recorded" && inRange(row.paid_on, from, to))
   const collectedPaise = recordedPaise(rangedPayments)
   if (collectedPaise == null) return { status: "error", message: "A recorded payment amount could not be read." }
-  const refundedPaise = recordedPaise(refunds.filter((row) => row.status === "processed").map((row) => ({ ...row, status: "recorded", paid_on: row.created_at })))
+  const refundedPaise = recordedPaise(refunds.filter((row) => row.status === "processed" && inRange(String(row.created_at || "").slice(0, 10), from, to)).map((row) => ({ ...row, status: "recorded", paid_on: row.created_at })))
   if (refundedPaise == null) return { status: "error", message: "A processed refund amount could not be read." }
   const netCollectedPaise = Math.max(0, collectedPaise - refundedPaise)
 

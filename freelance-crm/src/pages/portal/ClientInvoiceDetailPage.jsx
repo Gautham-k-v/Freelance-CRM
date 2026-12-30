@@ -48,7 +48,7 @@ export default function ClientInvoiceDetailPage() {
   }
 
   const invoice = result.invoice
-  const view = clientInvoiceView(invoice, result.payments)
+  const view = clientInvoiceView(invoice, result.payments, result.refunds)
   const notes = invoice.notes?.trim() || ""
 
   return (

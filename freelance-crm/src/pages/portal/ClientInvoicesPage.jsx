@@ -67,7 +67,7 @@ export default function ClientInvoicesPage() {
 }
 
 function ClientInvoice({ invoice }) {
-  const view = clientInvoiceView(invoice, invoice.payments)
+  const view = clientInvoiceView(invoice, invoice.payments, invoice.refunds)
   return (
     <article className="card card-pad stack">
       <div className="client-invoice-head">

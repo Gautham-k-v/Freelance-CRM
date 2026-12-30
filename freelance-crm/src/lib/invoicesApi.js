@@ -38,6 +38,19 @@ export function outstandingPaise(total, paidPaise) {
   return totalPaise - paidPaise
 }
 
+export function netCollectedPaise(payments, refunds) {
+  const paid = recordedPaise(payments)
+  if (paid == null) return null
+  let refunded = 0
+  for (const row of refunds || []) {
+    if (row?.status && row.status !== "processed") continue
+    const cents = moneyPaise(row.amount)
+    if (cents == null) return null
+    refunded += cents
+  }
+  return Math.max(0, paid - refunded)
+}
+
 const DISPLAY_LABELS = {
   draft: "Draft",
   sent: "Sent",
@@ -147,6 +160,22 @@ export async function fetchInvoicePayments(invoiceId) {
   return { status: "ready", rows: payments.rows, message: "" }
 }
 
+export async function fetchInvoiceRefunds(invoiceId) {
+  if (!supabase) return { status: "error", rows: [], message: "Supabase is not connected." }
+  if (!INVOICE_ID_PATTERN.test(String(invoiceId || ""))) return { status: "error", rows: [], message: "The refunds for this invoice could not be loaded." }
+  const refunds = await supabase
+    .from("payment_refunds")
+    .select("id, invoice_id, amount, status")
+    .eq("invoice_id", invoiceId)
+    .eq("status", "processed")
+    .order("created_at", { ascending: true })
+  if (refunds.error) {
+    if (refunds.error.code === "42P01" || refunds.error.code === "PGRST205") return { status: "ready", rows: [], message: "" }
+    return { status: "error", rows: [], message: "The refunds for this invoice could not be loaded." }
+  }
+  return { status: "ready", rows: refunds.data || [], message: "" }
+}
+
 const RECORDED_PAYMENT_PAGE = 1000
 
 export async function fetchRecordedInvoiceRevenue() {
@@ -168,7 +197,30 @@ export async function fetchRecordedInvoiceRevenue() {
       if (cents == null) return { status: "error", amount: null, message: "A recorded payment amount could not be read." }
       paise += cents
     }
-    if (rows.length < RECORDED_PAYMENT_PAGE) return { status: "ready", amount: paise / 100, message: "" }
+    if (rows.length < RECORDED_PAYMENT_PAGE) break
+    from += RECORDED_PAYMENT_PAGE
+  }
+
+  from = 0
+  for (;;) {
+    const page = await supabase
+      .from("payment_refunds")
+      .select("amount, invoice:invoices!inner(status)")
+      .eq("status", "processed")
+      .neq("invoice.status", "void")
+      .order("id", { ascending: true })
+      .range(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) {
+      if (page.error.code === "42P01" || page.error.code === "PGRST205") return { status: "ready", amount: paise / 100, message: "" }
+      return { status: "error", amount: null, message: "A processed refund amount could not be read." }
+    }
+    const rows = page.data ?? []
+    for (const row of rows) {
+      const cents = moneyPaise(row.amount)
+      if (cents == null) return { status: "error", amount: null, message: "A processed refund amount could not be read." }
+      paise -= cents
+    }
+    if (rows.length < RECORDED_PAYMENT_PAGE) return { status: "ready", amount: Math.max(0, paise) / 100, message: "" }
     from += RECORDED_PAYMENT_PAGE
   }
 }
@@ -201,6 +253,37 @@ export async function fetchRecordedInvoiceRevenueByMonth() {
     if (rows.length < RECORDED_PAYMENT_PAGE) break
     from += RECORDED_PAYMENT_PAGE
   }
+
+  from = 0
+  for (;;) {
+    const page = await supabase
+      .from("payment_refunds")
+      .select("amount, created_at, invoice:invoices!inner(status)")
+      .eq("status", "processed")
+      .neq("invoice.status", "void")
+      .order("id", { ascending: true })
+      .range(from, from + RECORDED_PAYMENT_PAGE - 1)
+    if (page.error) {
+      if (page.error.code !== "42P01" && page.error.code !== "PGRST205") {
+        return { status: "error", months: [], message: "Unable to load revenue overview." }
+      }
+      break
+    }
+    const rows = page.data ?? []
+    for (const row of rows) {
+      const cents = moneyPaise(row.amount)
+      if (cents == null) return { status: "error", months: [], message: "Unable to load revenue overview." }
+      const month = paymentMonth(row.created_at)
+      if (!month) {
+        skippedDates += 1
+        continue
+      }
+      totals.set(month, Math.max(0, (totals.get(month) || 0) - cents))
+    }
+    if (rows.length < RECORDED_PAYMENT_PAGE) break
+    from += RECORDED_PAYMENT_PAGE
+  }
+
   const months = [...totals.entries()]
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([key, paise]) => ({ key, label: monthLabel(key), amount: paise / 100 }))
@@ -374,6 +457,7 @@ function unavailableClientInvoice() {
     invoice: null,
     items: [],
     payments: [],
+    refunds: [],
     projectName: "",
     message: "This invoice is unavailable.",
   }
@@ -447,18 +531,25 @@ export async function fetchClientInvoices() {
 
   const payments = await loadClientPayments(rows.map((row) => row.id))
   if (payments.error) return { ...empty, message: invoicePaymentMessage(payments.error, "load") }
+  const refunds = await loadClientRefunds(rows.map((row) => row.id))
+  if (refunds.error) return { ...empty, message: "The refunds for these invoices could not be loaded." }
 
   const byInvoice = paymentsByInvoice(payments.rows)
+  const refundsByInvoice = paymentsByInvoice(refunds.rows)
   return {
     status: "ready",
-    invoices: rows.map((row) => ({ ...row, payments: byInvoice.get(row.id) || [] })),
+    invoices: rows.map((row) => ({
+      ...row,
+      payments: byInvoice.get(row.id) || [],
+      refunds: refundsByInvoice.get(row.id) || [],
+    })),
     truncated,
     message: "",
   }
 }
 
 export async function fetchClientInvoice(invoiceId) {
-  const failed = { status: "error", invoice: null, items: [], payments: [], projectName: "", message: "Supabase is not connected." }
+  const failed = { status: "error", invoice: null, items: [], payments: [], refunds: [], projectName: "", message: "Supabase is not connected." }
   if (!supabase) return failed
   const userId = await signedInUserId()
   if (!userId) return { ...failed, message: "Sign in to view invoices." }
@@ -497,15 +588,34 @@ export async function fetchClientInvoice(invoiceId) {
   if (payments.error) {
     return { ...failed, message: payments.error.code === "42501" ? "This invoice is unavailable." : invoicePaymentMessage(payments.error, "load") }
   }
+  const refunds = await loadClientRefunds([row.id])
+  if (refunds.error) {
+    return { ...failed, message: "The refunds for this invoice could not be loaded." }
+  }
 
   return {
     status: "ready",
     invoice: row,
     items: items.rows,
     payments: payments.rows,
+    refunds: refunds.rows,
     projectName,
     message: "",
   }
+}
+
+async function loadClientRefunds(invoiceIds) {
+  if (!invoiceIds.length) return { rows: [], error: null }
+  const refunds = await supabase
+    .from("payment_refunds")
+    .select("id, invoice_id, amount, status")
+    .in("invoice_id", invoiceIds)
+    .eq("status", "processed")
+  if (refunds.error) {
+    if (refunds.error.code === "42P01" || refunds.error.code === "PGRST205") return { rows: [], error: null }
+    return { rows: [], error: refunds.error }
+  }
+  return { rows: refunds.data || [], error: null }
 }
 
 export async function createInvoicePayment(payment) {

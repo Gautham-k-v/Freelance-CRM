@@ -7,7 +7,7 @@ import PageHeader from "../../components/PageHeader.jsx"
 import PrimaryButton from "../../components/PrimaryButton.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
-import { fetchInvoicePayments, outstandingPaise, recordedPaise } from "../../lib/invoicesApi.js"
+import { fetchInvoicePayments, fetchInvoiceRefunds, netCollectedPaise, outstandingPaise } from "../../lib/invoicesApi.js"
 import { fetchPaymentRequest } from "../../lib/paymentRequestsApi.js"
 import { purposeLabel, requestStatusLabel } from "../../lib/paymentRequestValidation.js"
 import { openRazorpayCheckout } from "../../lib/razorpayCheckout.js"
@@ -20,6 +20,7 @@ export default function ClientPaymentRequestDetailPage() {
   const { requestId } = useParams()
   const [result, setResult] = useState({ status: "loading", requestId: "" })
   const [payments, setPayments] = useState([])
+  const [refunds, setRefunds] = useState([])
   const [phase, setPhase] = useState("idle")
   const [message, setMessage] = useState("")
   const ready = result.status === "ready" && result.requestId === requestId
@@ -29,8 +30,12 @@ export default function ClientPaymentRequestDetailPage() {
     const next = await fetchPaymentRequest(requestId)
     setResult({ ...next, requestId })
     if (next.row?.invoice_id) {
-      const history = await fetchInvoicePayments(next.row.invoice_id)
+      const [history, refundHistory] = await Promise.all([
+        fetchInvoicePayments(next.row.invoice_id),
+        fetchInvoiceRefunds(next.row.invoice_id),
+      ])
       setPayments(history.rows || [])
+      setRefunds(refundHistory.rows || [])
     }
   }
 
@@ -40,8 +45,14 @@ export default function ClientPaymentRequestDetailPage() {
       if (!active) return
       setResult({ ...next, requestId })
       if (next.row?.invoice_id) {
-        const history = await fetchInvoicePayments(next.row.invoice_id)
-        if (active) setPayments(history.rows || [])
+        const [history, refundHistory] = await Promise.all([
+          fetchInvoicePayments(next.row.invoice_id),
+          fetchInvoiceRefunds(next.row.invoice_id),
+        ])
+        if (active) {
+          setPayments(history.rows || [])
+          setRefunds(refundHistory.rows || [])
+        }
       }
     })
     return () => {
@@ -54,6 +65,14 @@ export default function ClientPaymentRequestDetailPage() {
     setPhase("processing")
     setMessage("")
     const created = await supabase.functions.invoke("razorpay-create-order", { body: { requestId } })
+    if (created.data?.recorded) {
+      setPhase(created.data.reconciliation_required ? "verification_pending" : "success")
+      setMessage(created.data.reconciliation_required
+        ? "The captured payment needs administrator reconciliation."
+        : "Payment verified and recorded.")
+      await reload()
+      return
+    }
     if (created.error || !created.data?.orderId || !created.data?.keyId) {
       setPhase("failed")
       setMessage(created.data?.error || "The payment order could not be created.")
@@ -121,7 +140,7 @@ export default function ClientPaymentRequestDetailPage() {
   }
 
   const row = result.row
-  const paidPaise = recordedPaise(payments)
+  const paidPaise = netCollectedPaise(payments, refunds)
   const outstanding = outstandingPaise(row.invoice?.total_amount, paidPaise)
 
   return (

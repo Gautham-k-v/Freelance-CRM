@@ -15,6 +15,7 @@ describe("summarizeFinancialReports", () => {
         { id: "p2", invoice_id: "i2", amount: "50.00", status: "recorded", paid_on: "2026-12-06" },
         { id: "p3", invoice_id: "i1", amount: "10.00", status: "void", paid_on: "2026-12-07" },
       ],
+      refunds: [{ id: "r1", invoice_id: "i1", amount: "5.00", status: "processed", created_at: "2026-12-10" }],
       expenses: [{ id: "x1", amount: "12.50", expense_date: "2026-12-08" }],
       salary: [
         { id: "s1", net_amount: "200.00", status: "paid", paid_on: "2026-12-09" },
@@ -25,15 +26,15 @@ describe("summarizeFinancialReports", () => {
 
     expect(summary.status).toBe("ready")
     expect(summary.billed).toBe(150)
-    expect(summary.collected).toBe(75)
-    expect(summary.outstanding).toBe(75)
-    expect(summary.overdueAmount).toBe(75)
+    expect(summary.collected).toBe(70)
+    expect(summary.outstanding).toBe(80)
+    expect(summary.overdueAmount).toBe(80)
     expect(summary.overdueCount).toBe(1)
     expect(summary.expenses).toBe(12.5)
     expect(summary.paidSalary).toBe(200)
     expect(summary.salaryObligations).toBe(75)
     expect(summary.projects).toEqual([
-      { projectId: 1, billed: 100, collected: 25 },
+      { projectId: 1, billed: 100, collected: 20 },
       { projectId: 2, billed: 50, collected: 50 },
     ])
   })
