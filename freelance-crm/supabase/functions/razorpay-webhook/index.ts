@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
-import { hmacSha256Hex, razorpayRequest, sha256Hex, timingSafeEqual } from "../_shared/razorpay.ts"
+import { hmacSha256Hex, razorpayConfigured, razorpayRequest, sha256Hex, timingSafeEqual } from "../_shared/razorpay.ts"
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -62,6 +62,16 @@ Deno.serve(async (request) => {
   }
 
   try {
+    const needsProviderApi = (
+      ((eventType === "payment.captured" || eventType === "order.paid") && paymentId && orderId)
+      || ((eventType === "refund.processed" || eventType === "refund.failed") && typeof refund.id === "string")
+      || (eventType === "payment.failed" && paymentId && orderId)
+    )
+    if (needsProviderApi && !razorpayConfigured()) {
+      await admin.rpc("finish_razorpay_webhook_event", { p_provider_event_id: eventId, p_processing_status: "failed" })
+      return json({ error: "Payment processing is not configured." }, 503)
+    }
+
     if ((eventType === "payment.captured" || eventType === "order.paid") && paymentId && orderId) {
       const fetched = await razorpayRequest(`/payments/${paymentId}`)
       if (!fetched.ok || fetched.body?.status !== "captured") {

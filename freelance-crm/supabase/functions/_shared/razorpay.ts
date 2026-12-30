@@ -1,9 +1,17 @@
+import { evaluateRazorpayPaymentGate } from "./razorpayPaymentGate.js"
+
 const RAZORPAY_API = "https://api.razorpay.com/v1"
 
+export function razorpayPaymentGate() {
+  return evaluateRazorpayPaymentGate({
+    keyId: Deno.env.get("RAZORPAY_KEY_ID"),
+    keySecret: Deno.env.get("RAZORPAY_KEY_SECRET"),
+    liveModeEnabled: Deno.env.get("RAZORPAY_LIVE_MODE_ENABLED"),
+  })
+}
+
 export function razorpayConfigured() {
-  const keyId = (Deno.env.get("RAZORPAY_KEY_ID") ?? "").trim()
-  const keySecret = (Deno.env.get("RAZORPAY_KEY_SECRET") ?? "").trim()
-  return Boolean(keyId && keySecret && keyId.startsWith("rzp_test_"))
+  return razorpayPaymentGate().allowed
 }
 
 export function razorpayKeyId() {
