@@ -76,6 +76,21 @@ Refunds use Razorpay Test Mode. Original collections remain recorded. Processed 
 
 Phase 15 `create_notification` produces `payment.request`, `payment.succeeded`, `payment.cancelled`, `payment.refunded` and reconciliation notices. Dedup keys prevent repeated provider events from notifying twice. Phase 16C `payment.receipt` is not emitted in this phase.
 
+## Authoritative recovery
+
+Checkout success, Checkout failure, Checkout dismissal and the recovery worker are reconciliation signals. They do not supply trusted payment status or amounts.
+
+The server fetches the stored Razorpay order and its payments, confirms payment-to-order and order-to-request relationships, and then:
+
+- stores created, authorized and failed attempts idempotently
+- records a collection only for a confirmed captured payment
+- updates known local refunds from provider refund status
+- leaves a failed attempt retryable as `payment_attempted`
+
+Webhook processing and API reconciliation share `record_verified_razorpay_payment`, `mark_razorpay_payment_failed`, `record_razorpay_payment_attempt` and `complete_payment_refund`.
+
+Durable `payment_recovery_jobs` use bounded retries, backoff, a 90-second worker lease and a 60-second local worker interval. The worker does not poll aggressively and does not share the meeting-media or notification schedulers.
+
 ## Remaining provider races
 
 - Razorpay may capture after the CRM cancelled a request.

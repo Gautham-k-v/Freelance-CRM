@@ -4,32 +4,94 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 
 ## Result
 
-Phase 16B implementation is on `feature/razorpay-payment-integration`. Genuine Razorpay Test Mode acceptance is blocked. Phase 16B is not complete.
+Phase 16B-D recovery work is on `feature/razorpay-payment-integration`. Genuine failed-payment recovery is verified. Genuine Razorpay webhook delivery is still blocked. Phase 16B is not complete.
 
-## Blockers
+## Financial baseline preserved
 
-1. Local `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` are not configured.
-2. Razorpay Dashboard webhook URLs cannot target localhost. A public HTTPS webhook endpoint has not been authorized.
-3. Genuine Test Mode order creation, Checkout, captured-payment confirmation, webhook delivery and refunds have not been executed.
+- Invoice `INV-2026-0056` total ₹150
+- Gross collections ₹130
+- Processed refunds ₹40
+- Net collected ₹90
+- Outstanding ₹60
+- Four successful collections
+- Four success notifications
+- Four pending Phase 16C receipt events
+- Six original pending outbox rows with attempt count 0
 
-## Verified without genuine provider calls
+## Genuine failed-payment recovery
 
-- Administrator payment-request UI at 869px card layout, 390px card layout and 1440px table layout
-- Client payment list and request detail, including Pay Now
-- Pay Now fails closed when Test Mode is not configured and does not show payment success
-- Phase 16B SQL suites for gateway, requests, orders, recording and refunds
-- ESLint
-- Vitest 230/230
-- Hardened catalog comparator
-- Relationship audit with zero confirmed invalid relationships
-- Messaging 12/12, meeting 14/14, admin approval 22/22 and Phase 16A final financial checks on the disposable database
-- Local production build and GitHub Pages production-base build
-- Production bundles contain no Razorpay key secret, webhook secret or `rzp_live_` value
-- Original working-local baseline restored after disposable UI fixtures
+Request `PR-2026-0031`, order `order_UI93GvgZama3pv`, failed payment `pay_UILOyz5YK2TAwo`.
 
-## Remaining production requirements
+- Exactly one local failed attempt
+- Sanitized reason `BAD_REQUEST_ERROR: payment_failed: Payment failed`
+- Request status `payment_attempted`
+- Retry remains available
+- No new collection, success notification, or receipt event
+- Administrator and client interfaces show the attempt history
 
-- Configure hosted Test Mode or later Live Mode secrets only after explicit authorization
-- Provide a public HTTPS webhook endpoint
-- Complete genuine provider acceptance
-- Do not deploy or activate Live Mode from this checkpoint
+Checkout failure is treated only as a reconciliation signal. Browser status and amounts are not trusted. The server fetches Razorpay order and payment records, then stores attempts through the same RPCs used by webhook processing.
+
+## Recovery architecture
+
+- `razorpay-reconcile` verifies caller ownership or an active administrator
+- The local worker uses a recovery secret and a 60-second interval
+- Jobs use bounded retries and backoff
+- Failed attempts do not mark the request permanently failed
+- Uncaptured payments never create collections
+
+## Disposable concurrency database
+
+Leftover rows in `freelance_crm_concurrency_test` were copies of the original eight working-local profiles and related records. Working-local original data was not deleted. The disposable database was recreated from schema only, catalogs matched, and the concurrency suite passed 307/307.
+
+## Inactive-account acceptance
+
+Disposable inactive client and administrator fixtures were created, denied payment request, order, verification, reconciliation and refund access, then removed. Working-local profiles returned to 10.
+
+## Genuine webhook investigation
+
+- Signature verification remains mandatory
+- Local proxy and current Quick Tunnel both reject unsigned POSTs with 400
+- Diagnostic rows contain no `Razorpay-Webhook/` user agent
+- Stored webhook rows are ignored `payment.authorized` and `payment.downtime.started` events from earlier local or unsigned probes, not genuine capture or failure delivery
+- Razorpay Dashboard replay status and provider delivery errors could not be inspected from this environment
+- Quick Tunnels remain unreliable for repeated Dashboard delivery
+
+Stable HTTPS alternative, not purchased or deployed:
+
+- A named Cloudflare Tunnel on a domain the operator already controls
+- Cost: Cloudflare account and domain; named tunnels themselves are typically free
+- Security: expose only the restricted proxy on `127.0.0.1:8787`; keep signature verification; do not expose Kong, Auth, REST, or Studio
+- Setup: create a named tunnel, point a stable hostname at the proxy, update the Test Mode webhook URL once, keep the connector running
+
+Do not purchase services, deploy hosted Supabase, or expose additional services without authorization.
+
+## Independent gates
+
+- ESLint passed
+- Vitest 231/231
+- Phase 16B SQL suites passed, including recovery 6/6
+- Recovery concurrency passed
+- Disposable concurrency 307/307
+- Messaging 12/12 plus query, group, attachment and realtime suites
+- Meeting 14/14
+- Admin approval 22/22 on working-local rollback
+- Phase 16A final checks passed
+- Hardened catalog comparison passed
+- Relationship audit reported zero confirmed invalid relationships
+- Local and GitHub Pages production builds passed
+- Production bundles contain no Razorpay key secret, webhook secret, recovery secret, or `rzp_live_` value
+- Phase 14 media and Phase 15 notification contracts were preserved
+
+## Remaining blockers
+
+1. Genuine signed Razorpay webhook delivery
+2. Genuine webhook duplicate, replay and out-of-order acceptance
+3. Dashboard confirmation of webhook account identity and delivery errors
+
+## Restrictions observed
+
+- PR `#12` was not merged
+- `main` was not modified
+- Production was not deployed
+- Live Mode was not activated
+- Phase 16C was not started

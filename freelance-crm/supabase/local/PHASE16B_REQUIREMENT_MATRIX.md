@@ -2,7 +2,7 @@
 
 Sanitized. Scores use the rubric in `PHASE16B_AUDIT.md`. Requirements are recovered from `PHASE16A_RAZORPAY_CONTRACT.md`, `PHASE16A_RECEIPT_CONTRACT.md`, `PHASE15_EVENT_MATRIX.md`, and `PHASE16B_SPEC.md`.
 
-Genuine Razorpay Test Mode acceptance is required before any gateway item can be scored 1.0. Mocked and SQL tests support implementation scores of 0.7 until actual Test Mode evidence exists.
+Genuine Razorpay Test Mode acceptance is required before any gateway item can be scored 1.0. Mocked, locally signed, and SQL tests support implementation scores of 0.7 until actual Test Mode evidence exists. Locally signed webhook events are not genuine provider webhook acceptance.
 
 | ID | Module | Requirement | Status | Score |
 | --- | --- | --- | --- | --- |
@@ -15,28 +15,48 @@ Genuine Razorpay Test Mode acceptance is required before any gateway item can be
 | G-03 | Requests | Requested amount cannot exceed authorized outstanding amount | Implemented; SQL verified | 0.7 |
 | G-04 | Requests | Duplicate submissions and excessive multi-request collection prevented | Implemented; SQL verified | 0.7 |
 | G-05 | Portal | Client payment-request visibility and payment history | Implemented; UI verified | 0.7 |
-| G-06 | Portal | Client Pay Now through Razorpay Checkout | UI path verified; genuine Checkout blocked | 0.7 |
-| G-07 | Gateway | Razorpay Test Mode only | Code requires `rzp_test_`; genuine Test Mode blocked | 0.7 |
-| G-08 | Orders | Server-side order creation with server-authoritative amounts | Implemented; genuine provider order blocked | 0.7 |
-| G-09 | Orders | Lost order-creation response handling without assumed provider idempotency beyond verified receipt uniqueness | Implemented; genuine recovery blocked | 0.7 |
-| G-10 | Checkout | Official Checkout; no custom card form; no stored payment credentials | Implemented; genuine Checkout blocked | 0.7 |
-| G-11 | Verify | Payment signature verification using the stored order identifier | Implemented; unit and function checks | 0.7 |
-| G-12 | Verify | Captured payment verification; authorized-but-uncaptured is not collection | Implemented; SQL verified | 0.7 |
-| G-13 | Webhook | Authenticated webhook processing on the exact raw body | Implemented; genuine webhook blocked | 0.7 |
-| G-14 | Webhook | Duplicate, replay, concurrent and out-of-order webhook protection | Implemented; SQL verified | 0.7 |
-| G-15 | Record | Idempotent financial recording of verified captured payments | Implemented; SQL verified | 0.7 |
-| G-16 | Record | Partial and full invoice settlement | Implemented; SQL verified with simulated captures | 0.7 |
-| G-17 | Record | Failed and cancelled payments | Implemented; SQL verified | 0.7 |
-| G-18 | Concurrency | Durable reservation across tabs, repeated Pay Now, manual payments and delayed capture | Implemented; SQL verified | 0.7 |
-| G-19 | Reconcile | Delayed webhook and uncertain provider outcome reconciliation | Implemented; genuine delayed capture blocked | 0.7 |
-| G-20 | Refunds | Test Mode refund handling with immutable original collection history | Implemented; genuine Razorpay refund blocked | 0.7 |
-| G-21 | Notify | In-app and email notifications for request, success, reconciliation and refund | Request notice verified; genuine payment notices blocked | 0.7 |
-| G-22 | History | Secure payment history for administrator and authorized client | Implemented; UI verified | 0.7 |
-| G-23 | Receipts | Durable verified-payment event for Phase 16C without generating PDFs | Implemented; SQL verified | 0.7 |
-| G-24 | Security | Backend enforcement against unauthorized access, tampering, replay and secret leakage | SQL, bundle scan and UI authorization verified; genuine provider attacks blocked | 0.7 |
+| G-06 | Portal | Client Pay Now through Razorpay Checkout | Genuine Test Mode Checkout verified | 1.0 |
+| G-07 | Gateway | Razorpay Test Mode only | Genuine `rzp_test_` Test Mode verified | 1.0 |
+| G-08 | Orders | Server-side order creation with server-authoritative amounts | Genuine provider orders verified | 1.0 |
+| G-09 | Orders | Lost order-creation response handling without assumed provider idempotency beyond verified receipt uniqueness | Implemented; genuine lost-create recovery remains limited | 0.7 |
+| G-10 | Checkout | Official Checkout; no custom card form; no stored payment credentials | Genuine official Checkout verified | 1.0 |
+| G-11 | Verify | Payment signature verification using the stored order identifier | Genuine Checkout verification verified | 1.0 |
+| G-12 | Verify | Captured payment verification; authorized-but-uncaptured is not collection | Genuine capture verified; authorized path SQL verified | 1.0 |
+| G-13 | Webhook | Authenticated webhook processing on the exact raw body | Implemented; genuine webhook delivery blocked | 0.7 |
+| G-14 | Webhook | Duplicate, replay, concurrent and out-of-order webhook protection | SQL and local idempotency verified; genuine webhook blocked | 0.7 |
+| G-15 | Record | Idempotent financial recording of verified captured payments | Genuine captures recorded once | 1.0 |
+| G-16 | Record | Partial and full invoice settlement | Genuine partial and refunded settlement verified | 1.0 |
+| G-17 | Record | Failed and cancelled payments | Genuine failed attempt recovered from Razorpay APIs | 1.0 |
+| G-18 | Concurrency | Durable reservation across tabs, repeated Pay Now, manual payments and delayed capture | SQL and recovery concurrency verified; genuine delayed webhook blocked | 0.7 |
+| G-19 | Reconcile | Delayed webhook and uncertain provider outcome reconciliation | API recovery verified; genuine delayed webhook blocked | 0.7 |
+| G-20 | Refunds | Test Mode refund handling with immutable original collection history | Genuine Test Mode refunds verified | 1.0 |
+| G-21 | Notify | In-app and email notifications for request, success, reconciliation and refund | Genuine success notices verified; webhook-only notice path blocked | 0.7 |
+| G-22 | History | Secure payment history for administrator and authorized client | Genuine history and attempt UI verified | 1.0 |
+| G-23 | Receipts | Durable verified-payment event for Phase 16C without generating PDFs | Genuine verified-payment events stored | 1.0 |
+| G-24 | Security | Backend enforcement against unauthorized access, tampering, replay and secret leakage | Inactive, anonymous, SQL and bundle checks verified; genuine webhook attacks blocked | 0.7 |
 
 In-scope scored items: 28.  
 Starting score sum: 4.0. Starting Phase 16B score: **14%**.  
-Current score sum: 20.8. Current Phase 16B score: **74.3%**.
+Current score sum: 24.4. Current Phase 16B score: **87.1%**.
 
-This percentage covers only the 28 in-scope Phase 16B items. It is not overall CRM completion. Phase 16B is not complete while genuine Razorpay Test Mode acceptance remains blocked.
+## Score discrepancy
+
+The committed checkpoint remained **74.3%** (`20.8 / 28`) because every gateway item stayed at 0.7 until genuine Test Mode evidence existed.
+
+Phase 16B-A later reported **86.1%** (`24.1 / 28`) after genuine Test Mode orders, Checkout, capture recording, settlement, refunds, history and Phase 16C events. That conversation score raised eleven items from 0.7 to 1.0. The committed matrix was not updated at that time, so later checkpoints continued to cite 74.3%.
+
+This matrix uses the same requirement-level rubric. The eleven genuine items remain 1.0. `G-17` is now 1.0 because the genuine failed payment `pay_UILOyz5YK2TAwo` was recovered from Razorpay APIs and stored once. Webhook items stay at 0.7 because genuine Razorpay webhook delivery is still unverified.
+
+This percentage covers only the 28 in-scope Phase 16B items. It is not overall CRM completion. Phase 16B is not complete while genuine webhook acceptance remains blocked.
+
+## Separate completeness dimensions
+
+| Dimension | Result |
+| --- | --- |
+| Source implementation completeness | Recovery, reconciliation, retry eligibility and administrator visibility are implemented |
+| Genuine Razorpay API acceptance | Orders, Checkout, captures, refunds and failed-attempt recovery verified; no new payment was requested in 16B-D |
+| Financial integrity | INV-2026-0056 remains ₹150 total, ₹90 net collected, ₹60 outstanding |
+| Payment recovery resilience | Failed, created, authorized, captured and refund recovery paths exist with bounded jobs |
+| Genuine webhook acceptance | Not accepted. Local signed events and ignored downtime events are not counted |
+| Security and regression | Independent lint, Vitest, SQL, concurrency, inactive-account, catalog, relationship and build gates passed |
+| Overall Phase 16B completion | **87.1%**. Closure still requires genuine signed webhook delivery |

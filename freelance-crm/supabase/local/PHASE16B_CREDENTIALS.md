@@ -9,6 +9,7 @@ Configure these only in the local Edge Function environment, for example `freela
 - `RAZORPAY_KEY_ID`
 - `RAZORPAY_KEY_SECRET`
 - `RAZORPAY_WEBHOOK_SECRET`
+- `payment_recovery_secret` for the local recovery worker only
 
 The key id is the publishable identifier returned to Checkout by the order function. The key secret and webhook secret stay server-side.
 
