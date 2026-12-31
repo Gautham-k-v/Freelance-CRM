@@ -34,4 +34,27 @@ describe("payment receipt PDF", () => {
     expect(extracted).not.toMatch(/GST tax invoice/i)
     expect(extracted).not.toContain("CVV")
   })
+
+  it("wraps unspaced values, preserves multiline addresses, and keeps Latin Unicode", async () => {
+    const bytes = await generatePaymentReceiptPdf({
+      receipt_number: "RCT-2026-0104",
+      business_name: "José Müller Café",
+      client_name: "ClientWithoutSpacesABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ClientWithoutSpacesABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      client_address: "Line one of the billing address\nSecond line of the billing address",
+      project_name: "ProjectWithoutSpacesABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ProjectWithoutSpacesABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      invoice_number: "INV-2026-0104",
+      payment_date: "2026-12-31",
+      amount: "10.00",
+      currency: "INR",
+      invoice_total: "10.00",
+      previous_collected_amount: "0.00",
+      remaining_balance: "0.00",
+    })
+    const extracted = extractPdfText(bytes)
+    expect(extracted).toContain("José Müller Café")
+    expect(extracted).toContain("Line one of the billing address")
+    expect(extracted).toContain("Second line of the billing address")
+    expect(extracted).toContain("ClientWithoutSpacesABCDEFGHIJKLMNOPQRSTUVWXYZ")
+    expect(bytes.byteLength).toBeLessThanOrEqual(5242880)
+  })
 })

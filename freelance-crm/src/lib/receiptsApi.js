@@ -22,6 +22,44 @@ export function receiptFailureMessage(status) {
   return ""
 }
 
+function amountPaise(value) {
+  const match = String(value ?? "").trim().match(/^(\d+)(?:\.(\d{1,2}))?$/)
+  if (!match) return null
+  return Number(match[1]) * 100 + Number(`${match[2] || ""}00`.slice(0, 2))
+}
+
+export function receiptRefundSummary(receipt, refunds = []) {
+  const paymentId = receipt?.invoice_payment_id
+  const rows = (refunds || []).filter((row) => row.invoice_payment_id === paymentId)
+  const processedPaise = rows
+    .filter((row) => row.status === "processed")
+    .reduce((sum, row) => sum + (amountPaise(row.amount) || 0), 0)
+  const pending = rows.some((row) => row.status === "pending")
+  const failedOnly = rows.length > 0 && rows.every((row) => row.status === "failed")
+  const receiptPaise = amountPaise(receipt?.amount) || 0
+
+  if (processedPaise <= 0 && pending) return "Refund pending"
+  if (processedPaise <= 0 && failedOnly) return "Refund failed"
+  if (processedPaise <= 0) return "Original payment"
+  if (receiptPaise > 0 && processedPaise >= receiptPaise) return "Fully refunded"
+  return "Partially refunded"
+}
+
+export async function fetchReceiptRefunds(receipts = []) {
+  if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
+  const paymentIds = [...new Set((receipts || []).map((row) => row.invoice_payment_id).filter(Boolean))]
+  if (paymentIds.length === 0) return { rows: [], status: "ready", message: "" }
+  const { data, error } = await supabase
+    .from("payment_refunds")
+    .select("id, invoice_payment_id, amount, status")
+    .in("invoice_payment_id", paymentIds)
+  if (error) {
+    if (error.code === "42P01" || error.code === "PGRST205") return { rows: [], status: "ready", message: "" }
+    return { rows: [], status: "error", message: "Refund status could not be loaded." }
+  }
+  return { rows: data || [], status: "ready", message: "" }
+}
+
 export async function fetchPaymentReceipts() {
   if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
   const { data, error } = await supabase

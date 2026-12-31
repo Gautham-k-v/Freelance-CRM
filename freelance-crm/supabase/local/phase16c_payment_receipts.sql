@@ -229,7 +229,7 @@ begin
     or capture_row.client_user_id is distinct from event_row.client_user_id then
     return false;
   end if;
-  return event_row.receipt_status in ('pending_phase_16c', 'pending', 'processing', 'retryable_failed', 'generated');
+  return event_row.receipt_status in ('pending_phase_16c', 'pending', 'processing', 'retryable_failed', 'terminal_failed', 'generated');
 end;
 $$;
 
@@ -720,6 +720,26 @@ begin
   set receipt_status = 'pending'
   where id = receipt_row.payment_verified_event_id;
 
+  update public.payment_receipt_jobs
+  set status = 'pending',
+      next_attempt_at = timezone('utc', now()),
+      lease_until = null,
+      last_error = null
+  where id = (
+    select job.id
+    from public.payment_receipt_jobs job
+    where job.payment_receipt_id = receipt_row.id
+      and job.status in ('failed', 'exhausted', 'pending', 'running')
+    order by job.created_at desc
+    limit 1
+  )
+    and not exists (
+      select 1 from public.payment_receipt_jobs open_job
+      where open_job.payment_receipt_id = receipt_row.id
+        and open_job.status in ('pending', 'running')
+        and open_job.id is distinct from payment_receipt_jobs.id
+    );
+
   insert into public.payment_receipt_jobs (payment_receipt_id, status, next_attempt_at)
   select receipt_row.id, 'pending', timezone('utc', now())
   where not exists (
@@ -727,14 +747,6 @@ begin
     where job.payment_receipt_id = receipt_row.id
       and job.status in ('pending', 'running')
   );
-
-  update public.payment_receipt_jobs
-  set status = 'pending',
-      next_attempt_at = timezone('utc', now()),
-      lease_until = null,
-      last_error = null
-  where payment_receipt_id = receipt_row.id
-    and status in ('failed', 'exhausted', 'pending');
 
   insert into public.payment_audit_events (actor_id, action, entity_table, entity_id, detail)
   values (auth.uid(), 'receipt_retry_requested', 'payment_receipts', receipt_row.id::text, receipt_row.receipt_number);

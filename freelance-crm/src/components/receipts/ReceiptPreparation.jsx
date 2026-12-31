@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react"
 import StatusBadge from "../StatusBadge.jsx"
 import ReceiptDownloadButton from "./ReceiptDownloadButton.jsx"
+import ReceiptRefundNote from "./ReceiptRefundNote.jsx"
 import {
   downloadPaymentReceipt,
   fetchPaymentReceiptForRequest,
+  fetchReceiptRefunds,
   hasAutoDownloadedReceipt,
   initiateReceiptDownload,
   markAutoDownloadedReceipt,
@@ -16,6 +18,7 @@ const MAX_POLLS = 20
 
 export default function ReceiptPreparation({ requestId, paymentRecorded }) {
   const [receipt, setReceipt] = useState(null)
+  const [refunds, setRefunds] = useState([])
   const [status, setStatus] = useState(paymentRecorded ? "loading" : "idle")
   const [message, setMessage] = useState("")
   const polls = useRef(0)
@@ -36,6 +39,10 @@ export default function ReceiptPreparation({ requestId, paymentRecorded }) {
       }
       setReceipt(next.row)
       setStatus(next.row ? "ready" : "missing")
+      if (next.row) {
+        const refundResult = await fetchReceiptRefunds([next.row])
+        if (active) setRefunds(refundResult.rows || [])
+      }
       return next
     }
 
@@ -94,6 +101,7 @@ export default function ReceiptPreparation({ requestId, paymentRecorded }) {
         <>
           <p><strong>Receipt number:</strong> {receipt.receipt_number}</p>
           <p><strong>Status:</strong> <StatusBadge status={label} /></p>
+          <ReceiptRefundNote receipt={receipt} refunds={refunds} />
         </>
       ) : (
         <p>Payment recorded. Receipt preparation will continue even if you leave this page.</p>

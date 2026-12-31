@@ -7,20 +7,27 @@ import SearchInput from "../../components/SearchInput.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
 import TableRegion from "../../components/TableRegion.jsx"
 import ReceiptDownloadButton from "../../components/receipts/ReceiptDownloadButton.jsx"
+import ReceiptRefundNote from "../../components/receipts/ReceiptRefundNote.jsx"
 import { IconPayments } from "../../components/icons.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
-import { fetchPaymentReceipts, receiptFailureMessage, receiptStatusLabel } from "../../lib/receiptsApi.js"
+import { fetchPaymentReceipts, fetchReceiptRefunds, receiptFailureMessage, receiptStatusLabel } from "../../lib/receiptsApi.js"
 import { formatDate, formatInr } from "../../utils/format.js"
 
 export default function ClientReceiptsPage() {
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
+  const [refunds, setRefunds] = useState([])
   const [query, setQuery] = useState("")
   usePageTitle("Receipts")
 
   useEffect(() => {
     let active = true
-    fetchPaymentReceipts().then((next) => {
-      if (active) setResult(next)
+    fetchPaymentReceipts().then(async (next) => {
+      if (!active) return
+      setResult(next)
+      if (next.status === "ready") {
+        const refundResult = await fetchReceiptRefunds(next.rows)
+        if (active) setRefunds(refundResult.rows || [])
+      }
     })
     return () => {
       active = false
@@ -62,6 +69,7 @@ export default function ClientReceiptsPage() {
                 <p>{row.invoice_number || "Invoice"} · {row.request_number || "Payment"}</p>
                 <p>{row.payment_date ? formatDate(row.payment_date) : "No date stored"}</p>
                 <div><StatusBadge status={receiptStatusLabel(row.receipt_status)} /></div>
+                <ReceiptRefundNote receipt={row} refunds={refunds} />
                 {receiptFailureMessage(row.receipt_status) ? <p>{receiptFailureMessage(row.receipt_status)}</p> : null}
                 <ReceiptDownloadButton receipt={row} />
               </article>
@@ -76,6 +84,7 @@ export default function ClientReceiptsPage() {
                   <th>Payment date</th>
                   <th>Amount</th>
                   <th>Status</th>
+                  <th>Refund</th>
                   <th>Download</th>
                 </tr>
               </thead>
@@ -87,6 +96,7 @@ export default function ClientReceiptsPage() {
                     <td>{row.payment_date ? formatDate(row.payment_date) : "—"}</td>
                     <td>{formatInr(row.amount)}</td>
                     <td><StatusBadge status={receiptStatusLabel(row.receipt_status)} /></td>
+                    <td><ReceiptRefundNote receipt={row} refunds={refunds} /></td>
                     <td><ReceiptDownloadButton receipt={row} /></td>
                   </tr>
                 ))}

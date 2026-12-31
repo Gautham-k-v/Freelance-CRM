@@ -45,24 +45,64 @@ function money(value: string | number) {
 }
 
 function text(value: unknown) {
-  return String(value ?? "").replace(/\s+/g, " ").trim()
+  return String(value ?? "")
+    .replace(/\r\n/g, "\n")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
 }
 
-function wrap(value: string, font: { widthOfTextAtSize: (input: string, size: number) => number }, size: number, width: number) {
-  const words = text(value).split(" ").filter(Boolean)
-  if (words.length === 0) return []
-  const lines: string[] = []
-  let current = words[0]
-  for (const word of words.slice(1)) {
-    const next = `${current} ${word}`
-    if (font.widthOfTextAtSize(next, size) <= width) current = next
-    else {
-      lines.push(current)
-      current = word
+function breakToken(
+  token: string,
+  font: { widthOfTextAtSize: (input: string, size: number) => number },
+  size: number,
+  width: number,
+) {
+  if (font.widthOfTextAtSize(token, size) <= width) return [token]
+  const parts: string[] = []
+  let current = ""
+  for (const char of token) {
+    const next = current + char
+    if (current && font.widthOfTextAtSize(next, size) > width) {
+      parts.push(current)
+      current = char
+    } else {
+      current = next
     }
   }
-  lines.push(current)
-  return lines
+  if (current) parts.push(current)
+  return parts
+}
+
+function wrap(
+  value: string,
+  font: { widthOfTextAtSize: (input: string, size: number) => number },
+  size: number,
+  width: number,
+) {
+  const paragraphs = text(value).split("\n")
+  const lines: string[] = []
+  for (const paragraph of paragraphs) {
+    const words = paragraph.split(" ").filter(Boolean)
+    if (words.length === 0) {
+      lines.push("")
+      continue
+    }
+    let current = ""
+    for (const word of words) {
+      for (const piece of breakToken(word, font, size, width)) {
+        const next = current ? `${current} ${piece}` : piece
+        if (current && font.widthOfTextAtSize(next, size) > width) {
+          lines.push(current)
+          current = piece
+        } else {
+          current = next
+        }
+      }
+    }
+    if (current) lines.push(current)
+  }
+  return lines.filter((line, index, all) => line || (index > 0 && index < all.length - 1))
 }
 
 export async function generatePaymentReceiptPdf(snapshot: ReceiptPdfSnapshot) {
@@ -90,11 +130,15 @@ export async function generatePaymentReceiptPdf(snapshot: ReceiptPdfSnapshot) {
   }
 
   const row = (label: string, value: string) => {
+    const lines = wrap(value, font, 10, 300)
     ensure(18)
     page.drawText(label, { x: MARGIN, y, size: 10, font, color: rgb(0.35, 0.4, 0.46) })
-    const lines = wrap(value, font, 10, 300)
     let rowY = y
     for (const line of lines) {
+      if (rowY < MARGIN + 36) {
+        page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT])
+        rowY = PAGE_HEIGHT - MARGIN
+      }
       page.drawText(line, { x: MARGIN + 190, y: rowY, size: 10, font, color: rgb(0.12, 0.16, 0.22) })
       rowY -= 14
     }
@@ -130,6 +174,7 @@ export async function generatePaymentReceiptPdf(snapshot: ReceiptPdfSnapshot) {
   row("Status", "Payment recorded")
 
   y -= 16
+  ensure(44)
   draw("System-generated payment receipt. Amounts are the financial snapshot at recording time.", 8, rgb(0.4, 0.44, 0.5))
   draw("Later payments, refunds, or profile changes do not rewrite this receipt.", 8, rgb(0.4, 0.44, 0.5))
 

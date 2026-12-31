@@ -3,6 +3,7 @@ import {
   autoDownloadStorageKey,
   initiateReceiptDownload,
   receiptFailureMessage,
+  receiptRefundSummary,
   receiptStatusLabel,
 } from "../lib/receiptsApi.js"
 
@@ -13,6 +14,15 @@ describe("receipt status labels", () => {
     expect(receiptFailureMessage("terminal_failed")).toMatch(/payment is recorded/i)
     expect(receiptFailureMessage("terminal_failed")).not.toMatch(/payment failed/i)
     expect(autoDownloadStorageKey("abc")).toBe("receipt-auto-download:abc")
+  })
+
+  it("keeps the original receipt distinct from later refund status", () => {
+    const receipt = { invoice_payment_id: "pay-1", amount: "75.00" }
+    expect(receiptRefundSummary(receipt, [])).toBe("Original payment")
+    expect(receiptRefundSummary(receipt, [{ invoice_payment_id: "pay-1", amount: "25.00", status: "processed" }])).toBe("Partially refunded")
+    expect(receiptRefundSummary(receipt, [{ invoice_payment_id: "pay-1", amount: "75.00", status: "processed" }])).toBe("Fully refunded")
+    expect(receiptRefundSummary(receipt, [{ invoice_payment_id: "pay-1", amount: "25.00", status: "pending" }])).toBe("Refund pending")
+    expect(receiptRefundSummary(receipt, [{ invoice_payment_id: "pay-1", amount: "25.00", status: "failed" }])).toBe("Refund failed")
   })
 })
 

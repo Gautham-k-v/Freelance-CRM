@@ -9,10 +9,11 @@ import SearchInput from "../components/SearchInput.jsx"
 import StatusBadge from "../components/StatusBadge.jsx"
 import TableRegion from "../components/TableRegion.jsx"
 import ReceiptDownloadButton from "../components/receipts/ReceiptDownloadButton.jsx"
+import ReceiptRefundNote from "../components/receipts/ReceiptRefundNote.jsx"
 import { IconPayments } from "../components/icons.jsx"
 import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
-import { fetchPaymentReceipts, receiptStatusLabel, retryPaymentReceipt } from "../lib/receiptsApi.js"
+import { fetchPaymentReceipts, fetchReceiptRefunds, receiptStatusLabel, retryPaymentReceipt } from "../lib/receiptsApi.js"
 import { formatDate, formatInr } from "../utils/format.js"
 
 const STATUS_OPTIONS = [
@@ -27,6 +28,7 @@ const STATUS_OPTIONS = [
 export default function ReceiptsAdminPage() {
   const toast = useToast()
   const [result, setResult] = useState({ rows: [], status: "loading", message: "" })
+  const [refunds, setRefunds] = useState([])
   const [query, setQuery] = useState("")
   const [status, setStatus] = useState("all")
   const [retrying, setRetrying] = useState("")
@@ -35,12 +37,21 @@ export default function ReceiptsAdminPage() {
   async function reload() {
     const next = await fetchPaymentReceipts()
     setResult(next)
+    if (next.status === "ready") {
+      const refundResult = await fetchReceiptRefunds(next.rows)
+      setRefunds(refundResult.rows || [])
+    }
   }
 
   useEffect(() => {
     let active = true
-    fetchPaymentReceipts().then((next) => {
-      if (active) setResult(next)
+    fetchPaymentReceipts().then(async (next) => {
+      if (!active) return
+      setResult(next)
+      if (next.status === "ready") {
+        const refundResult = await fetchReceiptRefunds(next.rows)
+        if (active) setRefunds(refundResult.rows || [])
+      }
     })
     return () => {
       active = false
@@ -98,6 +109,7 @@ export default function ReceiptsAdminPage() {
                 <p>{row.client_name || "Client"} · {row.invoice_number || "Invoice"}</p>
                 <p>{row.payment_date ? formatDate(row.payment_date) : "No date stored"}</p>
                 <div><StatusBadge status={receiptStatusLabel(row.receipt_status)} /></div>
+                <ReceiptRefundNote receipt={row} refunds={refunds} />
                 <p>Attempts {row.generation_attempts || 0}</p>
                 {row.last_error ? <p>{row.last_error}</p> : null}
                 <ReceiptDownloadButton receipt={row} />
@@ -118,6 +130,7 @@ export default function ReceiptsAdminPage() {
                   <th>Invoice</th>
                   <th>Amount</th>
                   <th>Status</th>
+                  <th>Refund</th>
                   <th>Attempts</th>
                   <th>Failure</th>
                   <th>Actions</th>
@@ -131,6 +144,7 @@ export default function ReceiptsAdminPage() {
                     <td>{row.invoice_number || "Invoice"}</td>
                     <td>{formatInr(row.amount)}</td>
                     <td><StatusBadge status={receiptStatusLabel(row.receipt_status)} /></td>
+                    <td><ReceiptRefundNote receipt={row} refunds={refunds} /></td>
                     <td>{row.generation_attempts || 0}</td>
                     <td>{row.last_error || "—"}</td>
                     <td>
