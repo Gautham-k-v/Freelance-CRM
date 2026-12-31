@@ -36,6 +36,48 @@ function text(value) {
     .trim()
 }
 
+function receiptTextValues(snapshot) {
+  return [
+    snapshot.business_name,
+    snapshot.business_email,
+    snapshot.business_phone,
+    snapshot.business_address,
+    snapshot.client_name,
+    snapshot.client_company,
+    snapshot.client_address,
+    snapshot.client_email,
+    snapshot.project_name,
+    snapshot.invoice_number,
+    snapshot.request_number,
+    snapshot.receipt_number,
+    snapshot.payment_date,
+    snapshot.currency,
+    snapshot.payment_method,
+    snapshot.razorpay_payment_id,
+  ]
+}
+
+export function unsupportedReceiptCharacters(snapshot, fontBytes) {
+  const font = fontkit.create(fontBytes)
+  const missing = new Set()
+  for (const value of receiptTextValues(snapshot)) {
+    for (const char of text(value)) {
+      if (char === "\n") continue
+      const code = char.codePointAt(0)
+      if (code == null) continue
+      if (!font.hasGlyphForCodePoint(code)) missing.add(char)
+    }
+  }
+  return [...missing]
+}
+
+function assertSupportedReceiptText(snapshot, fontBytes) {
+  const missing = unsupportedReceiptCharacters(snapshot, fontBytes)
+  if (missing.length > 0) {
+    throw new Error("unsupported_receipt_characters")
+  }
+}
+
 function breakToken(token, font, size, width) {
   if (font.widthOfTextAtSize(token, size) <= width) return [token]
   const parts = []
@@ -83,6 +125,7 @@ export async function generatePaymentReceiptPdf(snapshot) {
   const pdf = await PDFDocument.create()
   pdf.registerFontkit(fontkit)
   const fontBytes = Uint8Array.from(readFileSync(FONT_PATH))
+  assertSupportedReceiptText(snapshot, fontBytes)
   const font = await pdf.embedFont(fontBytes, { subset: true })
   let page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT])
   let y = PAGE_HEIGHT - MARGIN

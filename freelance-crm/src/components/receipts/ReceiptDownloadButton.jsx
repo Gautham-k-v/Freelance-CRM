@@ -34,7 +34,13 @@ export default function ReceiptDownloadButton({ receipt, disabled = false }) {
         onClick={download}
         loading={busy}
         disabled={disabled || !ready}
-        aria-label={ready ? `Download receipt ${receipt.receipt_number}` : "Receipt is not ready to download"}
+        aria-label={
+          ready
+            ? `Download receipt ${receipt.receipt_number}`
+            : receipt?.receipt_number
+              ? `Download receipt ${receipt.receipt_number}. Receipt is not ready to download`
+              : "Download receipt. Receipt is not ready to download"
+        }
       >
         Download receipt
       </Button>

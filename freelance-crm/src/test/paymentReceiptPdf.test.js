@@ -57,4 +57,19 @@ describe("payment receipt PDF", () => {
     expect(extracted).toContain("ClientWithoutSpacesABCDEFGHIJKLMNOPQRSTUVWXYZ")
     expect(bytes.byteLength).toBeLessThanOrEqual(5242880)
   })
+
+  it("refuses unsupported scripts instead of emitting a misleading receipt", async () => {
+    await expect(generatePaymentReceiptPdf({
+      receipt_number: "RCT-2026-0106",
+      business_name: "Freelance CRM",
+      client_name: "ग्राहक",
+      invoice_number: "INV-2026-0106",
+      payment_date: "2026-12-31",
+      amount: "10.00",
+      currency: "INR",
+      invoice_total: "10.00",
+      previous_collected_amount: "0.00",
+      remaining_balance: "0.00",
+    })).rejects.toThrow("unsupported_receipt_characters")
+  })
 })
