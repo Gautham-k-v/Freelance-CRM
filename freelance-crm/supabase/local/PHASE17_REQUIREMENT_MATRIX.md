@@ -66,6 +66,49 @@ Existing database foundation is present on working-local. Functional GitHub inte
 In-scope scored items: 32.  
 Starting score sum: 11.4. Starting Phase 17 score: **35.6%**.
 
+## Checkpoint after independently testable implementation
+
+GitHub App credentials are still absent. Genuine provider acceptance is not counted.
+
+| ID | Checkpoint status | Score |
+| --- | --- | --- |
+| R-01 | Recovered requirements recorded | 1.0 |
+| R-02 | Foundation SQL tracked and installed | 1.0 |
+| R-03 | Sanitized activity schema and upsert verified with fixtures | 0.7 |
+| R-04 | Forbidden-column contract preserved | 1.0 |
+| R-05 | Administrator and owning-client policies re-verified | 1.0 |
+| R-06 | Developer and employer denial re-verified | 1.0 |
+| R-07 | Server-side App client exists; installation token not exercised | 0.7 |
+| R-08 | GitHub App architecture selected | 1.0 |
+| R-09 | Connect, verify, change, disconnect, and reconnect paths exist; genuine connect blocked | 0.7 |
+| R-10 | Canonical identity and unsafe URL rejection verified | 1.0 |
+| R-11 | Trusted API client unit-tested with mocked responses | 0.7 |
+| R-12 | Commit sanitization and deduplication verified in SQL | 0.7 |
+| R-13 | Pull request state update without duplicate rows verified in SQL | 0.7 |
+| R-14 | Branch-name prohibition retained | 1.0 |
+| R-15 | Manual claim, overlap rejection, and fail-closed sync verified | 0.7 |
+| R-16 | Independent 15-minute worker script added; durable concurrency not fully accepted | 0.4 |
+| R-17 | Webhooks reviewed as not mandatory; receiver not implemented | 0.7 |
+| R-18 | Private by default; publish and unpublish verified | 1.0 |
+| R-19 | Administrator GitHub section verified on a populated project | 0.7 |
+| R-20 | Client page shows only the published summary | 0.7 |
+| R-21 | Access boundary preserved | 1.0 |
+| R-22 | Publication notification uses existing contracts; original outbox unchanged | 0.7 |
+| R-23 | Database authorization verified; Edge authorization partially verified | 0.7 |
+| R-24 | Genuine GitHub API acceptance not started | 0.0 |
+| R-25 | Overlap claim verified; broader recovery suite not finished | 0.4 |
+| R-26 | Desktop populated layouts checked; full width and accessibility suite not finished | 0.4 |
+| R-27 | Upgrade installed; disposable rollback and reinstall demonstrated | 1.0 |
+| R-28 | Targeted tests passed; full regression not finished | 0.4 |
+| R-29 | Original baseline restored after disposable UI fixtures | 1.0 |
+| R-30 | Existing workers remained independent | 1.0 |
+| R-31 | Production, Live Mode, and tunnel constraints preserved | 1.0 |
+| R-32 | Architecture, setup, and checkpoint docs exist; acceptance remains open | 0.4 |
+
+Checkpoint score sum: 25.5. Checkpoint Phase 17 score: **79.7%**.
+
+This checkpoint percentage is not final acceptance. Genuine GitHub API acceptance, full responsive coverage, disposable rollback, and full regression remain open.
+
 The starting percentage is high only because recovered database foundation, privacy contracts, baseline preservation, and release constraints already exist. Functional GitHub integration is not implemented.
 
 ## Separate completeness dimensions at start
