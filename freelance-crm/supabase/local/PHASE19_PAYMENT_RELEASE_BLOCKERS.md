@@ -72,16 +72,22 @@ Complete any remaining genuine provider acceptance for:
 - Failed payment recovery
 - Receipt-generation integration
 - Genuine webhook-driven receipt generation, storage, download, and email after provider-originated capture delivery
+- Genuine signed webhook replay and receipt idempotency
+- Genuine out-of-order event receipt handling
 
 Reuse previous verified evidence where valid, but rerun affected acceptance against the final integrated architecture.
 
-Local Phase 16C receipts generated from authoritative API reconciliation do not replace this webhook-driven receipt test.
+Local Phase 16C receipts generated from authoritative API reconciliation do not replace this webhook-driven receipt test. Controlled local replay of an already generated receipt is not genuine webhook acceptance.
 
 ## P19-PAY-06 — Hosted recovery and monitoring
 
 Verify:
 
 - Hosted reconciliation scheduling
+- Hosted receipt worker scheduling
+- Hosted signed URL configuration
+- Hosted private Storage access
+- Hosted email receipt delivery
 - Durable retry behavior
 - Recovery job monitoring
 - Provider outage handling
@@ -108,9 +114,11 @@ Production payment activation requires:
 - Phase 16C receipt acceptance completed
 - Phase 18 QA completed
 - Hosted payment security verified
+- Hosted receipt signed URL, worker, Storage, email, recovery, and monitoring verified
 - Explicit user authorization for Live Mode
+- Final production payment activation approval
 
-No documentation-only waiver is permitted.
+No documentation-only waiver is permitted. None of the deferred genuine webhook or hosted receipt requirements above are marked verified.
 
 ## Production activation gate
 

@@ -47,7 +47,7 @@ At eligibility time the receipt stores:
 - remaining balance from `payment_verified_events.remaining_balance`
 - payment date, method, and Razorpay payment reference when safely available
 
-Later payments, refunds, profile edits, or invoice edits do not rewrite the stored snapshot or the generated PDF. Re-download serves the stored file. Refunds remain separate financial adjustments. Refund acknowledgement PDFs are deferred; the CRM shows refund status beside the original receipt.
+Later payments, refunds, profile edits, or invoice edits do not rewrite the stored snapshot or the generated PDF. Re-download serves the stored file. Refunds remain separate financial adjustments. Refund acknowledgement PDFs are deferred; the CRM shows refund status beside the original receipt. Pending or failed refunds do not reduce collected balances. Processed refunds update current invoice outstanding amounts without changing historical receipt files.
 
 ## Generation lifecycle
 
@@ -63,11 +63,11 @@ The worker claims due jobs with a lease, generates the PDF, uploads to the priva
 
 Local generation runs in the trusted Node worker because the local Edge compiler does not bundle font files. The Edge worker remains available for hosted runtimes and embeds Noto Sans so Unicode and wrapping stay consistent. Both paths reuse the same receipt identity, storage path, and finalization RPCs.
 
-If generation fails, the collection remains recorded. Administrators may retry eligible failed generation. Retry does not create a second collection or receipt number.
+If generation fails, the collection remains recorded. Administrators may retry eligible failed generation, including exhausted jobs. Retry reopens one existing job when needed and does not create a second collection or receipt number.
 
 ## PDF content
 
-The PDF is generated server-side with `pdf-lib`. It includes configured business identity when stored, client identity, receipt number, payment date, invoice and request references, verified amount, currency, method, Razorpay payment reference, invoice total, previous collected amount, current payment, remaining balance at recording time, receipt status, and a system-generated footer.
+The PDF is generated server-side with `pdf-lib` and Noto Sans Regular. It includes configured business identity when stored, client identity, receipt number, payment date, invoice and request references, verified amount, currency, method, Razorpay payment reference, invoice total, previous collected amount, current payment, remaining balance at recording time, receipt status, and a system-generated footer. Long unspaced values wrap, multiline addresses keep their line breaks, and the footer stays together across pages. Noto Sans Regular covers Latin Unicode and ₹. Other scripts remain a known limitation.
 
 The CRM currently stores tax rate and label in `workspace_settings`, and client company, address, and profile name. Optional business name, contact, address, and logo fields may be stored later. Missing optional values are omitted. Business addresses, GST numbers, tax registration, and signatures are never invented. The document is labeled as a payment receipt, not a GST tax invoice.
 
@@ -77,7 +77,7 @@ Object path: `receipts/{client_user_id}/{receipt_number}.pdf`
 
 The bucket remains private. Authenticated users do not receive unrestricted storage listing. Authorized download uses a short-lived signed URL created by a trusted function after ownership checks. Public receipt URLs are not issued.
 
-Edge Functions keep using the runtime `SUPABASE_URL` for internal Storage access. Browser downloads must receive a configured public origin instead. Local runtime URLs such as `http://kong:8000` are rewritten to `PUBLIC_SUPABASE_URL` (`http://127.0.0.1:54321` locally). Hosted functions may use the public project `SUPABASE_URL` when it is already browser-reachable. The signed path, token, and expiry stay unchanged. Unexpected origins and unsafe paths are rejected. The portal then fetches the PDF as a blob and starts a file download instead of opening the signed URL in a new tab.
+Edge Functions keep using the runtime `SUPABASE_URL` for internal Storage access. Browser downloads must receive a configured public origin instead. The original download defect returned `http://kong:8000` to the browser. Local runtime URLs are rewritten to `PUBLIC_SUPABASE_URL` (`http://127.0.0.1:54321` locally). Hosted functions may use the public project `SUPABASE_URL` when it is already browser-reachable. Missing, unsafe, or internal public origins fail closed. Request headers cannot override the configured origin. The signed path, token, and 60-second expiry stay unchanged. Unexpected origins and unsafe paths are rejected. Signed tokens are not written to operational logs. The portal then fetches the PDF as a blob and starts a file download instead of opening the signed URL in a new tab. Hosted frontend builds must receive the hosted `VITE_SUPABASE_URL`; they do not hardcode the local development origin.
 
 After authoritative payment recording the client portal shows payment success immediately, then receipt preparation status. When the receipt is ready, the portal initiates one automatic download and keeps a visible Download receipt button. Browser download restrictions fall back to the manual button. Closing the page does not cancel generation. A download is reported as started only after the PDF bytes are retrieved.
 
