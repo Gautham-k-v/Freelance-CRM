@@ -30,10 +30,10 @@ Phase 16B remains conditionally integrated at **87.1%**. This matrix covers Phas
 | R-15 | Storage | Verify actual PDF bytes and integrity; preserve the original payment-receipts object | SHA-256 matched stored metadata; original `phase15a.pdf` retained | 1.0 |
 | R-16 | Download | Immediate payment success, preparation status, bounded wait, automatic download, and manual fallback | Automatic Chrome download of RCT-2026-0008.pdf verified after the signed-URL fix | 1.0 |
 | R-17 | Download | Later re-download after page close; generation failure does not imply payment failure | Client history and administrator re-download verified | 1.0 |
-| R-18 | Client | Client receipt history, status, authorized download, and empty/loading/error states | History, refund status, and authorized download verified; empty-state browser sweep remains | 0.7 |
+| R-18 | Client | Client receipt history, status, authorized download, and empty/loading/error states | History, refund status, authorized download, and empty-state browser sweep verified | 1.0 |
 | R-19 | Client | Clients cannot access another client's receipt metadata, path, or signed URL | Cross-client download denied | 1.0 |
-| R-20 | Admin | Administrator receipt status, download, attempts, sanitized failure, and authorized retry | Status and download verified; administrator retry UI not re-run against a failed genuine receipt | 0.7 |
-| R-21 | Admin | Retry reuses the same receipt number; no unrestricted edit/delete or unverified manual generation | SQL retry reuse passed, including exhausted jobs; UI retry remaining | 0.7 |
+| R-20 | Admin | Administrator receipt status, download, attempts, sanitized failure, and authorized retry | Authenticated administrator retry UI verified against a disposable failed receipt | 1.0 |
+| R-21 | Admin | Retry reuses the same receipt number; no unrestricted edit/delete or unverified manual generation | SQL and administrator UI retry reused the existing receipt number | 1.0 |
 | R-22 | Email | Receipt notification, PDF attachment, outbox delivery, isolation, and deduplication through Phase 15 | Mailpit received RCT-2026-0008.pdf with matching hash | 1.0 |
 | R-23 | Email | Local Mailpit acceptance with disposable recipients; original pending emails remain untouched | Original six pending outbox rows remain pending with attempt count 0 | 1.0 |
 | R-24 | Refunds | Original receipts preserved; refunds do not silently rewrite historical PDFs | Local refund fixtures preserved receipt identity, number, snapshot, and PDF hash | 1.0 |
@@ -44,30 +44,35 @@ Phase 16B remains conditionally integrated at **87.1%**. This matrix covers Phas
 | R-29 | Acceptance | Genuine Test Mode Checkout receipt workflow after explicit user authorization | Genuine Checkout recorded; automatic download repaired on the same receipt by controlled replay | 0.7 |
 | R-30 | Acceptance | Inspect actual generated PDF structure, content, integrity, and sanitized visual evidence | Genuine PDF rendered and text-extracted | 1.0 |
 | R-31 | Database | Ordered install, disposable rollback/reinstall, catalog comparison, and relationship audit | Disposable rollback/reinstall, hardened catalog comparison, and relationship audit passed | 1.0 |
-| R-32 | Regression | Full lint, unit, SQL, concurrency, storage, payment, notification, messaging, meeting, and build regression | Fresh lint, Vitest 246/246, SQL, concurrency 307/307, storage, and builds passed | 1.0 |
+| R-32 | Regression | Full lint, unit, SQL, concurrency, storage, payment, notification, messaging, meeting, and build regression | Fresh lint, Vitest 247/247, SQL, concurrency 307/307, storage, and builds passed | 1.0 |
 | R-33 | Preservation | Media, notification, payment recovery, original baseline, and original receipt object preserved | Original CRM baseline restored; genuine receipt evidence retained | 1.0 |
 | R-34 | Release | Phase 16B webhook blockers remain; genuine webhook-driven receipt acceptance stays in Phase 19 | Blockers retained and extended | 1.0 |
 
 In-scope scored items: 34.  
-Current score sum: 32.2. Current Phase 16C score: **94.7%**.
+Previous score sum: 32.2. Previous Phase 16C score: **94.7%**.  
+Current score sum: 33.1. Current Phase 16C score: **97.4%**.
+
+Newly accepted from 0.7 to 1.0: R-18, R-20, R-21.  
+Remaining 0.7: R-02, R-03, R-29.
 
 ## Separate completeness dimensions
 
 | Dimension | Result |
 | --- | --- |
 | Source implementation completeness | 100% |
+| Independent local acceptance | 97.4% |
 | Genuine payment-to-receipt acceptance | 85% |
 | Financial integrity | 100% |
 | PDF content and design | 100% |
 | Automatic download | 100% |
-| Client receipt management | 85% |
-| Administrator receipt management | 85% |
+| Client receipt management | 100% |
+| Administrator receipt management | 100% |
 | Private Storage security | 100% |
 | Email delivery | 100% |
 | Refund preservation | 100% |
 | Recovery and concurrency | 100% |
 | Responsive UI | 100% |
-| Overall Phase 16C completion | **94.7%** |
+| Overall Phase 16C completion | **97.4%** |
 | Hosted production readiness | Blocked by Phase 19 |
 
-Local Phase 16C acceptance is distinct from production readiness. Production payment activation remains blocked by `P19-PAY-01` through `P19-PAY-08`. Genuine webhook-driven receipt generation, storage, download, and email remain Phase 19 integration tests.
+Local Phase 16C acceptance is distinct from production readiness. Production payment activation remains blocked by `P19-PAY-01` through `P19-PAY-08`. Genuine webhook-driven receipt generation, storage, download, and email remain Phase 19 integration tests. Genuine dismissed Checkout was not repeated. A second genuine Checkout was not initiated.

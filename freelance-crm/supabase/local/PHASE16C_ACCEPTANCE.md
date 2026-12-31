@@ -4,7 +4,7 @@ Sanitized. Do not record credentials, tokens, original message bodies, original 
 
 ## Result
 
-Phase 16C independent receipt acceptance is complete for local Test Mode. Genuine webhook-driven receipt acceptance remains a Phase 19 production release blocker. The feature branch is ready for review and is not merged.
+Phase 16C independent local receipt acceptance is complete for Test Mode, including administrator retry and client empty-state browser checks. Genuine webhook-driven receipt acceptance remains a Phase 19 production release blocker. The feature branch is ready for controlled merge review.
 
 ## Starting identities
 
@@ -16,6 +16,8 @@ Phase 16C independent receipt acceptance is complete for local Test Mode. Genuin
 - Starting Phase 16C score: **80.3%**
 - Temporary public tunnel and proxy: stopped
 - Live Mode activation: disabled
+- Phase 16C-C starting feature HEAD: `0b0bdad995cf67e5adb5db477c4bb8599034d574`
+- Phase 16C-C starting score: **94.7%**
 
 ## Genuine payment preservation
 
@@ -27,7 +29,7 @@ Phase 16C independent receipt acceptance is complete for local Test Mode. Genuin
 - Snapshot: invoice ₹125.00, previous ₹0.00, payment ₹75.00, remaining ₹50.00
 - PDF size 11085 bytes
 - SHA-256 `4db2d3a3dae15736bea67c941dd20a0c16a8eb5b6fa9e1cd5f28021228787ea3`
-- Inspection copies: `/tmp/phase16c-RCT-2026-0008.pdf` and `/tmp/phase16c-inspect/RCT-2026-0008.pdf`
+- Inspection copies: `/tmp/phase16c-inspect/RCT-2026-0008.pdf` and the protected local evidence directory outside Git
 - No genuine Razorpay refund was issued against `pay_UIYneZIPtQXtw5`
 - No second genuine Checkout was initiated after the download repair
 
@@ -126,7 +128,7 @@ Working-local rollback was refused. Disposable identity `freelance_crm_concurren
 Fresh results:
 
 - ESLint passed
-- Vitest 246/246
+- Vitest 247/247
 - Receipt identity SQL 9/9
 - Receipt security SQL 19/19
 - Duplicate callback SQL 4/4
@@ -144,34 +146,57 @@ Fresh results:
 - Local and GitHub Pages production builds passed
 - Production bundles contained no Razorpay secrets or key identifiers
 
-The historical Phase 16B recovery-concurrency runner deletes every non-original notification and requires empty financial tables. That cleanup is incompatible with preserved genuine payment evidence, so a fixture-scoped equivalent was used.
+The historical Phase 16B recovery-concurrency runner previously deleted every non-original notification and required empty financial tables. Maintained payment concurrency runners now refuse any database other than working-local `postgres`, clean only fixture-owned invoices, collections, receipts, notifications, outbox rows, and Storage objects, and preserve unrelated financial or notification records. Supported execution is the verified local Docker database `supabase_db_freelance-crm-local` with working-local identity `postgres`.
+
+## Administrator retry browser acceptance
+
+An isolated disposable receipt-generation failure was created. Genuine `RCT-2026-0008` was not modified.
+
+Authenticated administrator browser checks verified:
+
+- Failed receipt status and sanitized failure reason
+- Retry available only when eligible
+- No extra confirmation dialog on this surface
+- Loading and processing states
+- Successful retry reused the existing receipt identity and number
+- Exactly one receipt object, one collection, and one receipt notification or outbox record
+- Successful PDF download
+- Unauthorized client retry denied
+- Desktop and 390 CSS pixel layouts
+
+Axe reported 0 violations after the disabled download control included its visible label.
+
+## Client empty-state browser acceptance
+
+An authorized disposable client with no eligible receipts verified receipt history empty state, payment history without receipts, no misleading download controls, loading-to-empty transition, keyboard access, accessible control names, and no cross-client receipt information at 1440, 390, and 320 CSS pixels. Automated axe checks reported 0 violations. Manual screen-reader acceptance was not claimed.
 
 ## Original-data preservation and cleanup
 
-A protected working-local dump was captured before cleanup. Disposable Phase 16C invoices, receipts, notifications, and generated Storage objects were removed by exact identifier. Original Storage objects were retained.
+A protected working-local dump was captured before cleanup. Genuine payment evidence was copied to a protected local evidence directory outside Git. Disposable Phase 16C invoices, receipts, notifications, generated Storage objects, and the two Phase 16C acceptance accounts were removed by exact identifier after evidence preservation. Original Storage objects were retained. Late recovery jobs for the genuine request were already succeeded, and stale enqueue targets only open orders.
 
 After cleanup:
 
-- Original 8 Auth users, 7 Google identities, and 4 pending approval accounts remain
-- Two Phase 16C acceptance accounts remain because they own the genuine payment evidence
+- Original 8 Auth users, 7 Google identities, 4 active accounts, and 4 pending approval accounts remain
 - Original leads 2 and 3, projects 1 and 2, grant, assignment, conversations, project messages, in-progress task, meetings, and 11 limiter rows remain
 - Original 6 notifications and 6 pending outbox rows with attempt count 0 remain
-- Original `phase15a.pdf` remains
-- Genuine `INV-2026-0110`, `PR-2026-0080`, `pay_UIYneZIPtQXtw5`, and `RCT-2026-0008` remain
+- Original `phase15a.pdf` and the two original message attachment objects remain
+- Original financial tables are empty
 - Original pending emails were not delivered
+- Original account passwords were not reset
 - Unrelated untracked files were preserved
 
 ## Remaining limitations
 
 - Genuine Razorpay webhook-driven receipt generation, replay, and out-of-order handling remain Phase 19
+- Genuine dismissed Checkout was not repeated
+- A second genuine Checkout was not initiated after the download repair
 - Hosted signed URL, worker, Storage, email, recovery, and monitoring remain Phase 19
 - Refund acknowledgement PDFs are deferred
 - Email delivery is at-least-once
-- Noto Sans Regular does not cover every script
-- Administrator retry UI was verified in SQL rather than against a failed genuine receipt
-- Client empty-state browser sweep remains
+- Noto Sans Regular does not cover every script; unsupported characters fail closed
+- Broader multilingual PDF support is scheduled for Phase 18 review
 - Comprehensive live-media regression remains scheduled for Phase 17A and Phase 18 because meeting authorization and revocation transactions were not modified
 
 ## Score
 
-Phase 16C completion: **94.7%**. Genuine webhook-driven receipt acceptance is not counted as passed.
+Previous Phase 16C completion: **94.7%**. Current Phase 16C completion: **97.4%**. Genuine webhook-driven receipt acceptance is not counted as passed.

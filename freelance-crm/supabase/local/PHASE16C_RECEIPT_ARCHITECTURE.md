@@ -67,7 +67,9 @@ If generation fails, the collection remains recorded. Administrators may retry e
 
 ## PDF content
 
-The PDF is generated server-side with `pdf-lib` and Noto Sans Regular. It includes configured business identity when stored, client identity, receipt number, payment date, invoice and request references, verified amount, currency, method, Razorpay payment reference, invoice total, previous collected amount, current payment, remaining balance at recording time, receipt status, and a system-generated footer. Long unspaced values wrap, multiline addresses keep their line breaks, and the footer stays together across pages. Noto Sans Regular covers Latin Unicode and ₹. Other scripts remain a known limitation.
+The PDF is generated server-side with `pdf-lib` and Noto Sans Regular. It includes configured business identity when stored, client identity, receipt number, payment date, invoice and request references, verified amount, currency, method, Razorpay payment reference, invoice total, previous collected amount, current payment, remaining balance at recording time, receipt status, and a system-generated footer. Long unspaced values wrap, multiline addresses keep their line breaks, and the footer stays together across pages.
+
+Noto Sans Regular covers Latin letters, Latin-1 and Latin Extended characters used in the verified fixtures, common punctuation, and ₹. Amounts are rendered as `INR` with Indian grouping rather than as a universal currency glyph set. The generator now refuses a snapshot when any stored text character has no glyph in this font. That fail-closed check prevents a receipt from being issued with missing or substituted characters. Devanagari, CJK, Arabic, and other uncovered scripts are not supported. Broader multilingual PDF support needs additional licensed fonts and layout work, and is scheduled for Phase 18 review. Universal Unicode support is not claimed.
 
 The CRM currently stores tax rate and label in `workspace_settings`, and client company, address, and profile name. Optional business name, contact, address, and logo fields may be stored later. Missing optional values are omitted. Business addresses, GST numbers, tax registration, and signatures are never invented. The document is labeled as a payment receipt, not a GST tax invoice.
 
@@ -100,6 +102,10 @@ RLS, RPC privileges, Edge Function authorization, and storage policy enforce acc
 ## Correction policy
 
 The original PDF is historical evidence of the collection at recording time. Corrections are represented in CRM status, refunds, and later documents. The original receipt file is not silently rewritten.
+
+## Local regression tooling
+
+`run_phase16b_recovery_concurrency.py`, `run_phase16a_payment_concurrency.py`, and `run_phase16a_final_payment_concurrency.py` run only against working-local `postgres` in `supabase_db_freelance-crm-local`. They create named fixture invoices and delete only those fixture invoices, collections, receipts, jobs, notifications, outbox rows, audit rows, and generated Storage objects. They do not delete unrelated notifications or require empty financial tables. Do not run them against a hosted database.
 
 ## Out of scope
 
