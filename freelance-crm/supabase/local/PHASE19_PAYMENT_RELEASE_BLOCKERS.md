@@ -120,6 +120,10 @@ Production payment activation requires:
 
 No documentation-only waiver is permitted. None of the deferred genuine webhook or hosted receipt requirements above are marked verified.
 
+## Optional GitHub hosted webhook delivery
+
+Phase 17 selected scheduled polling. Recovered GitHub requirements did not mandate webhook ingestion. If a hosted GitHub webhook receiver is later authorized, Phase 19 must provide stable HTTPS infrastructure, verify `X-Hub-Signature-256` on exact raw bytes, and keep GitHub secrets server-side. That optional GitHub path does not waive `P19-PAY-01` through `P19-PAY-08`.
+
 ## Production activation gate
 
 Local Test Mode remains available with `rzp_test_` keys.

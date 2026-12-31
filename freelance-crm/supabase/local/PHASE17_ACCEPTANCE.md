@@ -1,6 +1,6 @@
 # Phase 17 acceptance
 
-Sanitized. This records local genuine GitHub App acceptance. It is not production readiness and it is not a merge authorization.
+Sanitized. This records local genuine GitHub App acceptance and the final closure review. It is not production readiness and it is not a merge authorization.
 
 ## GitHub App
 
@@ -49,25 +49,70 @@ The independent worker uses a 15-minute interval. The first cycle claimed nothin
 
 Administrator project 667 showed the connected repository, Sync now, publication controls, and genuine commit and pull request rows. The client page showed only the published summary. Required widths 1920, 1440, 1280, 1024, 768, 390, and 320 were checked. A narrow-screen filter clip was corrected. GitHub controls are labeled and keyboard-focusable. Disconnect confirmation closed with Escape. Manual screen-reader testing was not performed.
 
+## Final closure review
+
+R-17 was reclassified from a deferred hosted-webhook gap to a completed review of an optional architecture alternative. Scheduled polling remains the selected path.
+
+R-22 used isolated CRM fixtures and simulated provider error codes. Temporary authorization failure did not notify. The third claimed authorization failure notified administrators only. Repeated failures were deduplicated. Client, developer, and employer accounts received no failure notice. Notice text contained no token, secret, or private repository detail. Recovery after a later successful synchronization reset the attempt count. Original pending outbox identifiers stayed unchanged. These checks are not genuine GitHub App uninstall or repository-removal evidence.
+
+R-25 controlled SQL covered simulated rename, transfer, removal from the installation, revoked installation status, stable repository id, stale active connection, disconnect, reconnect, and recovery. Synchronization now resolves a stored repository by stable GitHub id and still requires installation membership. Genuine rename, transfer, removal, and App uninstall of `Gautham-k-v/Freelance-CRM` were not performed.
+
+R-26 automated axe checks on the populated administrator GitHub page and the populated client project page reported 0 violations at 1280 and 320 CSS pixels. Disconnect confirmation used `role="dialog"`, `aria-modal="true"`, and `aria-labelledby`. Escape closed the dialog and restored focus to Disconnect. Search results moved with ArrowDown. Escape closed the result list. Manual screen-reader acceptance was not performed and remains a Phase 18 item.
+
+The shared header search placeholder clipped at 320 CSS pixels. The defect affected the shared header. Empty placeholder padding was reduced, and the activity-alert chip is hidden below 360 CSS pixels so the bell remains the accessible notification control. Placeholder `Search CRM` was fully visible at 320, 375, 390, 768, 1024, 1280, 1440, and 1920 for the checked roles.
+
+## Wrong-database regression execution
+
+The first full Phase 17 regression command used working-local `postgres` for every SQL suite and did not stop on the first failure.
+
+Disposable-only suites invoked against working-local:
+
+- `save_project_atomic_runtime_test.sql`
+- `messaging_platform_runtime_test.sql`
+- `messaging_platform_queries_runtime_test.sql`
+- `messaging_group_management_runtime_test.sql`
+- `messaging_attachment_ops_runtime_test.sql`
+- `messaging_realtime_runtime_test.sql`
+- `meeting_platform_runtime_test.sql`
+- `phase15a_project_notification_runtime_test.sql`
+
+Those files already refused `postgres` before writes. Working-local counts stayed intact.
+
+Working-local suites that ran while Phase 17 fixtures were present:
+
+- `phase16a_final_timezone_scheduler_test.sql` failed `original_outbox_untouched` because pending outbox was not 6, then rolled back.
+- `auth_phase11_admin_approval_runtime_test.sql` failed `existing_pending_developers_untouched` because pending developer count was 4, then rolled back.
+- `phase16c_payment_receipts_concurrency_test.sql` failed `Choose an active client account` inside `BEGIN` and rolled back when the session closed.
+
+`phase15a_receipt_runtime_test.sql` was already targeted at `freelance_crm_concurrency_test` and failed `A notification recipient is required` during that mixed run. Later isolated re-runs after fixture cleanup passed. Original baseline identifiers were restored before this closure review and re-verified after the closure fixtures were removed.
+
+Root cause: the regression command hardcoded `-d postgres` and lacked fail-fast control, so disposable-only files were sent to the wrong database and working-local suites ran against a fixture-bearing baseline.
+
 ## Regression and database
 
+Fresh closure results:
+
 - ESLint passed.
-- Vitest: 257/257.
+- Vitest: 260/260.
 - GitHub runtime SQL: 14/14.
 - GitHub security SQL: 12/12.
+- GitHub notification SQL: 16/16.
+- GitHub lifecycle SQL: 9/9.
+- Database identity guard test passed. Disposable-only files rejected working-local `postgres`. Working-local GitHub files rejected `freelance_crm_concurrency_test`. Working-local project and profile counts stayed unchanged.
+- Phase 15 notification runtime passed on working-local.
+- Phase 15A project notification and receipt suites passed on `freelance_crm_concurrency_test` after disposable-only prerequisites were seeded and then removed.
 - Disposable concurrency: 307/307.
 - Hardened catalog comparison passed.
 - Relationship audit confirmed invalid relationships: 0.
 - Both production builds passed.
 - Bundle secret scan found no GitHub private key, installation token, or service-role key.
 - Working-local rollback was refused.
-- Disposable rollback and reinstall succeeded. A second Phase 17 install was refused.
-- Original working-local baseline returned to 8 users, projects 1 and 2, empty GitHub tables, 6 notifications, and 6 pending outbox rows with attempt count 0.
+- Original working-local baseline fingerprints matched after fixture cleanup and after the fresh regression.
 
 ## Remaining limitations
 
-- Hosted webhook delivery remains deferred. No public tunnel was opened.
-- Genuine repository rename or App uninstall was not performed.
+- Hosted webhook delivery remains an optional later alternative. No public tunnel was opened.
+- Genuine repository rename, transfer, removal, or App uninstall was not performed.
 - Manual screen-reader acceptance was not performed.
 - Hosted Supabase was not deployed.
 - Razorpay Live Mode remains disabled.

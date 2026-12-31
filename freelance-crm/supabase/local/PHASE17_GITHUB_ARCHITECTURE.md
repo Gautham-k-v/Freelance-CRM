@@ -77,7 +77,14 @@ Default automatic interval: 15 minutes. This is intentionally slower than media,
 
 Recovered requirements listed future webhooks. They do not mandate webhook ingestion for the first implementation. Manual and scheduled synchronization can satisfy local acceptance.
 
-If a webhook receiver is added later, it must verify `X-Hub-Signature-256` against exact raw bytes, reject unsigned or modified requests, and store no unnecessary raw payload. Genuine hosted GitHub webhook delivery remains a Phase 19 item if stable public infrastructure is unavailable. This phase will not reopen a temporary public tunnel.
+R-17 classification:
+
+- Previous genuine-acceptance classification: hosted webhook delivery treated as an unmet Phase 17 gap, scored 0.7.
+- Corrected classification: optional architecture alternative. Scheduled polling is the selected synchronization path and is the polling-equivalent acceptance path.
+- R-17 is a review requirement, not a mandatory functional webhook requirement and not a hosted production requirement for this phase.
+- Hosted webhook delivery, if later implemented, belongs with Phase 19 and must verify signatures on exact raw bytes.
+
+If a webhook receiver is added later, it must verify `X-Hub-Signature-256` against exact raw bytes, reject unsigned or modified requests, and store no unnecessary raw payload. This phase will not reopen a temporary public tunnel.
 
 ## Publication
 
@@ -89,7 +96,7 @@ Developers and employers remain denied. No recovered requirement explicitly gran
 
 ## Notifications
 
-Notify administrators only for persistent synchronization or authorization failure. Notify clients only after explicit publication, and only through existing preference-aware notification contracts. Do not notify on every commit or every successful poll. Preserve the original six pending outbox rows.
+Notify administrators only for persistent synchronization or authorization failure. Temporary authorization failures do not notify. Persistent failure is three claimed synchronization attempts. Authorization-class codes `authorization_required`, `revoked`, and `not_found` notify `github.authorization_revoked`. Other repeated failures notify `github.sync_failed`. Notices are administrator-only, generic, and deduplicated. A later successful synchronization resets the attempt count. Notify clients only after explicit publication, and only through existing preference-aware notification contracts. Do not notify on every commit or every successful poll. Preserve the original six pending outbox rows. Simulated provider error codes are not genuine GitHub revocation.
 
 ## Secret handling
 

@@ -11,7 +11,7 @@ Do not invent mentor requirement identifiers. The recovered original mentor list
 
 Phase 16C is closed at **97.4%**. Phase 16B remains conditionally integrated at **87.1%**. This matrix covers Phase 17 only.
 
-Genuine hosted GitHub webhook delivery remains deferred unless stable public infrastructure is later authorized. Locally signed fixtures are not genuine provider webhook acceptance. Deferred genuine provider acceptance is not counted as passed.
+Genuine hosted GitHub webhook delivery remains an optional later alternative unless stable public infrastructure is later authorized. Locally signed fixtures are not genuine provider webhook acceptance. Deferred genuine provider lifecycle and screen-reader acceptance is not counted as passed.
 
 ## Recovered sources
 
@@ -131,16 +131,16 @@ GitHub App installation authentication was verified against `Gautham-k-v/Freelan
 | R-14 | Branch-name prohibition retained | 1.0 |
 | R-15 | Manual Sync now verified against the authorized repository | 1.0 |
 | R-16 | Independent 15-minute worker claimed and synchronized a due job | 1.0 |
-| R-17 | Webhooks reviewed as not mandatory; hosted delivery deferred | 0.7 |
+| R-17 | Webhook review complete; scheduled polling is the selected path; hosted webhooks remain an optional later alternative | 1.0 |
 | R-18 | Private by default; publish and unpublish verified | 1.0 |
 | R-19 | Administrator GitHub section verified with genuine activity | 1.0 |
 | R-20 | Client page shows only the published summary | 1.0 |
 | R-21 | Access boundary preserved | 1.0 |
-| R-22 | Publication notices used existing contracts; persistent authorization-failure notify not fully exercised | 0.7 |
+| R-22 | Persistent authorization-failure notification exercised with simulated provider failures; genuine GitHub revocation not performed | 1.0 |
 | R-23 | Database, RPC, Edge authorization, and installation repository boundary verified | 1.0 |
 | R-24 | Genuine GitHub API acceptance completed on the authorized repository | 1.0 |
-| R-25 | Duplicate, concurrent, stale-lease, and simulated failure recovery verified; genuine rename or uninstall not performed | 0.7 |
-| R-26 | Required widths checked; manual screen-reader acceptance not performed | 0.7 |
+| R-25 | Controlled rename, transfer, removal, revocation, reconnect, and stable repository-id checks verified; genuine GitHub rename or uninstall not performed | 0.7 |
+| R-26 | Automated axe checks on populated administrator and client GitHub surfaces reported 0 violations; manual screen-reader acceptance not performed | 0.7 |
 | R-27 | Disposable rollback and reinstall demonstrated, including client privacy | 1.0 |
 | R-28 | Full lint, unit, SQL, concurrency, build, and secret-scan regression completed | 1.0 |
 | R-29 | Original baseline restored after genuine fixtures | 1.0 |
@@ -148,7 +148,15 @@ GitHub App installation authentication was verified against `Gautham-k-v/Freelan
 | R-31 | Production, Live Mode, and tunnel constraints preserved | 1.0 |
 | R-32 | Architecture, setup, acceptance, and remaining hosted limitations recorded | 1.0 |
 
-Acceptance score sum: 30.8. Phase 17 score: **96.3%**.
+Acceptance score sum: 31.4. Phase 17 score: **98.1%**.
+
+## R-17 classification correction
+
+Previous classification: hosted webhook delivery treated as an unmet Phase 17 acceptance gap, scored 0.7.
+
+Corrected classification: optional architecture alternative. Recovered requirements listed future webhooks and did not mandate webhook ingestion. Phase 16C required acceptance is “webhook or polling authenticity if those paths are implemented.” Scheduled polling was selected and genuinely verified. R-17 remains a completed review requirement. Hosted webhook delivery is not a Phase 17 functional requirement. If a receiver is added later, it belongs with Phase 19 and must verify signatures on exact raw bytes.
+
+Scoring change: R-17 moved from 0.7 to 1.0 because the review is complete and the selected polling path is verified. The requirement was not removed.
 
 Local acceptance is distinct from hosted production readiness.
 
@@ -173,7 +181,7 @@ The starting percentage is high only because recovered database foundation, priv
 | Recovery and concurrency | Missing |
 | Genuine GitHub API acceptance | Blocked pending App installation authorization |
 | Webhook acceptance | Not mandatory from recovered requirements; genuine hosted delivery deferred |
-| Overall Phase 17 completion | **96.3%** after genuine local acceptance |
+| Overall Phase 17 completion | **98.1%** after final closure review |
 | Hosted production readiness | Not started |
 
 Local Phase 17 acceptance is distinct from production readiness. Production payment activation remains blocked by `P19-PAY-01` through `P19-PAY-08`.

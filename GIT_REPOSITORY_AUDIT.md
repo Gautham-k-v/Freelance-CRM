@@ -166,6 +166,14 @@ Updated inventory after documentation backup closure:
 
 Result: **399 of 399 = 100.0%** of the updated required source and documentation inventory.
 
+Updated inventory after the Phase 17 closure review:
+
+- Same definition, plus the newly required Phase 17 notification persistence SQL, notification and lifecycle suites referenced by `SQL_EXECUTION_ORDER.md`, the shared header search test, and `PHASE18_OUTSTANDING.md`.
+- Denominator: **407**
+- Diagnostic runners, including the database identity guard runner, remain excluded.
+
+Result after those files are tracked: **407 of 407 = 100.0%**.
+
 Git source backup is not a complete working-environment backup. Additional protected backups required:
 
 - local env files and GitHub App private key, stored outside Git
