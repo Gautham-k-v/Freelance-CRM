@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
-import { installationToken, readRepository, readRepositoryActivity } from "../_shared/githubApp.ts"
+import { assertInstallationRepository, installationToken, readRepository, readRepositoryActivity } from "../_shared/githubApp.ts"
 import { mapCommitActivity, mapPullRequestActivity } from "../_shared/githubClient.js"
 
 function json(body: unknown, status = 200) {
@@ -48,6 +48,11 @@ Deno.serve(async (request) => {
       const auth = await installationToken()
       if (!auth.ok) {
         await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: auth.code })
+        continue
+      }
+      const allowed = await assertInstallationRepository(connection.owner, connection.repo_name, auth.token)
+      if (!allowed.ok) {
+        await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: allowed.code })
         continue
       }
       const metadata = await readRepository(connection.owner, connection.repo_name, auth.token)

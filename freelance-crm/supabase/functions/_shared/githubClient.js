@@ -6,6 +6,11 @@ export function githubConfigured(env = {}) {
   return Boolean(String(env.GITHUB_APP_ID || "").trim() && String(env.GITHUB_APP_INSTALLATION_ID || "").trim() && String(env.GITHUB_APP_PRIVATE_KEY || "").trim())
 }
 
+export function installationIncludesRepository(repositories, owner, repo) {
+  const wanted = `${owner}/${repo}`.toLowerCase()
+  return (repositories || []).some((item) => String(item?.full_name || "").toLowerCase() === wanted)
+}
+
 export function trustedGitHubUrl(path) {
   const clean = String(path || "")
   if (!clean.startsWith("/") || clean.startsWith("//") || clean.includes("://") || clean.includes("\\")) return null

@@ -3,6 +3,7 @@ import {
   classifyGitHubFailure,
   githubPaged,
   githubRequest,
+  installationIncludesRepository,
   mapCommitActivity,
   mapPullRequestActivity,
   parseGitHubRepositoryIdentity,
@@ -54,6 +55,12 @@ describe("trusted GitHub client", () => {
       updated_at: "2026-12-02T00:00:00Z",
       user: { login: "devuser" },
     })).toMatchObject({ github_id: "17", pull_request_state: "merged" })
+  })
+
+  it("accepts only repositories returned by the installation listing", () => {
+    const repositories = [{ full_name: "Gautham-k-v/Freelance-CRM" }]
+    expect(installationIncludesRepository(repositories, "Gautham-k-v", "Freelance-CRM")).toBe(true)
+    expect(installationIncludesRepository(repositories, "octocat", "Hello-World")).toBe(false)
   })
 
   it("stops pagination when the next link leaves api.github.com", async () => {

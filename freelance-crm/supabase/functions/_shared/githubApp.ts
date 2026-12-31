@@ -1,5 +1,5 @@
 import { createPrivateKey, sign } from "node:crypto"
-import { githubConfigured, githubPaged, githubRequest } from "./githubClient.js"
+import { githubConfigured, githubPaged, githubRequest, installationIncludesRepository } from "./githubClient.js"
 
 type GitHubEnv = {
   GITHUB_APP_ID?: string
@@ -68,6 +68,13 @@ export async function installationToken() {
   cachedToken = token
   cachedUntil = Date.now() + 50 * 60 * 1000
   return { ok: true as const, token }
+}
+
+export async function assertInstallationRepository(owner: string, repo: string, token: string) {
+  const listed = await githubPaged("/installation/repositories?per_page=100", { token })
+  if (!listed.ok) return listed
+  if (!installationIncludesRepository(listed.data, owner, repo)) return { ok: false as const, code: "not_found" }
+  return { ok: true as const }
 }
 
 export async function readRepository(owner: string, repo: string, token: string) {
