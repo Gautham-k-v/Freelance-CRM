@@ -466,6 +466,17 @@ These files are local working-database steps. Apply them only on working-local a
 
 The first file adds receipt identity, numbering, immutable snapshots, generation jobs, claim leases, and authorized RPCs. The second file lets the trusted email worker read a prepared receipt attachment. It extends `payment_verified_events.receipt_status` without creating a second financial ledger. The retry repair replaces eligibility and retry so an exhausted or failed job can be retried without creating a second open job. It is safe to rerun. Rollback is `supabase/local/phase16c_payment_receipts_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase16c_payment_receipts_runtime_test.sql`, `supabase/local/phase16c_payment_receipts_security_test.sql`, `supabase/local/phase16c_payment_receipts_concurrency_test.sql`, and `supabase/local/phase16c_receipt_refund_snapshot_test.sql`. Each ends with `ROLLBACK`. `phase16c_payment_receipts.sql` is run-once and refuses a second install. Do not roll back working-local. If generated receipts must be retained, keep the Phase 16C schema installed and recover forward.
 
+## Local Phase 17 GitHub integration
+
+These files are local working-database steps. Apply them only on working-local and the approved disposable database. Do not run them on hosted Supabase from this phase.
+
+1. Keep `supabase/github_integration.sql` installed. It creates one repository connection per project and sanitized commit and pull request activity. It is run-once and refuses a second install.
+2. `supabase/local/phase17_github_sync.sql`
+
+The Phase 17 file adds synchronization health, durable jobs, publication summaries, publication audit, and administrator RPCs. It does not add branch columns, tokens, raw payloads, or developer or employer access. Rollback is `supabase/local/phase17_github_sync_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase17_github_sync_runtime_test.sql` and `supabase/local/phase17_github_sync_security_test.sql`. Each ends with `ROLLBACK`. Do not roll back working-local.
+
+Local Edge Functions serve `github-project` with the normal JWT check and `github-sync-worker` with `verify_jwt = false`. The worker still requires `github_sync_secret`. GitHub App credentials stay in `supabase/functions/.env.local`. Genuine GitHub API acceptance waits for explicit App installation authorization.
+
 ## Local Phase 16A portal authorization checks
 
 These checks do not install schema. Run `supabase/local/phase16a_portal_authorization_runtime_test.sql` on working-local after the Phase 16A timezone files. The suite ends with `ROLLBACK`. It verifies that anonymous, pending, client, developer, and employer accounts cannot read unauthorized invoices, salary, expenses, or projects.
