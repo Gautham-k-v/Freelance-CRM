@@ -57,4 +57,4 @@ Hosted acceptance is not part of this local setup. When later authorized, store 
 
 ## After configuration
 
-Tell the agent that the App is installed and the local environment file is updated. Do not paste the private key or any token. Genuine API acceptance can then verify installation authentication, repository identity, commits, pull requests, synchronization, publication, and disconnection against the authorized repository.
+The App is installed on `Gautham-k-v/Freelance-CRM` only. Local credentials stay in the gitignored function environment file. Do not paste the private key or any token. Genuine local acceptance verified installation authentication, selected-repository restriction, commits, pull requests, synchronization, publication, and disconnection against that repository.

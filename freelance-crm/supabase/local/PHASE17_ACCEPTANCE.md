@@ -1,33 +1,75 @@
 # Phase 17 acceptance
 
-Sanitized checkpoint. This is not final Phase 17 acceptance.
+Sanitized. This records local genuine GitHub App acceptance. It is not production readiness and it is not a merge authorization.
 
-## Stop gate
+## GitHub App
 
-GitHub App credentials are not configured. Genuine installation authentication, repository reads, commits, pull requests, pagination, and revoked-access behavior are not accepted.
+- App name: Freelance CRM Integration
+- App ID: 6487731
+- Installation ID: 199984163
+- Installation account: Gautham-k-v
+- Repository selection: selected
+- Authorized repository: Gautham-k-v/Freelance-CRM
+- Permissions: Contents read, Metadata read, Pull requests read
+- Webhooks: disabled
+- Private key stored only in the protected local secrets path and gitignored `supabase/functions/.env.local`
 
-Do not paste a private key or installation token into chat. Store them only in `supabase/functions/.env.local` after explicit authorization to create and install the App. Follow `PHASE17_GITHUB_SETUP.md`.
+The installation listing returned exactly one repository, `Gautham-k-v/Freelance-CRM`. A GitHub installation token can still read some public repositories outside that selection. The CRM independently rejects repositories that are not in the installation listing.
 
-## Verified in this checkpoint
+## Genuine synchronization
 
-- Working-local and remote `develop` remained `d3e8cb2c85b348f363139596e8211858f9667a5e` at the start.
-- `origin/main` remained `7ba4755bf6b86525986d235c5947d92098eca237`.
-- Feature branch `feature/github-project-integration` was created from that `develop` commit.
-- `github_integration.sql` is the recovered foundation. Phase 17 adds sync jobs, publication summaries, and RPCs without branch columns or credential columns.
-- Runtime SQL: 14/14 passed and rolled back.
-- Security SQL: administrator, owning client, cross-client, developer, employer, pending, and anonymous checks passed and rolled back.
-- Vitest GitHub identity and client tests passed.
-- Administrator project page showed connection status, Sync now, disconnect confirmation, private commit text, and published pull request text.
-- Sync now failed closed with `not_configured` and did not expose a token.
-- An unsafe repository identity was rejected before a server request.
-- Client project page showed only `Approved fixture progress`. The private commit and repository URL were not shown.
-- Disposable UI fixtures and their two sent outbox rows were removed. Original counts returned to 8 users, projects 1 and 2, 6 notifications, and 6 pending outbox rows with attempt count 0. GitHub tables are empty again.
+Disposable CRM project 667 was connected to existing `Gautham-k-v/Freelance-CRM` activity. No GitHub commits or pull requests were manufactured.
 
-## Not accepted yet
+- Verify, connect, manual sync, disconnect, and reconnect succeeded.
+- First sync stored 41 rows: 28 commits and 13 pull requests.
+- A second sync kept 41 rows.
+- Concurrent sync returned 200 and 409.
+- Pagination returned distinct commit pages and a next link.
+- Token renewal produced a different short-lived installation token.
+- Connecting `octocat/Hello-World` was rejected by the CRM installation boundary.
 
-- Genuine GitHub API reads.
-- Hosted webhook delivery. Webhooks are not mandatory for the first implementation, and no public tunnel was opened.
-- Full responsive matrix and automated accessibility sweep.
-- Full regression. Disposable install, rollback, and reinstall were demonstrated on `freelance_crm_concurrency_test` after the rollback dropped the publication trigger before its function.
-- Full regression.
-- Pull request merge. Merge still requires explicit final authorization.
+## Publication and privacy
+
+Activity stayed private by default. An administrator published one sanitized summary. The owning client received only `client_summary`, activity type, and timestamp. Clients cannot select internal titles, URLs, author names, or GitHub identifiers from the activity table. Unpublish hid the row again.
+
+Cross-client, developer, employer, pending, inactive, and anonymous access was denied in API and browser checks.
+
+## Automatic synchronization
+
+The independent worker uses a 15-minute interval. The first cycle claimed nothing because the job was not due. A later cycle claimed and synchronized the due disposable connection. Activity remained 41 rows. After fixture cleanup, a delayed worker cycle claimed 0 and did not recreate deleted rows.
+
+## Failure and recovery
+
+- Worker requests without the shared secret were rejected.
+- A simulated `provider_unavailable` failure was recorded, then a later manual sync recovered.
+- An expired lease was released, and a due worker cycle recovered synchronization.
+- Simulated provider failure is distinct from genuine GitHub API reads.
+
+## Browser, responsive, and accessibility
+
+Administrator project 667 showed the connected repository, Sync now, publication controls, and genuine commit and pull request rows. The client page showed only the published summary. Required widths 1920, 1440, 1280, 1024, 768, 390, and 320 were checked. A narrow-screen filter clip was corrected. GitHub controls are labeled and keyboard-focusable. Disconnect confirmation closed with Escape. Manual screen-reader testing was not performed.
+
+## Regression and database
+
+- ESLint passed.
+- Vitest: 257/257.
+- GitHub runtime SQL: 14/14.
+- GitHub security SQL: 12/12.
+- Disposable concurrency: 307/307.
+- Hardened catalog comparison passed.
+- Relationship audit confirmed invalid relationships: 0.
+- Both production builds passed.
+- Bundle secret scan found no GitHub private key, installation token, or service-role key.
+- Working-local rollback was refused.
+- Disposable rollback and reinstall succeeded. A second Phase 17 install was refused.
+- Original working-local baseline returned to 8 users, projects 1 and 2, empty GitHub tables, 6 notifications, and 6 pending outbox rows with attempt count 0.
+
+## Remaining limitations
+
+- Hosted webhook delivery remains deferred. No public tunnel was opened.
+- Genuine repository rename or App uninstall was not performed.
+- Manual screen-reader acceptance was not performed.
+- Hosted Supabase was not deployed.
+- Razorpay Live Mode remains disabled.
+- Phase 19 payment and receipt blockers remain.
+- Merge into `develop` still requires explicit approval.

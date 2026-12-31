@@ -109,6 +109,49 @@ Checkpoint score sum: 25.5. Checkpoint Phase 17 score: **79.7%**.
 
 This checkpoint percentage is not final acceptance. Genuine GitHub API acceptance, full responsive coverage, disposable rollback, and full regression remain open.
 
+## Genuine acceptance
+
+GitHub App installation authentication was verified against `Gautham-k-v/Freelance-CRM`. Scores below use fresh local evidence. They are not a 100% claim.
+
+| ID | Acceptance status | Score |
+| --- | --- | --- |
+| R-01 | Recovered requirements recorded | 1.0 |
+| R-02 | Foundation SQL tracked and installed | 1.0 |
+| R-03 | Genuine sanitized commit and pull request upsert verified | 1.0 |
+| R-04 | Forbidden-column contract preserved | 1.0 |
+| R-05 | Administrator table access and client summary RPC verified | 1.0 |
+| R-06 | Developer and employer denial re-verified | 1.0 |
+| R-07 | Genuine App JWT and short-lived installation token verified | 1.0 |
+| R-08 | GitHub App architecture selected | 1.0 |
+| R-09 | Genuine connect, verify, disconnect, and reconnect verified | 1.0 |
+| R-10 | Canonical identity and unsafe URL rejection verified | 1.0 |
+| R-11 | Genuine pagination, timeouts, and sanitized failures verified | 1.0 |
+| R-12 | Genuine commit synchronization and deduplication verified | 1.0 |
+| R-13 | Genuine pull request synchronization without duplicate rows | 1.0 |
+| R-14 | Branch-name prohibition retained | 1.0 |
+| R-15 | Manual Sync now verified against the authorized repository | 1.0 |
+| R-16 | Independent 15-minute worker claimed and synchronized a due job | 1.0 |
+| R-17 | Webhooks reviewed as not mandatory; hosted delivery deferred | 0.7 |
+| R-18 | Private by default; publish and unpublish verified | 1.0 |
+| R-19 | Administrator GitHub section verified with genuine activity | 1.0 |
+| R-20 | Client page shows only the published summary | 1.0 |
+| R-21 | Access boundary preserved | 1.0 |
+| R-22 | Publication notices used existing contracts; persistent authorization-failure notify not fully exercised | 0.7 |
+| R-23 | Database, RPC, Edge authorization, and installation repository boundary verified | 1.0 |
+| R-24 | Genuine GitHub API acceptance completed on the authorized repository | 1.0 |
+| R-25 | Duplicate, concurrent, stale-lease, and simulated failure recovery verified; genuine rename or uninstall not performed | 0.7 |
+| R-26 | Required widths checked; manual screen-reader acceptance not performed | 0.7 |
+| R-27 | Disposable rollback and reinstall demonstrated, including client privacy | 1.0 |
+| R-28 | Full lint, unit, SQL, concurrency, build, and secret-scan regression completed | 1.0 |
+| R-29 | Original baseline restored after genuine fixtures | 1.0 |
+| R-30 | Existing workers remained independent | 1.0 |
+| R-31 | Production, Live Mode, and tunnel constraints preserved | 1.0 |
+| R-32 | Architecture, setup, acceptance, and remaining hosted limitations recorded | 1.0 |
+
+Acceptance score sum: 30.8. Phase 17 score: **96.3%**.
+
+Local acceptance is distinct from hosted production readiness.
+
 The starting percentage is high only because recovered database foundation, privacy contracts, baseline preservation, and release constraints already exist. Functional GitHub integration is not implemented.
 
 ## Separate completeness dimensions at start
@@ -130,7 +173,7 @@ The starting percentage is high only because recovered database foundation, priv
 | Recovery and concurrency | Missing |
 | Genuine GitHub API acceptance | Blocked pending App installation authorization |
 | Webhook acceptance | Not mandatory from recovered requirements; genuine hosted delivery deferred |
-| Overall Phase 17 completion | **35.6%** |
+| Overall Phase 17 completion | **96.3%** after genuine local acceptance |
 | Hosted production readiness | Not started |
 
 Local Phase 17 acceptance is distinct from production readiness. Production payment activation remains blocked by `P19-PAY-01` through `P19-PAY-08`.

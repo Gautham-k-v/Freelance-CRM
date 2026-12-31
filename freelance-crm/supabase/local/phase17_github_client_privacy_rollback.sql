@@ -4,6 +4,13 @@
 
 begin;
 
+do $$
+begin
+  if current_database() is distinct from 'freelance_crm_concurrency_test' then
+    raise exception 'Phase 17 client privacy rollback is limited to freelance_crm_concurrency_test.';
+  end if;
+end $$;
+
 drop function if exists public.client_read_published_github_activity(integer);
 
 drop policy if exists project_github_activity_client_select on public.project_github_activity;

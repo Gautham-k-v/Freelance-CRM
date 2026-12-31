@@ -8,7 +8,7 @@ Use a GitHub App with read-only installation permissions, short-lived installati
 
 This choice does not conflict with recovered requirements. The 30 November 2026 foundation requires administrator-controlled repository connections, server-side GitHub API requests, and no tokens in frontend-accessible tables. A GitHub App satisfies those constraints more tightly than a personal access token or user OAuth token.
 
-Implementation stops at the manual GitHub App configuration gate until the operator creates and installs the App. Credentials must be stored only in protected local environment files. They must never be pasted into chat.
+The operator created and installed the App on the authorized repository. Credentials remain only in protected local environment files. They must never be pasted into chat.
 
 ## Comparison
 
