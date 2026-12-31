@@ -5,7 +5,11 @@ from __future__ import annotations
 import subprocess
 import threading
 
-PSQL = ["docker", "exec", "-i", "supabase_db_freelance-crm-local", "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt"]
+PSQL = [
+    "/Applications/Docker.app/Contents/Resources/bin/docker",
+    "exec", "-i", "supabase_db_freelance-crm-local",
+    "psql", "-U", "postgres", "-d", "postgres", "-v", "ON_ERROR_STOP=1", "-qAt",
+]
 ORIGINAL_NOTIFICATIONS = (
     "3f5a1067-04d7-46c7-9723-b2c665925c7d",
     "10c30cf7-6e4b-4d2a-82bb-5d6252ed2cfa",
@@ -28,20 +32,45 @@ def psql(sql: str) -> str:
     return subprocess.check_output(PSQL + ["-c", sql], text=True).strip()
 
 
+def require_working_local() -> None:
+    identity = psql("select current_database();")
+    if identity != "postgres":
+        raise SystemExit(f"PHASE16A CONCURRENCY REFUSED identity={identity}")
+
+
 def cleanup(invoice_id: str | None) -> None:
-    if invoice_id:
-        psql(f"delete from public.invoice_payments where invoice_id = '{invoice_id}';")
-        psql("alter table public.invoices disable trigger invoices_guard_delete;")
-        psql(f"delete from public.invoices where id = '{invoice_id}';")
-        psql("alter table public.invoices enable trigger invoices_guard_delete;")
-    ids = ",".join(f"'{item}'" for item in ORIGINAL_NOTIFICATIONS)
-    psql(f"delete from public.notifications where id not in ({ids});")
-    outbox = ",".join(f"'{item}'" for item in ORIGINAL_OUTBOX)
-    psql(f"delete from public.email_outbox where id not in ({outbox});")
+    if not invoice_id:
+        return
+    payment_ids = psql(
+        f"select coalesce(string_agg(id::text, ','), '') from public.invoice_payments where invoice_id = '{invoice_id}';"
+    )
+    source_ids = [invoice_id]
+    if payment_ids:
+        source_ids.extend(item for item in payment_ids.split(",") if item)
+    sources = ",".join(f"'{item}'" for item in source_ids)
+    psql(
+        "delete from public.email_outbox where notification_id in ("
+        f"select id from public.notifications where source_id in ({sources})"
+        ");"
+    )
+    psql(f"delete from public.notifications where source_id in ({sources});")
+    psql(f"delete from public.invoice_payments where invoice_id = '{invoice_id}';")
+    psql("alter table public.invoice_items disable trigger invoice_items_guard;")
+    psql("alter table public.invoices disable trigger invoices_guard_delete;")
+    psql(f"delete from public.invoices where id = '{invoice_id}';")
+    psql("alter table public.invoices enable trigger invoices_guard_delete;")
+    psql("alter table public.invoice_items enable trigger invoice_items_guard;")
 
 
 def main() -> None:
+    require_working_local()
     invoice_id = None
+    original_notifications = psql("select count(*) from public.notifications;")
+    original_outbox = psql(
+        "select count(*) from public.email_outbox where id in ("
+        + ",".join(f"'{item}'" for item in ORIGINAL_OUTBOX)
+        + ") and status = 'pending' and attempt_count = 0;"
+    )
     try:
         client_id = psql("select user_id from public.clients order by created_at limit 1;")
         invoice_id = psql(
@@ -82,14 +111,22 @@ def main() -> None:
         print("PHASE16A CONCURRENCY PASSED")
     finally:
         cleanup(invoice_id)
-        leftover_invoices = psql("select count(*) from public.invoices;")
-        leftover_payments = psql("select count(*) from public.invoice_payments;")
+        leftover_invoice = psql("select count(*) from public.invoices where notes = 'phase16a-concurrency';")
+        leftover_payments = (
+            psql(f"select count(*) from public.invoice_payments where invoice_id = '{invoice_id}';")
+            if invoice_id
+            else "0"
+        )
         notifications = psql("select count(*) from public.notifications;")
-        outbox = psql("select count(*) from public.email_outbox where status = 'pending' and attempt_count = 0;")
-        if leftover_invoices != "0" or leftover_payments != "0" or notifications != "6" or outbox != "6":
+        outbox = psql(
+            "select count(*) from public.email_outbox where id in ("
+            + ",".join(f"'{item}'" for item in ORIGINAL_OUTBOX)
+            + ") and status = 'pending' and attempt_count = 0;"
+        )
+        if leftover_invoice != "0" or leftover_payments != "0" or notifications != original_notifications or outbox != original_outbox:
             raise SystemExit(
                 "PHASE16A CONCURRENCY CLEANUP FAILED "
-                f"invoices={leftover_invoices} payments={leftover_payments} "
+                f"invoice={leftover_invoice} payments={leftover_payments} "
                 f"notifications={notifications} outbox={outbox}"
             )
 
