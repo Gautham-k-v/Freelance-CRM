@@ -96,7 +96,7 @@ export default function ClientReceiptsPage() {
                     <td>{row.payment_date ? formatDate(row.payment_date) : "—"}</td>
                     <td>{formatInr(row.amount)}</td>
                     <td><StatusBadge status={receiptStatusLabel(row.receipt_status)} /></td>
-                    <td><ReceiptRefundNote receipt={row} refunds={refunds} /></td>
+                    <td><ReceiptRefundNote receipt={row} refunds={refunds} compact /></td>
                     <td><ReceiptDownloadButton receipt={row} /></td>
                   </tr>
                 ))}

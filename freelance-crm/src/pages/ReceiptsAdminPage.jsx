@@ -144,7 +144,7 @@ export default function ReceiptsAdminPage() {
                     <td>{row.invoice_number || "Invoice"}</td>
                     <td>{formatInr(row.amount)}</td>
                     <td><StatusBadge status={receiptStatusLabel(row.receipt_status)} /></td>
-                    <td><ReceiptRefundNote receipt={row} refunds={refunds} /></td>
+                    <td><ReceiptRefundNote receipt={row} refunds={refunds} compact /></td>
                     <td>{row.generation_attempts || 0}</td>
                     <td>{row.last_error || "—"}</td>
                     <td>
