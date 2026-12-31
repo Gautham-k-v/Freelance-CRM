@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Concurrent failed-attempt and capture recording checks. Cleans only its fixture."""
+"""Concurrent failed-attempt and capture recording checks.
+
+Cleans only this fixture. Safe on a populated working-local database.
+Does not delete unrelated invoices, collections, receipts, notifications, or outbox rows.
+"""
 from __future__ import annotations
 
 import subprocess
 import threading
+import urllib.request
+from pathlib import Path
 
 PSQL = [
     "/Applications/Docker.app/Contents/Resources/bin/docker",
@@ -12,29 +18,72 @@ PSQL = [
 ]
 CLIENT_ID = "38766705-2897-452f-8ae0-295ac6214872"
 ADMIN_ID = "a484b474-5ff0-49fd-a8cd-de47eaf9ce49"
-ORIGINAL_NOTIFICATIONS = (
-    "3f5a1067-04d7-46c7-9723-b2c665925c7d",
-    "10c30cf7-6e4b-4d2a-82bb-5d6252ed2cfa",
-    "15ac9924-0779-4c71-b8ed-95534c0cd8a1",
-    "3fb2a52d-7c58-4c40-a4dd-1d029a10344a",
-    "ae4f7130-a6c6-4141-999b-59758c1d63df",
-    "f02d9e79-0aa9-4786-8d80-b53210915d15",
-)
-ORIGINAL_OUTBOX = (
-    "bc163ffc-ea46-457b-b734-d7a61a2e5b69",
-    "4347cf5f-32f6-401f-8730-49937cc3ec9b",
-    "be380aa5-5bd6-4418-8ca5-853b84deb5f8",
-    "26f49b2e-9a89-4b6e-bc8b-6cd8bfad736a",
-    "d24a2182-4fd0-49aa-b3a2-ee818d0582fd",
-    "0929b83b-e97d-4d35-ab72-2afba6228f01",
-)
+GENUINE_RECEIPT = "RCT-2026-0008"
+GENUINE_HASH = "4db2d3a3dae15736bea67c941dd20a0c16a8eb5b6fa9e1cd5f28021228787ea3"
 
 
 def psql(sql: str) -> str:
     return subprocess.check_output(PSQL + ["-c", sql], text=True).strip()
 
 
+def require_working_local() -> None:
+    identity = psql("select current_database();")
+    if identity != "postgres":
+        raise SystemExit(f"PHASE16B RECOVERY CONCURRENCY REFUSED identity={identity}")
+
+
+def delete_storage(path: str) -> None:
+    env_path = Path("/Users/gautham/Desktop/Freelance-CRM/freelance-crm/supabase/functions/.env.local")
+    key = ""
+    for line in env_path.read_text().splitlines():
+        if line.startswith("SUPABASE_SERVICE_ROLE_KEY="):
+            key = line.split("=", 1)[1].strip()
+            break
+    if not key or not path:
+        return
+    request = urllib.request.Request(
+        f"http://127.0.0.1:54321/storage/v1/object/payment-receipts/{path}",
+        method="DELETE",
+        headers={"apikey": key, "Authorization": f"Bearer {key}"},
+    )
+    try:
+        urllib.request.urlopen(request).read()
+    except Exception:
+        pass
+
+
 def cleanup(invoice_id: str | None, request_id: str | None) -> None:
+    if not invoice_id:
+        return
+    paths = psql(
+        f"select coalesce(string_agg(storage_path, ','), '') from public.payment_receipts where invoice_id = '{invoice_id}' and storage_path is not null;"
+    )
+    receipt_ids = psql(
+        f"select coalesce(string_agg(id::text, ','), '') from public.payment_receipts where invoice_id = '{invoice_id}';"
+    )
+    capture_ids = psql(
+        f"select coalesce(string_agg(id::text, ','), '') from public.payment_captures where invoice_id = '{invoice_id}';"
+    )
+    if receipt_ids:
+        ids = ",".join(f"'{item}'" for item in receipt_ids.split(",") if item)
+        psql(f"delete from public.payment_receipt_jobs where payment_receipt_id in ({ids});")
+        psql(
+            "delete from public.email_outbox where notification_id in ("
+            f"select notification_id from public.payment_receipts where id in ({ids}) and notification_id is not null"
+            ");"
+        )
+        psql(
+            "delete from public.notifications where id in ("
+            f"select notification_id from public.payment_receipts where id in ({ids}) and notification_id is not null"
+            ");"
+        )
+        psql(f"update public.payment_receipts set notification_id = null where id in ({ids});")
+        psql(f"delete from public.payment_receipts where id in ({ids});")
+        psql(f"delete from public.payment_audit_events where entity_id in ({ids});")
+    if paths:
+        for path in paths.split(","):
+            if path:
+                delete_storage(path)
     if request_id:
         psql(
             "delete from public.email_outbox where notification_id in ("
@@ -51,14 +100,35 @@ def cleanup(invoice_id: str | None, request_id: str | None) -> None:
         psql(f"delete from public.payment_orders where payment_request_id = '{request_id}';")
         psql(f"delete from public.payment_audit_events where entity_id in ('{request_id}', '{invoice_id}');")
         psql(f"delete from public.payment_requests where id = '{request_id}';")
-    if invoice_id:
-        psql(f"delete from public.invoice_payments where invoice_id = '{invoice_id}';")
-        psql("alter table public.invoices disable trigger invoices_guard_delete;")
-        psql(f"delete from public.invoices where id = '{invoice_id}';")
-        psql("alter table public.invoices enable trigger invoices_guard_delete;")
+    if capture_ids:
+        ids = ",".join(f"'{item}'" for item in capture_ids.split(",") if item)
+        psql(f"delete from public.payment_audit_events where entity_id in ({ids});")
+    if request_id:
+        psql(f"delete from public.payment_audit_events where entity_id in ('{request_id}', '{invoice_id}');")
+    payment_ids = psql(
+        f"select coalesce(string_agg(id::text, ','), '') from public.invoice_payments where invoice_id = '{invoice_id}';"
+    )
+    if payment_ids:
+        ids = ",".join(f"'{item}'" for item in payment_ids.split(",") if item)
+        psql(
+            "delete from public.email_outbox where notification_id in ("
+            f"select id from public.notifications where source_id in ({ids})"
+            ");"
+        )
+        psql(f"delete from public.notifications where source_id in ({ids});")
+    psql(f"delete from public.invoice_payments where invoice_id = '{invoice_id}';")
+    psql("alter table public.invoice_items disable trigger invoice_items_guard;")
+    psql("alter table public.invoices disable trigger invoices_guard_delete;")
+    psql(f"delete from public.invoices where id = '{invoice_id}';")
+    psql("alter table public.invoices enable trigger invoices_guard_delete;")
+    psql("alter table public.invoice_items enable trigger invoice_items_guard;")
 
 
 def main() -> None:
+    require_working_local()
+    genuine_before = psql(
+        f"select coalesce(file_sha256, '') from public.payment_receipts where receipt_number = '{GENUINE_RECEIPT}';"
+    )
     invoice_id = None
     request_id = None
     try:
@@ -153,27 +223,25 @@ def main() -> None:
         print("PHASE16B RECOVERY CONCURRENCY PASSED")
     finally:
         cleanup(invoice_id, request_id)
-        notifications = ",".join(f"'{item}'" for item in ORIGINAL_NOTIFICATIONS)
-        outbox = ",".join(f"'{item}'" for item in ORIGINAL_OUTBOX)
-        psql(
-            "delete from public.email_outbox where notification_id in ("
-            f"select id from public.notifications where id not in ({notifications})"
-            ");"
+        leftover_invoice = psql(
+            "select count(*) from public.invoices where notes = 'phase16bd-concurrency';"
         )
-        psql(f"delete from public.notifications where id not in ({notifications});")
-        leftover_invoices = psql("select count(*) from public.invoices;")
-        leftover_payments = psql("select count(*) from public.invoice_payments;")
-        leftover_jobs = psql("select count(*) from public.payment_recovery_jobs;")
-        notifications = ",".join(f"'{item}'" for item in ORIGINAL_NOTIFICATIONS)
-        outbox = ",".join(f"'{item}'" for item in ORIGINAL_OUTBOX)
-        extra_notifications = psql(f"select count(*) from public.notifications where id not in ({notifications});")
-        extra_outbox = psql(f"select count(*) from public.email_outbox where id not in ({outbox});")
-        if leftover_invoices != "0" or leftover_payments != "0" or leftover_jobs != "0" or extra_notifications != "0" or extra_outbox != "0":
+        leftover_pay = psql(
+            "select count(*) from public.payment_attempts where razorpay_payment_id in ('pay_TESTBDCAP1','pay_TESTBDFAIL1');"
+        )
+        genuine_after = psql(
+            f"select coalesce(file_sha256, '') from public.payment_receipts where receipt_number = '{GENUINE_RECEIPT}';"
+        )
+        if leftover_invoice != "0" or leftover_pay != "0":
             raise SystemExit(
                 "PHASE16B RECOVERY CONCURRENCY CLEANUP FAILED "
-                f"invoices={leftover_invoices} payments={leftover_payments} jobs={leftover_jobs} "
-                f"notifications={extra_notifications} outbox={extra_outbox}"
+                f"invoice={leftover_invoice} payments={leftover_pay}"
             )
+        if genuine_before and genuine_after != genuine_before:
+            raise SystemExit("PHASE16B RECOVERY CONCURRENCY CHANGED PRESERVED RECEIPT EVIDENCE")
+        if genuine_before == GENUINE_HASH and genuine_after != GENUINE_HASH:
+            raise SystemExit("PHASE16B RECOVERY CONCURRENCY CHANGED GENUINE RECEIPT HASH")
+        print("PHASE16B RECOVERY CONCURRENCY CLEANUP PASSED")
 
 
 if __name__ == "__main__":

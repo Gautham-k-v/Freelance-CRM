@@ -38,6 +38,7 @@ import InvoiceEditPage from "./pages/InvoiceEditPage.jsx"
 import InvoicePrintPage from "./pages/InvoicePrintPage.jsx"
 import InvoicesAdminPage from "./pages/InvoicesAdminPage.jsx"
 import PaymentRequestsAdminPage from "./pages/PaymentRequestsAdminPage.jsx"
+import ReceiptsAdminPage from "./pages/ReceiptsAdminPage.jsx"
 import AdminProjectPage from "./pages/AdminProjectPage.jsx"
 import ProjectsAdminPage from "./pages/ProjectsAdminPage.jsx"
 import TasksAdminPage from "./pages/TasksAdminPage.jsx"
@@ -47,6 +48,7 @@ import ClientInvoicePrintPage from "./pages/portal/ClientInvoicePrintPage.jsx"
 import ClientInvoicesPage from "./pages/portal/ClientInvoicesPage.jsx"
 import ClientPaymentRequestDetailPage from "./pages/portal/ClientPaymentRequestDetailPage.jsx"
 import ClientPaymentRequestsPage from "./pages/portal/ClientPaymentRequestsPage.jsx"
+import ClientReceiptsPage from "./pages/portal/ClientReceiptsPage.jsx"
 import ClientNotificationsPage from "./pages/portal/ClientNotificationsPage.jsx"
 import ClientOverviewPage from "./pages/portal/ClientOverviewPage.jsx"
 import ClientProjectPage from "./pages/portal/ClientProjectPage.jsx"
@@ -142,6 +144,7 @@ export default function App() {
               <Route path="invoices/:invoiceId/edit" element={<InvoiceEditPage />} />
               <Route path="invoices/:invoiceId" element={<InvoiceDetailPage />} />
               <Route path="payment-requests" element={<PaymentRequestsAdminPage />} />
+              <Route path="receipts" element={<ReceiptsAdminPage />} />
               <Route path="expenses" element={<ExpensesAdminPage />} />
               <Route path="payments" element={<SalaryAdminPage />} />
               <Route path="reports" element={<ReportsPage />} />
@@ -204,6 +207,7 @@ export default function App() {
               <Route path="invoices/:invoiceId" element={<ClientInvoiceDetailPage />} />
               <Route path="payments" element={<ClientPaymentRequestsPage />} />
               <Route path="payments/:requestId" element={<ClientPaymentRequestDetailPage />} />
+              <Route path="receipts" element={<ClientReceiptsPage />} />
               <Route path="notifications" element={<ClientNotificationsPage />} />
               <Route path="profile" element={<ProfilePage />} />
             </Route>

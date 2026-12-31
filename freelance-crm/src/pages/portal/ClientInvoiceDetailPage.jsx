@@ -6,6 +6,7 @@ import LoadingState from "../../components/LoadingState.jsx"
 import StatusBadge from "../../components/StatusBadge.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
 import { fetchClientInvoice } from "../../lib/invoicesApi.js"
+import InvoiceReceiptsSection from "../../components/receipts/InvoiceReceiptsSection.jsx"
 import { formatDate, formatInr } from "../../utils/format.js"
 import { clientInvoiceView, clientStatusLabel, formatQuantity, formatTaxRate, paymentMethodLabel } from "./clientInvoiceDisplay.js"
 
@@ -100,6 +101,7 @@ export default function ClientInvoiceDetailPage() {
           </dl>
         )}
       </section>
+      <InvoiceReceiptsSection invoiceId={invoiceId} />
     </div>
   )
 }

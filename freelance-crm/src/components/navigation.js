@@ -41,6 +41,7 @@ export const ADMIN_NAV = [
     items: [
       { to: "/invoices", label: "Invoices", icon: IconInvoices },
       { to: "/payment-requests", label: "Payment requests", icon: IconPayments },
+      { to: "/receipts", label: "Receipts", icon: IconPayments },
       { to: "/expenses", label: "Expenses", icon: IconExpenses },
       { to: "/payments", label: "Salary & Payments", icon: IconPayments },
     ],
@@ -70,6 +71,7 @@ export const CLIENT_NAV = [
       { to: "/portal/documents", label: "Documents", icon: IconInvoices },
       { to: "/portal/invoices", label: "Invoices", icon: IconInvoices },
       { to: "/portal/payments", label: "Payments", icon: IconPayments },
+      { to: "/portal/receipts", label: "Receipts", icon: IconPayments },
     ],
   },
   {

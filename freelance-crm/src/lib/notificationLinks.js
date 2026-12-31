@@ -8,6 +8,8 @@ const ADMIN_PREFIXES = [
   "/messages",
   "/notifications",
   "/invoices",
+  "/payment-requests",
+  "/receipts",
   "/expenses",
   "/payments",
   "/reports",
