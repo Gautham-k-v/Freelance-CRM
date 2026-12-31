@@ -472,6 +472,7 @@ These files are local working-database steps. Apply them only on working-local a
 
 1. Keep `supabase/github_integration.sql` installed. It creates one repository connection per project and sanitized commit and pull request activity. It is run-once and refuses a second install.
 2. `supabase/local/phase17_github_sync.sql`
+3. `supabase/local/phase17_github_client_privacy.sql`
 
 The Phase 17 file adds synchronization health, durable jobs, publication summaries, publication audit, and administrator RPCs. It does not add branch columns, tokens, raw payloads, or developer or employer access. Rollback is `supabase/local/phase17_github_sync_rollback.sql`. Demonstrate rollback only on `freelance_crm_concurrency_test`. The targeted suites are `supabase/local/phase17_github_sync_runtime_test.sql` and `supabase/local/phase17_github_sync_security_test.sql`. Each ends with `ROLLBACK`. Do not roll back working-local.
 

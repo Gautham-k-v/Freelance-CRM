@@ -13,6 +13,7 @@ end $$;
 
 drop trigger if exists project_github_activity_protect_publication on public.project_github_activity;
 
+drop function if exists public.client_read_published_github_activity(integer);
 drop function if exists public.claim_github_sync_jobs(integer);
 drop function if exists public.github_unpublish_activity(uuid);
 drop function if exists public.github_publish_activity(uuid, text);

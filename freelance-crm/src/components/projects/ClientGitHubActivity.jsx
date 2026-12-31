@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react"
 import { fetchPublishedGitHubActivity } from "../../lib/githubApi.js"
-import { clientSafeActivitySummary } from "../../lib/githubSanitize.js"
 import { formatDateTime } from "../../utils/format.js"
 import EmptyState from "../EmptyState.jsx"
 import ErrorState from "../ErrorState.jsx"
@@ -48,7 +47,7 @@ export default function ClientGitHubActivity({ projectId }) {
           {rows.map((row) => (
             <li key={row.id}>
               <StatusBadge status={row.activity_type === "pull_request" ? "Pull request" : "Commit"} />
-              <p>{row.client_summary || clientSafeActivitySummary(row)}</p>
+              <p>{row.client_summary}</p>
               <p>{formatDateTime(row.activity_at)}</p>
             </li>
           ))}

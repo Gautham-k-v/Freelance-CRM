@@ -57,12 +57,9 @@ export async function fetchProjectGitHubActivity(projectId) {
 
 export async function fetchPublishedGitHubActivity(projectId) {
   if (!supabase) return { rows: [], status: "error", message: "Supabase is not connected." }
-  const { data, error } = await supabase
-    .from("project_github_activity")
-    .select("id, project_id, activity_type, title, activity_at, client_summary, pull_request_state")
-    .eq("project_id", projectId)
-    .eq("client_visible", true)
-    .order("activity_at", { ascending: false })
+  const { data, error } = await supabase.rpc("client_read_published_github_activity", {
+    p_project_id: Number(projectId),
+  })
   if (error) return { rows: [], status: "error", message: "Published development activity could not be loaded." }
   return { rows: data || [], status: "ready", message: "" }
 }

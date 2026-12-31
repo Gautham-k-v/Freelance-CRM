@@ -99,6 +99,8 @@ begin
 
   perform pg_temp.as_user(client_id);
   select count(*) into n from public.project_github_activity where project_id = fixture_project;
+  insert into phase17_github_security_results values ('client_cannot_read_activity_table', n = 0, n::text);
+  select count(*) into n from public.client_read_published_github_activity(fixture_project);
   insert into phase17_github_security_results values ('client_sees_published_only', n = 1, n::text);
   select count(*) into n from public.project_github_connections;
   insert into phase17_github_security_results values ('client_cannot_read_connections', n = 0, n::text);
@@ -114,6 +116,13 @@ begin
   perform pg_temp.as_user(other_client_id);
   select count(*) into n from public.project_github_activity where project_id = fixture_project;
   insert into phase17_github_security_results values ('cross_client_denied', n = 0, n::text);
+  failed := false;
+  begin
+    perform public.client_read_published_github_activity(fixture_project);
+  exception when others then
+    failed := true;
+  end;
+  insert into phase17_github_security_results values ('cross_client_rpc_denied', failed, 'checked');
   reset role;
 
   if developer_id is not null then
