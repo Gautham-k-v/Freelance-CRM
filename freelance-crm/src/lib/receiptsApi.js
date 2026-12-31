@@ -1,3 +1,4 @@
+import { downloadTrustedReceiptPdf, receiptSignedUrlProblem } from "./signedDownloadUrl.js"
 import { supabase } from "./supabase.js"
 
 const RECEIPT_COLUMNS = `
@@ -65,6 +66,9 @@ export async function downloadPaymentReceipt(receiptId) {
   if (error || !data?.url) {
     return { ok: false, message: data?.error || "The receipt download could not be prepared." }
   }
+  if (receiptSignedUrlProblem(data.url)) {
+    return { ok: false, message: "The receipt download could not be prepared." }
+  }
   return {
     ok: true,
     url: data.url,
@@ -73,15 +77,8 @@ export async function downloadPaymentReceipt(receiptId) {
   }
 }
 
-export function initiateReceiptDownload(url, filename) {
-  const link = document.createElement("a")
-  link.href = url
-  link.download = filename || "receipt.pdf"
-  link.rel = "noopener"
-  link.target = "_blank"
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
+export async function initiateReceiptDownload(url, filename) {
+  return downloadTrustedReceiptPdf(url, filename)
 }
 
 export function autoDownloadStorageKey(receiptId) {

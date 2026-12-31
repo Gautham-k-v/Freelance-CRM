@@ -64,12 +64,16 @@ export default function ReceiptPreparation({ requestId, paymentRecorded }) {
     if (hasAutoDownloadedReceipt(receipt.id)) return
     autoStarted.current = true
     markAutoDownloadedReceipt(receipt.id)
-    downloadPaymentReceipt(receipt.id).then((prepared) => {
+    downloadPaymentReceipt(receipt.id).then(async (prepared) => {
       if (!prepared.ok) {
         setMessage("The receipt is ready. Use Download receipt if the automatic download did not start.")
         return
       }
-      initiateReceiptDownload(prepared.url, prepared.filename)
+      const started = await initiateReceiptDownload(prepared.url, prepared.filename)
+      if (!started.ok) {
+        setMessage(started.message || "The receipt is ready. Use Download receipt if the automatic download did not start.")
+        return
+      }
       setMessage("Receipt download started. If the browser blocked it, use Download receipt.")
     })
   }, [receipt])

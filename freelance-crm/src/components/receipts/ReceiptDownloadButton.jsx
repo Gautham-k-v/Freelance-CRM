@@ -12,12 +12,17 @@ export default function ReceiptDownloadButton({ receipt, disabled = false }) {
     setBusy(true)
     setMessage("")
     const prepared = await downloadPaymentReceipt(receipt.id)
-    setBusy(false)
     if (!prepared.ok) {
+      setBusy(false)
       setMessage(prepared.message)
       return
     }
-    initiateReceiptDownload(prepared.url, prepared.filename)
+    const started = await initiateReceiptDownload(prepared.url, prepared.filename)
+    setBusy(false)
+    if (!started.ok) {
+      setMessage(started.message || "The receipt file could not be retrieved. Use Download receipt to try again.")
+      return
+    }
     setMessage("Download started. If the file does not appear, use this button again.")
   }
 

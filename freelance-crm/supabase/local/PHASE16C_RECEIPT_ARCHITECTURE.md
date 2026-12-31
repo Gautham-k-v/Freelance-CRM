@@ -77,7 +77,9 @@ Object path: `receipts/{client_user_id}/{receipt_number}.pdf`
 
 The bucket remains private. Authenticated users do not receive unrestricted storage listing. Authorized download uses a short-lived signed URL created by a trusted function after ownership checks. Public receipt URLs are not issued.
 
-After authoritative payment recording the client portal shows payment success immediately, then receipt preparation status. When the receipt is ready, the portal initiates one automatic download and keeps a visible Download receipt button. Browser download restrictions fall back to the manual button. Closing the page does not cancel generation.
+Edge Functions keep using the runtime `SUPABASE_URL` for internal Storage access. Browser downloads must receive a configured public origin instead. Local runtime URLs such as `http://kong:8000` are rewritten to `PUBLIC_SUPABASE_URL` (`http://127.0.0.1:54321` locally). Hosted functions may use the public project `SUPABASE_URL` when it is already browser-reachable. The signed path, token, and expiry stay unchanged. Unexpected origins and unsafe paths are rejected. The portal then fetches the PDF as a blob and starts a file download instead of opening the signed URL in a new tab.
+
+After authoritative payment recording the client portal shows payment success immediately, then receipt preparation status. When the receipt is ready, the portal initiates one automatic download and keeps a visible Download receipt button. Browser download restrictions fall back to the manual button. Closing the page does not cancel generation. A download is reported as started only after the PDF bytes are retrieved.
 
 ## Email
 

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
 import { withBrowserCors } from "../_shared/cors.ts"
+import { rewritePaymentReceiptSignedUrl } from "../_shared/publicSignedUrl.js"
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -48,12 +49,20 @@ async function handleDownload(request: Request) {
       return json({ error: "The receipt download could not be prepared." }, 500)
     }
 
+    const rewritten = rewritePaymentReceiptSignedUrl(signed.data.signedUrl, {
+      internalUrl: supabaseUrl,
+      publicUrl: Deno.env.get("PUBLIC_SUPABASE_URL") ?? "",
+    })
+    if (!rewritten.ok || !rewritten.url) {
+      return json({ error: "The receipt download could not be prepared." }, 500)
+    }
+
     return json({
       receiptId,
       receiptNumber: authorized.data.receipt_number,
       filename: authorized.data.filename,
       expiresIn: 60,
-      url: signed.data.signedUrl,
+      url: rewritten.url,
       sha256: authorized.data.file_sha256,
       byteSize: authorized.data.file_byte_size,
     })
