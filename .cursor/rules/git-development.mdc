@@ -1,0 +1,76 @@
+---
+description: Freelance CRM Git workflow, incremental feature commits, and production protection
+alwaysApply: true
+---
+
+# Freelance CRM Git development rules
+
+Apply these rules to every remaining implementation phase.
+
+## Branch strategy
+
+- `main`: stable production branch.
+- `develop`: tested development integration branch.
+- `feature/*`: new feature implementation.
+- `fix/*`: bug and security corrections.
+- `chore/*`: maintenance and tooling.
+
+Never implement features directly on `main`.
+Never push or merge into `main` without explicit production release approval.
+
+## Before starting a phase or feature branch
+
+- Verify the repository status.
+- Synchronize `develop` using a safe fast-forward update.
+- Create a dedicated feature or fix branch from synchronized `develop`.
+- Preserve unrelated working-tree changes.
+- Define the feature scope and acceptance criteria.
+
+## Incremental feature commits
+
+- Implement one logical feature or fix at a time.
+- Run relevant targeted tests, lint, and necessary security checks.
+- Commit each successfully implemented and verified feature separately.
+- Use descriptive Conventional Commit messages.
+- Push verified feature commits to the remote feature branch immediately.
+- Continue with the next feature without waiting for the entire phase to finish.
+- Stage explicitly reviewed files. Never blindly stage the entire working tree.
+- Do not commit secrets, credentials, temporary fixtures, or unrelated changes.
+- Do not commit incomplete or knowingly broken functionality as a completed feature.
+- Avoid repeating full regression suites after every small change.
+
+## Phase completion
+
+- Perform final integration testing, security review, and CI verification.
+- Run lint, automated tests, build, and relevant regression suites.
+- Complete formal evidence and completion scoring.
+- Remove dedicated test fixtures safely.
+- Review the complete feature diff and verify sensitive-file exclusions.
+- Open or update a pull request targeting `develop`.
+- Merge into `develop` only after final acceptance and explicit approval.
+- After merge, synchronize local `develop` and verify post-merge CI.
+
+## Production protection
+
+- Do not push `main`.
+- Do not merge `develop` into `main` without explicit approval.
+- Do not deploy hosted Supabase automatically.
+- Do not modify deployment workflows without approval.
+- Do not force-push or rewrite shared history.
+- Preserve existing production deployment.
+- Never trigger production deployment without explicit release authorization.
+
+## Completion report
+
+Every completed phase or accepted feature must include:
+
+- Feature branch name
+- Commit hashes and messages
+- Test and regression results
+- Pull request URL
+- CI status
+- Merge status
+- Local and remote synchronization status
+- Remaining limitations
+- Updated completion percentages
+- Confirmation that production remains unchanged
