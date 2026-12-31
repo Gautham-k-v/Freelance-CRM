@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
 import { withBrowserCors } from "../_shared/cors.ts"
-import { assertInstallationRepository, installationToken, readRepository, readRepositoryActivity } from "../_shared/githubApp.ts"
+import { assertInstallationRepository, installationToken, readRepository, readRepositoryActivity, resolveConnectedRepository } from "../_shared/githubApp.ts"
 import { mapCommitActivity, mapPullRequestActivity, parseGitHubRepositoryIdentity } from "../_shared/githubClient.js"
 
 function json(body: unknown, status = 200) {
@@ -97,37 +97,18 @@ async function handleGitHubProject(request: Request) {
         return json({ error: sanitizedError(auth.code), code: auth.code }, auth.code === "not_configured" ? 503 : 403)
       }
 
-      let owner = connection.owner
-      let repoName = connection.repo_name
-      const allowed = await assertInstallationRepository(owner, repoName, auth.token)
-      if (!allowed.ok) {
-        await caller.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: allowed.code })
-        return json({ error: sanitizedError(allowed.code), code: allowed.code }, allowed.code === "not_found" ? 404 : 502)
+      const resolved = await resolveConnectedRepository(
+        connection.owner,
+        connection.repo_name,
+        connection.github_repo_id,
+        auth.token,
+      )
+      if (!resolved.ok) {
+        await caller.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: resolved.code })
+        return json({ error: sanitizedError(resolved.code), code: resolved.code }, resolved.code === "not_found" ? 404 : 502)
       }
-      const metadata = await readRepository(owner, repoName, auth.token)
-      if (!metadata.ok && connection.github_repo_id) {
-        const byId = await githubRequestById(connection.github_repo_id, auth.token)
-        if (byId.ok) {
-          owner = String(byId.data?.owner?.login || owner)
-          repoName = String(byId.data?.name || repoName)
-        }
-      } else if (metadata.ok) {
-        owner = String(metadata.data?.owner?.login || owner)
-        repoName = String(metadata.data?.name || repoName)
-        if (connection.github_repo_id && Number(metadata.data?.id) !== Number(connection.github_repo_id)) {
-          await caller.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: "not_found" })
-          return json({ error: sanitizedError("not_found"), code: "not_found" }, 404)
-        }
-      }
-      const allowedAfterLookup = await assertInstallationRepository(owner, repoName, auth.token)
-      if (!allowedAfterLookup.ok) {
-        await caller.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: allowedAfterLookup.code })
-        return json({ error: sanitizedError(allowedAfterLookup.code), code: allowedAfterLookup.code }, allowedAfterLookup.code === "not_found" ? 404 : 502)
-      }
-      if (!metadata.ok && !connection.github_repo_id) {
-        await caller.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: metadata.code })
-        return json({ error: sanitizedError(metadata.code), code: metadata.code }, 502)
-      }
+      const owner = resolved.owner
+      const repoName = resolved.repo
 
       const activity = await readRepositoryActivity(owner, repoName, auth.token)
       if (!activity.ok) {
@@ -178,9 +159,4 @@ async function handleGitHubProject(request: Request) {
   } catch {
     return json({ error: "The GitHub request failed." }, 500)
   }
-}
-
-async function githubRequestById(repoId: number, token: string) {
-  const { githubRequest } = await import("../_shared/githubClient.js")
-  return githubRequest(`/repositories/${repoId}`, { token })
 }

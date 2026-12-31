@@ -19,9 +19,15 @@ describe("trusted GitHub client", () => {
 
   it("classifies permanent and retryable provider failures", () => {
     expect(classifyGitHubFailure(401)).toBe("authorization_required")
+    expect(classifyGitHubFailure(403)).toBe("authorization_required")
     expect(classifyGitHubFailure(404)).toBe("not_found")
     expect(classifyGitHubFailure(429)).toBe("rate_limited")
     expect(classifyGitHubFailure(503)).toBe("provider_unavailable")
+  })
+
+  it("matches installation repositories after a simulated rename", () => {
+    expect(installationIncludesRepository([{ full_name: "octocat/Hello-World-Renamed" }], "octocat", "Hello-World")).toBe(false)
+    expect(installationIncludesRepository([{ full_name: "octocat/Hello-World-Renamed" }], "octocat", "Hello-World-Renamed")).toBe(true)
   })
 
   it("does not follow redirects off the trusted API origin", async () => {

@@ -101,6 +101,38 @@ export async function readRepository(owner: string, repo: string, token: string)
   return githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`, { token })
 }
 
+export async function resolveConnectedRepository(
+  owner: string,
+  repo: string,
+  repoId: number | null | undefined,
+  token: string,
+) {
+  const allowed = await assertInstallationRepository(owner, repo, token)
+  const metadata = allowed.ok ? await readRepository(owner, repo, token) : allowed
+  if (allowed.ok && metadata.ok) {
+    if (repoId && Number(metadata.data?.id) !== Number(repoId)) {
+      return { ok: false as const, code: "not_found" }
+    }
+    return { ok: true as const, owner, repo, metadata }
+  }
+
+  if (!repoId) return metadata.ok === false ? metadata : allowed
+
+  const byId = await githubRequest(`/repositories/${Number(repoId)}`, { token })
+  if (!byId.ok) return byId
+  const nextOwner = String(byId.data?.owner?.login || "")
+  const nextRepo = String(byId.data?.name || "")
+  if (!nextOwner || !nextRepo) return { ok: false as const, code: "not_found" }
+  if (Number(byId.data?.id) !== Number(repoId)) return { ok: false as const, code: "not_found" }
+
+  const allowedNext = await assertInstallationRepository(nextOwner, nextRepo, token)
+  if (!allowedNext.ok) return allowedNext
+  const metadataNext = await readRepository(nextOwner, nextRepo, token)
+  if (!metadataNext.ok) return metadataNext
+  if (Number(metadataNext.data?.id) !== Number(repoId)) return { ok: false as const, code: "not_found" }
+  return { ok: true as const, owner: nextOwner, repo: nextRepo, metadata: metadataNext }
+}
+
 export async function readRepositoryActivity(owner: string, repo: string, token: string) {
   const commits = await githubPaged(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/commits?per_page=100`, { token })
   if (!commits.ok) return commits

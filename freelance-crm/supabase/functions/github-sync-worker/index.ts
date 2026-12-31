@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1"
-import { assertInstallationRepository, installationToken, readRepository, readRepositoryActivity } from "../_shared/githubApp.ts"
+import { installationToken, readRepositoryActivity, resolveConnectedRepository } from "../_shared/githubApp.ts"
 import { mapCommitActivity, mapPullRequestActivity } from "../_shared/githubClient.js"
 
 function json(body: unknown, status = 200) {
@@ -50,22 +50,18 @@ Deno.serve(async (request) => {
         await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: auth.code })
         continue
       }
-      const allowed = await assertInstallationRepository(connection.owner, connection.repo_name, auth.token)
-      if (!allowed.ok) {
-        await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: allowed.code })
+      const resolved = await resolveConnectedRepository(
+        connection.owner,
+        connection.repo_name,
+        connection.github_repo_id,
+        auth.token,
+      )
+      if (!resolved.ok) {
+        await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: resolved.code })
         continue
       }
-      const metadata = await readRepository(connection.owner, connection.repo_name, auth.token)
-      if (!metadata.ok) {
-        await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: metadata.code })
-        continue
-      }
-      const owner = String(metadata.data?.owner?.login || connection.owner)
-      const repoName = String(metadata.data?.name || connection.repo_name)
-      if (connection.github_repo_id && Number(metadata.data?.id) !== Number(connection.github_repo_id)) {
-        await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: "not_found" })
-        continue
-      }
+      const owner = resolved.owner
+      const repoName = resolved.repo
       const activity = await readRepositoryActivity(owner, repoName, auth.token)
       if (!activity.ok) {
         await admin.rpc("github_fail_project_sync", { p_project_id: projectId, p_error_code: activity.code })
