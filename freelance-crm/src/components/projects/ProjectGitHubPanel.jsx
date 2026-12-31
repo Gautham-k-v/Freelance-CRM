@@ -128,7 +128,11 @@ export default function ProjectGitHubPanel({ projectId }) {
       ) : (
         <EmptyState title="No repository connected" text="Connect one GitHub repository to collect private commit and pull request activity." />
       )}
-      {connection?.last_error_code ? <p className="form-banner">{sanitizeGitHubError(connection.last_error_code)}</p> : null}
+      {connection?.last_error_code ? (
+        <p className="form-banner" role="status">
+          {sanitizeGitHubError(connection.last_error_code)}
+        </p>
+      ) : null}
       <div className="stack">
         <div className="field">
           <label htmlFor={`github-repository-${projectId}`}>Repository identity</label>

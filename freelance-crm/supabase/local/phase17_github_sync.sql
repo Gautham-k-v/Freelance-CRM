@@ -268,6 +268,8 @@ begin
         connected_by = auth.uid(),
         last_sync_status = 'idle',
         last_error_code = null,
+        sync_lease_until = null,
+        sync_attempt_count = 0,
         next_sync_at = timezone('utc', now())
     where id = connection_row.id
     returning * into connection_row;
@@ -463,6 +465,7 @@ begin
       last_sync_status = 'succeeded',
       last_error_code = null,
       sync_lease_until = null,
+      sync_attempt_count = 0,
       next_sync_at = timezone('utc', now()) + interval '15 minutes'
   where project_id = p_project_id
     and status = 'active'
@@ -539,7 +542,8 @@ begin
       next_attempt_at = connection_row.next_sync_at
   where project_id = p_project_id;
 
-  if sanitized in ('authorization_required', 'revoked', 'not_found') then
+  if connection_row.sync_attempt_count >= 3
+    and sanitized in ('authorization_required', 'revoked', 'not_found') then
     perform public.github_notify_admins(
       'github.authorization_revoked',
       p_project_id,
