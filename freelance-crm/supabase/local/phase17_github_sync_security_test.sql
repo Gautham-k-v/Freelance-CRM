@@ -3,6 +3,13 @@
 
 begin;
 
+do $$
+begin
+  if current_database() is distinct from 'postgres' then
+    raise exception 'Phase 17 GitHub security checks run on working-local postgres.';
+  end if;
+end $$;
+
 create temporary table phase17_github_security_results (
   name text primary key,
   passed boolean not null,
