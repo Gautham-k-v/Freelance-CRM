@@ -17,8 +17,8 @@ export function parseGitHubRepositoryIdentity(input) {
   if (!raw || raw.includes("\\") || raw.includes("..") || raw.includes("@") || raw.includes(" ")) {
     return { ok: false, code: "unsafe_identity" }
   }
-  let owner = ""
-  let repo = ""
+  let owner
+  let repo
   if (/^https:\/\/github\.com\//i.test(raw)) {
     let url
     try {
