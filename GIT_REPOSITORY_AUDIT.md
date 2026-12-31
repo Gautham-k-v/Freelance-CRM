@@ -154,7 +154,17 @@ Required source and documentation inventory used for backup completeness:
 - all tracked `PHASE*.md` files
 - all tracked `*_rollback.sql` files
 
-Result: 394 of 398 required files are tracked. Completeness: **99.0%**. The four missing tracked items are the untracked `EXTERNAL_SCHEMA_*` documentation and query files. The tracked `disposable_external_schema.sql` already contains the disposable bootstrap table definitions, so a clone can still create empty local external tables.
+Previous inventory: 394 of 398 required files tracked, **99.0%**. The four missing items were the `EXTERNAL_SCHEMA_*` documentation and query files.
+
+Updated inventory after documentation backup closure:
+
+- Same 398-file definition, plus `.cursor/rules/git-development.mdc` because it is reusable project Git workflow documentation and the matching UI rule was already tracked.
+- Denominator: **399**
+- The four schema files and the Git workflow rule are now tracked.
+- Catalog CSV exports under `external-schema-results/` remain untracked. They are evidence exports, not required install files. The tracked bootstrap SQL and the newly tracked catalog queries are sufficient to recover the schema contract.
+- Diagnostic runners, dumps, fixtures, snippets, and secrets remain excluded.
+
+Result: **399 of 399 = 100.0%** of the updated required source and documentation inventory.
 
 Git source backup is not a complete working-environment backup. Additional protected backups required:
 
@@ -197,9 +207,9 @@ The repository is public, so GitHub already exposes commit messages and pull req
 10. Remaining local-only work: untracked diagnostic runners, fixtures, snippets, schema catalog evidence, Git workflow rule, accidental files, ignored secrets and dumps
 11. Secret scanning: no committed live secrets found; ignored local secret files remain untracked
 12. Recoverability: clone `develop` or the Phase 17 feature branch; do not clone default `main` expecting the current CRM
-13. Source-code backup completeness: 99.0% of the defined 398-file inventory
+13. Source-code backup completeness: 100.0% of the updated 399-file inventory after tracking the four schema documents and the Git workflow rule
 14. Final identities: `origin/develop` `d3e8cb2c85b348f363139596e8211858f9667a5e`; `origin/main` `7ba4755bf6b86525986d235c5947d92098eca237`; Phase 17 feature branch equals its remote after the authorized push
-15. Recommended next Phase 17 action: keep the App configuration gate closed until explicit approval; then install a read-only App on this repository and run genuine API acceptance against existing commits and pull requests
+15. Recommended next Phase 17 action: create and install the authorized read-only GitHub App on this repository, then run genuine API acceptance against existing commits and pull requests
 
 ## 10. Production protection
 

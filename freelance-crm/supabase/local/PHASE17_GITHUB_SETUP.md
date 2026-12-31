@@ -2,7 +2,7 @@
 
 Sanitized. Do not paste private keys, installation tokens, or webhook secrets into chat, tickets, screenshots, or Git.
 
-Stop here until the operator authorizes creating and installing the GitHub App.
+The operator authorized creating and installing a dedicated read-only GitHub App on `Gautham-k-v/Freelance-CRM`. Do not create another GitHub repository. Use existing commits and pull requests. Do not modify repository contents solely to manufacture test activity.
 
 ## What the App is for
 
@@ -12,7 +12,7 @@ The CRM needs read-only access to repository metadata, commits, and pull request
 
 1. Open GitHub and sign in as the account or organization that will own the App.
 2. Open Settings → Developer settings → GitHub Apps → New GitHub App.
-3. Set GitHub App name to a unique local name such as `Freelance CRM Local`.
+3. Set GitHub App name to `Freelance CRM Integration`, or an available equivalent if that name is taken.
 4. Set Homepage URL to `http://127.0.0.1:5173`.
 5. Leave Callback URL empty. This phase does not use user OAuth login.
 6. Leave Expire user authorization tokens unused.
@@ -33,8 +33,8 @@ The CRM needs read-only access to repository metadata, commits, and pull request
 1. On the App page, choose Install App.
 2. Install only on the account that owns the authorized test repository.
 3. Choose Only select repositories.
-4. Select the explicitly authorized read-only test repository. Do not select all repositories.
-5. Do not install the App on `Gautham-k-v/Freelance-CRM` solely to create test activity.
+4. Select only `Gautham-k-v/Freelance-CRM`. Do not select all repositories.
+5. Do not modify repository contents solely to create test activity. Use existing commits and pull requests.
 6. After installation, note the installation ID from the installation URL or App installation settings. The installation ID is not a secret, but it still belongs in server configuration rather than frontend code.
 
 ## Store local secrets
