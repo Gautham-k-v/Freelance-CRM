@@ -506,6 +506,16 @@ img {
   margin-bottom: 8px;
 }
 
+.github-activity-title {
+  flex-wrap: wrap;
+}
+
+.github-activity-title .filter {
+  min-width: 10rem;
+  flex: 1 1 10rem;
+  max-width: 100%;
+}
+
 .section-title h2,
 .record-card h3,
 .empty h2 {

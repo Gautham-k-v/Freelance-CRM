@@ -166,7 +166,7 @@ export default function ProjectGitHubPanel({ projectId }) {
           ) : null}
         </div>
       </div>
-      <div className="section-title">
+      <div className="section-title github-activity-title">
         <h3>Development activity</h3>
         <FilterDropdown id={`github-filter-${projectId}`} label="Filter GitHub activity" value={filter} onChange={setFilter} options={FILTERS} />
       </div>
