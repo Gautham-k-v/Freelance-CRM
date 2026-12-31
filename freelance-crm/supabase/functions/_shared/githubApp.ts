@@ -35,7 +35,7 @@ export function createAppJwt(appId: string, privateKey: string) {
   const payload = base64url(JSON.stringify({ iat: now - 30, exp: now + 540, iss: appId }))
   const data = `${header}.${payload}`
   const key = createPrivateKey(pemFromEnv(privateKey))
-  const signature = sign("RSA-SHA256", Buffer.from(data), key)
+  const signature = sign("RSA-SHA256", new TextEncoder().encode(data), key)
   return `${data}.${base64url(signature)}`
 }
 
@@ -71,9 +71,29 @@ export async function installationToken() {
 }
 
 export async function assertInstallationRepository(owner: string, repo: string, token: string) {
-  const listed = await githubPaged("/installation/repositories?per_page=100", { token })
-  if (!listed.ok) return listed
-  if (!installationIncludesRepository(listed.data, owner, repo)) return { ok: false as const, code: "not_found" }
+  const repositories: Array<{ full_name?: string }> = []
+  let nextPath: string | null = "/installation/repositories?per_page=100"
+  for (let page = 0; page < 5 && nextPath; page += 1) {
+    const listed = await githubRequest(nextPath, { token })
+    if (!listed.ok) return listed
+    const rows = Array.isArray(listed.data?.repositories) ? listed.data.repositories : null
+    if (!rows) return { ok: false as const, code: "sync_failed" }
+    repositories.push(...rows)
+    const link = listed.headers?.get?.("link") || ""
+    const match = link.match(/<([^>]+)>;\s*rel="next"/)
+    if (!match) {
+      nextPath = null
+      break
+    }
+    try {
+      const nextUrl = new URL(match[1])
+      if (nextUrl.origin !== "https://api.github.com") return { ok: false as const, code: "unsafe_identity" }
+      nextPath = `${nextUrl.pathname}${nextUrl.search}`
+    } catch {
+      return { ok: false as const, code: "unsafe_identity" }
+    }
+  }
+  if (!installationIncludesRepository(repositories, owner, repo)) return { ok: false as const, code: "not_found" }
   return { ok: true as const }
 }
 
