@@ -255,14 +255,16 @@ export default function MeetingStage({
 
       try {
         await room.connect(issued.url, issued.token)
-        if (cancelled) {
+        if (cancelled || room.state === "disconnected") {
           room.disconnect()
+          if (!cancelled) setConnectionState("disconnected")
           return
         }
-        setConnectionState("connected")
+        setConnectionState(String(room.state || "connected"))
         await room.startAudio().catch(() => {})
-        if (cancelled) {
+        if (cancelled || room.state === "disconnected") {
           room.disconnect()
+          if (!cancelled) setConnectionState("disconnected")
           return
         }
         if (!audioOnly && mediaMode !== "audio" && !startCameraOff) {
@@ -271,9 +273,10 @@ export default function MeetingStage({
               true,
               initialVideoInputId ? { deviceId: initialVideoInputId } : undefined,
             )
-            if (cancelled) {
+            if (cancelled || room.state === "disconnected") {
               room.localParticipant.trackPublications.forEach((publication) => publication.track?.stop())
               room.disconnect()
+              if (!cancelled) setConnectionState("disconnected")
               return
             }
           } catch (cameraError) {
@@ -299,9 +302,10 @@ export default function MeetingStage({
                 window.setTimeout(() => reject(new Error("microphone-timeout")), 8000)
               }),
             ])
-            if (cancelled) {
+            if (cancelled || room.state === "disconnected") {
               room.localParticipant.trackPublications.forEach((publication) => publication.track?.stop())
               room.disconnect()
+              if (!cancelled) setConnectionState("disconnected")
               return
             }
           } catch (microphoneError) {
@@ -328,7 +332,7 @@ export default function MeetingStage({
         if (!cancelled) {
           setDevices({ audioinput, videoinput, audiooutput })
           refreshMedia()
-          setConnectionState("connected")
+          setConnectionState(String(room.state || "disconnected"))
         }
       } catch (connectError) {
         if (cancelled) return
