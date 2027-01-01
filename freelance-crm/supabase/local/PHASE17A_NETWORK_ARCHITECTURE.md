@@ -42,8 +42,14 @@ All temporary LAN exposure has been closed and verified:
 | macOS Application Firewall (`socketfilterfw`) | Preserved unchanged | `Firewall is enabled. (State = 1)` |
 | Temporary Local Root CA (`SHA-1: 71A4AEC86D134B76CE7C3852FC521D3BC07EF4A0`) | Deleted from macOS `login.keychain-db` and Lenovo `Cert:\CurrentUser\Root` | Verified empty on both devices |
 
-### Wildcard-bound local Docker notice (before reconnecting to untrusted/shared Wi-Fi)
-Standard local Supabase CLI containers (`supabase_kong`, `supabase_db`, `supabase_studio`, `supabase_inbucket`) remain wildcard-bound (`0.0.0.0` / `[::]`) on ports `54321`, `54322`, `54323`, and `54324`, matching the exact pre-acceptance local development baseline (`Up 6 days`). Reconnecting MacBook Air to the isolated home router (which enforces AP/Client isolation) is safe for local development; if connecting to an untrusted/public Wi-Fi network, stop local Supabase (`supabase stop`) or apply host firewall blocking on `54321–54324`.
+### Residual local network exposure & mitigation (default Supabase CLI Docker ports `54321–54324`)
+Standard local Supabase CLI containers (`supabase_kong`, `supabase_db`, `supabase_studio`, `supabase_inbucket`) remain wildcard-bound (`0.0.0.0` / `[::]`) on ports `54321`, `54322`, `54323`, and `54324`, matching the exact pre-acceptance local development baseline (`Up 6 days`). No persistent firewall or Supabase configuration was silently modified.
+
+- **Risk boundary:** Home Wi-Fi must **not** be classified as guaranteed safe solely because earlier peer-to-peer connectivity failed on the router (router AP/Client isolation behavior is an external network setting that can change, vary by band/SSID, or fail open). Any device able to reach the MacBook Air on the active LAN could attempt to reach wildcard-bound ports `54321–54324` unless blocked at the host or stopped.
+- **Mitigations (operator-controlled):**
+  1. Stop the local Supabase stack (`supabase stop`) whenever local development is inactive or before joining shared/untrusted Wi-Fi networks.
+  2. Keep macOS Application Firewall enabled (`State = 1`), and if persistent host-level blocking of `54321–54324` on `en0` or loopback-only Docker port rebinding is desired, apply it only under explicit operator/administrator approval.
+  3. Temporary Phase 17A exposure (`8443`, `8445`, `5174`, `192.168.137.93:7881/7882`) and the temporary Local Root CA (`SHA-1: 71A4AEC86D134B76CE7C3852FC521D3BC07EF4A0`) remain completely removed from both devices.
 
 ---
 
