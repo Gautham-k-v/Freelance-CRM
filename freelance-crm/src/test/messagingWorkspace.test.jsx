@@ -159,4 +159,14 @@ describe("messaging workspace", () => {
     const banner = await screen.findByText("That attachment is no longer available.")
     expect(banner).toHaveAttribute("role", "alert")
   })
+
+  it("keeps the revocation alert visible after a held-open conversation is revoked", async () => {
+    render(<MessagingWorkspace />)
+    expect(await screen.findByText("Hello")).toBeInTheDocument()
+    await act(async () => {
+      subscribeHandlers?.onRevoked?.()
+    })
+    const banner = await screen.findByText("This conversation is no longer available.")
+    expect(banner).toHaveAttribute("role", "alert")
+  })
 })

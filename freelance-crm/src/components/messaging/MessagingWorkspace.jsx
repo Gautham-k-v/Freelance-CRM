@@ -589,9 +589,25 @@ export default function MessagingWorkspace() {
                   <button
                     type="button"
                     className="btn btn-ghost btn-sm"
-                    onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: !selected.presence_hidden }).then(refreshInbox)}
+                    onClick={async () => {
+                      const nextHidden = !hiddenPresence[userId]
+                      const result = await setConversationPreference(selected.conversation_id, { presenceHidden: nextHidden })
+                      if (!result.ok) {
+                        setNotice(result.message)
+                        return
+                      }
+                      setHiddenPresence((current) => ({ ...current, [userId]: nextHidden }))
+                      if (nextHidden) {
+                        setPresence((current) => {
+                          const copy = { ...current }
+                          delete copy[userId]
+                          return copy
+                        })
+                      }
+                      refreshInbox()
+                    }}
                   >
-                    {selected.presence_hidden ? "Show presence" : "Hide presence"}
+                    {hiddenPresence[userId] ? "Show presence" : "Hide presence"}
                   </button>
                 </details>
               </div>
@@ -812,7 +828,12 @@ export default function MessagingWorkspace() {
               ) : null}
             </aside>
           </>
-        ) : <p className="chat-empty">Choose a conversation.</p>}
+        ) : (
+          <div className="messaging-empty-state">
+            {notice ? <p className="form-banner" role="alert">{notice}</p> : null}
+            <p className="chat-empty">Choose a conversation.</p>
+          </div>
+        )}
       </div>
       {composerOpen ? (
         <div className="messaging-dialog" role="dialog" aria-modal="true" aria-labelledby="messaging-dialog-title" ref={dialogRef}>
