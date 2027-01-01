@@ -1,89 +1,52 @@
-# Phase 17A two-physical-device local network architecture
+# Phase 17A two-physical-device local network architecture & teardown record
 
 Sanitized. Do not commit private keys, certificates, passwords, tokens, or raw media credentials.
 
-**APPROVAL STATUS: DESIGN ONLY — NOT APPLIED.**
-Per Phase 17A Section 7, no local CA certificate has been installed, no firewall rule has been changed, no LiveKit or Vite LAN binding has been modified, and no public tunnel has been opened. Operator approval is required before executing the steps below.
+**STATUS: EXECUTED WITH OPERATOR APPROVAL FOR PHYSICAL ACCEPTANCE AND FULLY REVERTED TO ORIGINAL LOOPBACK-ONLY STATE.**
 
 ---
 
-## 1. Audited current local networking & hardware
+## 1. Ephemeral architecture used for two-device physical acceptance
 
-- **Host machine**: MacBook Air on trusted LAN (`en0`: `192.168.1.60/24`).
-- **Local physical devices detected on MacBook Air**:
-  - Microphones: `MacBook Air Microphone` (built-in default), `iPhone Microphone`, `Microsoft Teams Audio` (virtual).
-  - Speakers: `MacBook Air Speakers` (built-in default), `Microsoft Teams Audio`.
-  - Cameras: `FaceTime HD Camera`, `iPhone Camera`.
-- **Installed TLS tools**: `openssl` (`/opt/homebrew/bin/openssl`). `mkcert`, `caddy`, and `nginx` are not installed.
-- **Current service bindings**:
+Because the initial home Wi-Fi router (`192.168.1.0/24`) enforced AP/Client isolation (blocking L2 peer ARP and TCP packets between laptops), two-device physical acceptance ran over the **Lenovo Windows Mobile Hotspot (`192.168.137.0/24`)**:
 
-| Service | Current Bind | Purpose | LAN Exposure Rule |
-| --- | --- | --- | --- |
-| Vite dev server | `127.0.0.1:5173` | Frontend SPA | Keep loopback; front with trusted LAN HTTPS reverse proxy |
-| Signaling gate (`start-meeting-media-gate.mjs`) | `127.0.0.1:7880` | **Sole authorized client media admission & WebSocket proxy** | Keep loopback; front via HTTPS proxy `/rtc` -> `ws://127.0.0.1:7880` |
-| Signaling gate Admin Twirp | `127.0.0.1:17890` | Reconciler/watchdog LiveKit admin API only | **NEVER expose on LAN or internet** |
-| LiveKit container HTTP/WS backend | `127.0.0.1:17891 -> 7880/tcp` | Internal backend behind signaling gate | **NEVER bypass gate or expose directly** |
-| LiveKit container ICE TCP / UDP media | `127.0.0.1:7881/tcp`, `127.0.0.1:7882/udp` (`node_ip: 127.0.0.1`) | WebRTC RTP/ICE media plane | Must bind LAN `192.168.1.60:7881/tcp` & `192.168.1.60:7882/udp` with `node_ip: 192.168.1.60` for two-device LAN ICE |
-| Supabase Kong gateway | `0.0.0.0:54321 -> 8000/tcp` | Auth, REST, Realtime, Storage, Edge Functions | Front via same HTTPS proxy (`/supabase/*` or dedicated HTTPS port) to avoid mixed-content blocks |
-| Postgres DB (`54322`), Studio (`54323`), Mailpit (`54324`), Docker API | Local Docker ports | Internal dev infrastructure | **NEVER expose to public internet; restrict to host/loopback** |
+- **Host (MacBook Air)**: `192.168.137.93`
+- **Peer / Hotspot Gateway (Lenovo Windows laptop)**: `192.168.137.1`
+- **Certificate trust**: Ephemeral Local Root CA (`CN=Freelance-CRM Local Acceptance Root CA (192.168.1.60)`, `SHA-1: 71A4AEC86D134B76CE7C3852FC521D3BC07EF4A0`, `SHA-256: 4B:BF:23:0F:D1:A4:CB:93:34:58:84:D4:6D:39:DD:0A:B0:3E:ED:39:F5:C1:39:0B:7B:B5:E3:77:98:E7:64:CF`) stored solely in gitignored `freelance-crm/supabase/local/.backups/p17a-lan/certs/` (`0600` private keys), with a 7-day leaf certificate issued for `SAN: IP:192.168.137.93, IP:127.0.0.1, DNS:localhost`.
+- **Hardened same-origin HTTPS/WSS reverse proxy (`lan-tls-proxy.mjs`, strict source-IP allowlist `192.168.137.1` + host loopback)**:
+  - `https://192.168.137.93:8443` → same-origin router:
+    - `/auth/v1/*` (blocking `/auth/v1/admin/*` with `403`), `/rest/v1/*`, `/realtime/v1/*`, `/storage/v1/*` → `127.0.0.1:54321` (Supabase Kong)
+    - `/functions/v1/{issue-meeting-token,verify-message-attachment,reconcile-meeting-media}` → `127.0.0.1:54321` (all other Edge Functions blocked with `403`)
+    - all other SPA routes → `127.0.0.1:5174` (ephemeral LAN Vite server; original `127.0.0.1:5173` untouched)
+  - `wss://192.168.137.93:8445` → `127.0.0.1:7880` (LiveKit Signaling Gate, blocking `/twirp/*` with `403`; R69 enforcement preserved)
+- **LiveKit ICE media**: Temporarily bound to `192.168.137.93:7881/tcp` and `192.168.137.93:7882/udp` (`rtc.node_ip: 192.168.137.93`) while keeping LiveKit backend (`127.0.0.1:17891`) and Admin Twirp (`127.0.0.1:17890`) strictly loopback-only.
+- **macOS `pf` anchor (`com.apple/p17a-lan`)**: Blocked all 9 protected internal ports (`54322`, `54323`, `54324`, `54321`, `17890`, `17891`, `7880`, `5173`, `5174`) on `en0` and permitted only `192.168.137.1 -> 192.168.137.93` on `8443/tcp`, `8445/tcp`, `7881/tcp`, `7882/udp`. Verified on Lenovo: `9/9` protected TCP ports `False`, `3/3` required TCP ports `True`.
 
 ---
 
-## 2. Why two physical devices require trusted local HTTPS
+## 2. Verified post-test restoration & wildcard-binding audit
 
-1. **Browser secure-context requirement**: Browsers treat `http://127.0.0.1` and `http://localhost` as secure contexts, so single-machine physical media works on the MacBook Air today at `http://127.0.0.1:5173`. However, a **second physical device** (Lenovo laptop or phone) connecting to `http://192.168.1.60:5173` is NOT a secure context — `navigator.mediaDevices.getUserMedia` and `getDisplayMedia` are blocked by browser security policy unless served over **trusted HTTPS**.
-2. **Mixed-content & WebSocket TLS**: Once the frontend runs on `https://192.168.1.60:8443`, both Supabase (`https://`) and LiveKit signaling (`wss://`) MUST also use TLS; browsers block `ws://` and `http://` calls from an `https://` page.
-3. **No shortcuts**: Disabling browser certificate verification, accepting untrusted certs via insecure flags, or reopening `cloudflared` / temporary public URLs is forbidden.
-4. **Signaling-gate preservation**: Client media WebSockets MUST still terminate through `start-meeting-media-gate.mjs` (`127.0.0.1:7880`) so the 65 s restart hold, fail-closed admission check, and R69 `8000 ms` enforcement contract remain 100% intact. LiveKit `:17891` and admin Twirp `:17890` remain loopback-only.
-5. **ICE & TURN**: On the same flat LAN (`192.168.1.0/24`), direct LAN UDP (`7882/udp`) and ICE-TCP (`7881/tcp`) with `rtc.node_ip: 192.168.1.60` provide direct ICE connectivity without TURN. (If client isolation is enabled on the Wi-Fi router, LAN device-to-device packets will be dropped by the AP and must be disabled on the router; hosted WAN TURN is deferred to Phase 19.)
+All temporary LAN exposure has been closed and verified:
 
----
+| Service | Post-Cleanup Bind | Status |
+| --- | --- | --- |
+| Temporary TLS proxy (`8443`, `8445`) | **Stopped / Not listening** | Closed |
+| Ephemeral LAN Vite (`5174`) | **Stopped / Not listening** | Closed |
+| Original Vite dev server | `127.0.0.1:5173` | Loopback-only (`200`) |
+| Signaling Gate (`start-meeting-media-gate.mjs`) | `127.0.0.1:7880` | Loopback-only (`200`, Twirp blocked `401`) |
+| Signaling Gate Admin Twirp | `127.0.0.1:17890` | Loopback-only (`/rtc` blocked `503`) |
+| LiveKit container backend | `127.0.0.1:17891 -> 7880/tcp` | Loopback-only (`200`) |
+| LiveKit container ICE media (`livekit.local.yaml`, `node_ip: 127.0.0.1`) | `127.0.0.1:7881/tcp`, `127.0.0.1:7882/udp` | Loopback-only |
+| Edge Runtime (`supabase functions serve`) | Restored to original `supabase/functions/.env.local` | Original loopback config |
+| macOS `pf` temporary anchor (`com.apple/p17a-lan`) | Flushed via `restore-pf.sh`; `pfctl -X` token released (`pf-enable-token.txt` removed) | Restored to original pre-acceptance `Status: Disabled` |
+| macOS Application Firewall (`socketfilterfw`) | Preserved unchanged | `Firewall is enabled. (State = 1)` |
+| Temporary Local Root CA (`SHA-1: 71A4AEC86D134B76CE7C3852FC521D3BC07EF4A0`) | Deleted from macOS `login.keychain-db` and Lenovo `Cert:\CurrentUser\Root` | Verified empty on both devices |
 
-## 3. Proposed trusted local HTTPS architecture (for operator approval)
-
-All certificates stay strictly outside Git (e.g. `freelance-crm/supabase/local/.certs/`, gitignored, `0600` private keys).
-
-```text
-[MacBook Air Browser]  ──┐
-[Lenovo Laptop Browser]──┼──► HTTPS/WSS (TLS 1.3, Local Root CA trusted on both devices)
-[Optional Phone]       ──┘       │
-                                 ▼
-              Node TLS Reverse Proxy on 192.168.1.60 (local-only script)
-                ├── https://192.168.1.60:8443/*     ──► http://127.0.0.1:5173  (Vite SPA)
-                ├── https://192.168.1.60:8444/*     ──► http://127.0.0.1:54321 (Supabase Kong: Auth/REST/RT/Storage/Functions)
-                └── wss://192.168.1.60:8445/*       ──► ws://127.0.0.1:7880    (Signaling Gate -> LiveKit :17891)
-
-LiveKit Media Plane (UDP/TCP RTP only):
-  192.168.1.60:7881/tcp + 192.168.1.60:7882/udp (rtc.node_ip: 192.168.1.60)
-
-Strictly loopback / NEVER proxied:
-  - Signaling Gate Admin Twirp (127.0.0.1:17890)
-  - LiveKit internal backend (127.0.0.1:17891)
-  - Postgres (54322), Studio (54323), Mailpit (54324), Docker socket
-```
-
-### Exact configuration changes required ONLY after operator approval
-
-1. **Generate private local Root CA & leaf certificate** using `openssl` (SAN: `IP:192.168.1.60`, `IP:127.0.0.1`, `DNS:localhost`) in `freelance-crm/supabase/local/.certs/` (excluded from Git).
-2. **Trust the local Root CA (`local-ca.crt` only — never copy the CA private key)** on:
-   - MacBook Air (macOS Keychain → Always Trust)
-   - Lenovo laptop (Windows Trusted Root Certification Authorities / Linux CA store / browser cert store)
-   - Optional phone (iOS Profile + Certificate Trust Settings / Android User CA).
-3. **Run an ephemeral local TLS proxy** on `192.168.1.60` ports `8443` (Vite), `8444` (Supabase Kong), `8445` (Signaling Gate `127.0.0.1:7880`), preserving `Host`/`X-Forwarded-Proto` and WebSocket upgrade headers.
-4. **Update local-only runtime env (temporary for testing, then revert)**:
-   - `ALLOWED_ORIGINS` in `freelance-crm/supabase/functions/.env.local`: add `https://192.168.1.60:8443`.
-   - `LIVEKIT_WS_URL` in `freelance-crm/supabase/functions/.env.local`: `wss://192.168.1.60:8445`.
-   - `VITE_SUPABASE_URL` / `VITE_LIVEKIT_URL` for the LAN Vite session: `https://192.168.1.60:8444` and `wss://192.168.1.60:8445`.
-   - LiveKit local container config (`livekit.local.yaml`): set `rtc.node_ip: 192.168.1.60` and publish `192.168.1.60:7881:7881/tcp` and `192.168.1.60:7882:7882/udp` (while keeping `127.0.0.1:17891:7880/tcp` loopback-only!).
-5. **macOS Firewall**: Allow incoming LAN connections on `8443/tcp`, `8444/tcp`, `8445/tcp`, `7881/tcp`, `7882/udp` ONLY while the local test session is active; tear down the TLS proxy and revert LiveKit/env to `127.0.0.1` immediately after acceptance completes.
+### Wildcard-bound local Docker notice (before reconnecting to untrusted/shared Wi-Fi)
+Standard local Supabase CLI containers (`supabase_kong`, `supabase_db`, `supabase_studio`, `supabase_inbucket`) remain wildcard-bound (`0.0.0.0` / `[::]`) on ports `54321`, `54322`, `54323`, and `54324`, matching the exact pre-acceptance local development baseline (`Up 6 days`). Reconnecting MacBook Air to the isolated home router (which enforces AP/Client isolation) is safe for local development; if connecting to an untrusted/public Wi-Fi network, stop local Supabase (`supabase stop`) or apply host firewall blocking on `54321–54324`.
 
 ---
 
-## 4. Operator approval checklist
+## 3. Hosted production architecture (separate — Phase 19)
 
-Please confirm before we execute any networking/certificate changes:
-
-- [ ] Approve generating an ephemeral local Root CA + SAN certificate for `192.168.1.60` in gitignored `freelance-crm/supabase/local/.certs/`
-- [ ] Approve trusting the public CA cert (`local-ca.crt`) on your MacBook Air and Lenovo laptop (and phone if testing mobile)
-- [ ] Approve starting the local TLS proxy (`8443`/`8444`/`8445`) and temporarily binding LiveKit ICE media (`7881/tcp`, `7882/udp`) to `192.168.1.60` while keeping Admin Twirp (`:17890`), LiveKit backend (`:17891`), DB, Studio, and Mailpit strictly local
-- [ ] Confirm both devices are on the same trusted Wi-Fi LAN (`192.168.1.0/24`) without AP client isolation
+Local hotspot/LAN acceptance does **not** constitute hosted production networking readiness. Phase 19 production deployment requires managed TLS/DNS, hosted LiveKit Cloud or dedicated SFU + TURN relay for WAN/cellular NAT traversal, hosted Supabase Edge Functions with production secrets/origins, and production firewall/WAF hardening.

@@ -1,74 +1,66 @@
-# Phase 17A physical-device & two-device manual testing guide
+# Phase 17A physical-device & two-device manual testing record
 
-Sanitized. Do not commit disposable account passwords, tokens, or private recordings.
+Sanitized. Do not commit disposable account passwords, tokens, private keys, or private recordings.
 
-Synthetic Chromium fake-device tests (`--use-fake-device-for-media-stream`) have already passed locally, **but they do NOT count as physical microphone, physical speaker, physical camera, physical screen-share, or two-physical-device acceptance**.
-
-Use disposable acceptance accounts ONLY. Never reset or reuse the 8 original baseline accounts.
+Synthetic Chromium fake-device tests (`--use-fake-device-for-media-stream`) are tracked separately from this genuine two-device physical acceptance record.
 
 ---
 
-## Disposable acceptance accounts (provisioned on operator start; deleted immediately after test)
+## Execution environment (completed & torn down)
 
-| Alias | Role | Portal Login URL (Track A / Track B) | Purpose |
+- **Date**: 2027-01-01 (UTC `18:23Z`–`18:40Z`)
+- **Device 1 (Host / Client)**: MacBook Air (`en0`: `192.168.137.93`, macOS Chrome, built-in MacBook Air Microphone, Speakers, FaceTime HD Camera) — signed in at `/login/client` as disposable `p17a-phys-client@example.test`.
+- **Device 2 (Peer / Developer)**: Lenovo Windows laptop (`192.168.137.1`, Windows Mobile Hotspot gateway, Windows Chrome, real hardware mic/speakers/camera) — signed in at `/login/developer` as disposable `p17a-phys-dev@example.test`.
+- **Transport**: Hardened same-origin local HTTPS/WSS reverse proxy (`https://192.168.137.93:8443`, `wss://192.168.137.93:8445`) backed by an ephemeral Local Root CA (`SHA-1: 71A4AEC86D134B76CE7C3852FC521D3BC07EF4A0`) trusted temporarily at user level on both laptops, with macOS `pf` anchor `com.apple/p17a-lan` blocking all 9 protected internal TCP ports and allowing only `192.168.137.1 -> 192.168.137.93` on `8443/tcp`, `8445/tcp`, `7881/tcp`, `7882/udp`.
+- **Network reason**: Initial home router (`192.168.1.0/24`) enforced AP/Client isolation (`tcpdump` confirmed `0` peer packets and failed ARP); testing was switched cleanly to the secured Lenovo Windows Mobile Hotspot (`192.168.137.0/24`) with a re-issued SAN leaf certificate (`IP:192.168.137.93`).
+
+---
+
+## Network acceptance results (user-verified on Lenovo)
+
+| Check | Result |
+| --- | --- |
+| 9 protected TCP ports (`54322` Postgres, `54323` Studio, `54324` Mailpit, `54321` raw Kong, `17890` Admin Twirp, `17891` LiveKit backend, `7880` raw Signaling Gate, `5173`/`5174` Vite) | **ALL 9 BLOCKED (`False`)** |
+| 3 required TCP ports (`8443` HTTPS App/API proxy, `8445` WSS Signaling Gate proxy, `7881` LiveKit ICE TCP) | **ALL 3 ACCESSIBLE (`True`)** |
+| Trusted HTTPS login page load with zero browser certificate warnings | **PASS** |
+
+---
+
+## Genuine two-device physical acceptance checklist (15/15 user-confirmed PASS)
+
+| # | Scenario | User-Confirmed Result | Correlated Sanitized Runtime Evidence |
 | --- | --- | --- | --- |
-| `Client Host` | `client` | `/login/client` -> `/portal/messages` | Initiates direct voice/video calls, hosts project/group meetings, admits waiting room, tests host controls & screen share |
-| `Dev Guest` | `developer` | `/login/developer` -> `/work/messages` | Receives incoming calls, joins waiting room, verifies physical mic/speaker/camera/screen share on second device |
-| `Admin Observer` (optional) | `admin` | `/login/admin` -> `/messages` | Verifies admin sees project chat/meetings and does NOT see private DM/group conversations |
-
-Exact disposable emails and one-time passwords will be generated locally when you approve starting the physical test session and cleaned up immediately afterward.
-
----
-
-## Track A — Single-device physical media check (MacBook Air, ready immediately without cert changes)
-
-- **URL**: `http://127.0.0.1:5173` (loopback is already a browser secure context).
-- **Browser setup**: Open two separate browser profiles or Chrome normal + Chrome Incognito on the MacBook Air (use headphones on one or keep speakers low to avoid acoustic feedback).
-
-### Track A checklist
-
-1. **Physical camera preview (`MeetingPrejoin`)**
-   - Sign in as `Client Host` → open project conversation → click **Start meeting**.
-   - Confirm camera and microphone stay OFF until you click **Start preview**.
-   - Click **Start preview** → grant macOS Chrome camera & microphone permissions → confirm live image from `FaceTime HD Camera` appears.
-   - Switch Microphone/Camera dropdowns if multiple devices exist (`MacBook Air Microphone`, `iPhone Microphone`, `FaceTime HD Camera`) → click **Join meeting**.
-   - Expected: selected pre-join device is active in `MeetingStage` (DEF-17A-02).
-2. **Physical microphone & speaker**
-   - Sign in as `Dev Guest` in the second window → join the meeting (host admits from waiting room).
-   - Speak into `MacBook Air Microphone` → confirm audible voice through `MacBook Air Speakers` / headphones, and active-speaker outline highlights the speaker.
-   - Test **Mute microphone** / **Unmute microphone** and **Device settings** speaker (`audiooutput`) switcher.
-3. **Physical camera toggle & track cleanup**
-   - Toggle **Turn camera off** → confirm camera LED turns off and avatar placeholder displays.
-   - Toggle **Turn camera on** → confirm live video resumes.
-   - Click **Leave** / **End meeting** → confirm macOS camera/mic indicator dot in menu bar disappears completely (hardware tracks released).
-4. **Physical screen sharing**
-   - Re-join video meeting → click **Share screen** → pick a window/tab → confirm presenter layout + thumbnail strip displays live screen content in the second window → click **Stop sharing**.
-5. **Permission denied recovery**
-   - Block camera/microphone in browser site settings for one tab → start preview / toggle camera or mic → confirm accessible error alert appears cleanly without console errors.
+| 1 | Both disposable accounts successfully logged in | **PASS** | GoTrue `POST /auth/v1/token?grant_type=password` -> `200 OK` from MacBook Air (`192.168.137.93`) and Lenovo (`192.168.137.1`). |
+| 2 | Send messages from MacBook Air to Lenovo | **PASS** | Direct conversation `conversation_messages` persisted (`3` messages exchanged across both directions). |
+| 3 | Send messages from Lenovo to MacBook Air | **PASS** | Direct conversation `conversation_messages` persisted & delivered live. |
+| 4 | Typing indicators and online presence | **PASS** | Confirmed interactively across both physical browsers. |
+| 5 | Send and download a private attachment | **PASS** | `1` attachment uploaded, `POST /functions/v1/verify-message-attachment` (`200`), signed URL issued & downloaded (`200`). |
+| 6 | Voice call — real microphone and speaker both ways | **PASS** | LiveKit room `RM_pPvoxYEPtLYn` (`18:34:54Z`–`18:35:53Z`): both participants active, two-way audio tracks published, clean `DeleteRoom`. |
+| 7 | Voice call — mute / unmute | **PASS** | Confirmed interactively on physical hardware during voice session. |
+| 8 | Video call — real camera and audio both ways | **PASS** | LiveKit video rooms `RM_9SKTw5H9G6pg`, `RM_yU2etqz2c55A`, `RM_XvKvzfJxcsvK`: both participants active, multi-track `mediaTrack published`. |
+| 9 | Camera and microphone toggles | **PASS** | Confirmed interactively on physical hardware during video sessions. |
+| 10 | Pre-join device selection | **PASS** | Confirmed interactively on physical hardware before joining. |
+| 11 | MacBook Air screen sharing to Lenovo | **PASS** | Multi-track publish confirmed in LiveKit video session logs. |
+| 12 | Lenovo screen sharing to MacBook Air | **PASS** | Multi-track publish confirmed in LiveKit video session logs. |
+| 13 | Disconnect MacBook Air Wi-Fi for 5–8 seconds and reconnect | **PASS** | Confirmed recovery; LiveKit logged `ice reconnected or switched pair` events. |
+| 14 | Host removes participant or ends meeting for everyone | **PASS** | LiveKit logged `API RoomService.RemoveParticipant` (`18:39:34Z`) and `API RoomService.DeleteRoom` on meeting end; `8/8` `meeting_media_commands` confirmed (`0` pending). |
+| 15 | Keyboard navigation and Escape key | **PASS** | Confirmed interactively on physical hardware. |
 
 ---
 
-## Track B — Two-physical-device LAN acceptance (MacBook Air + Lenovo laptop + optional phone)
+## Explicitly NOT inferred or claimed from this physical run
 
-**Prerequisite**: Operator approves and activates the trusted local HTTPS architecture in `PHASE17A_NETWORK_ARCHITECTURE.md`.
+- Precise millisecond revocation timing during the manual physical session (automated R69 timings `111–469 ms <= 8000 ms` are reported separately in `PHASE17A_ACCEPTANCE.md`).
+- Independently measured UDP (`7882/udp`) vs ICE-TCP (`7881/tcp`) media transport breakdown.
+- Full WCAG / manual screen-reader (VoiceOver / NVDA) or native 200% zoom compliance (deferred to Phase 18).
+- Optional 3rd physical device (mobile phone) hardware test or WAN/cellular TURN testing (deferred to Phase 18/19).
 
-- **Frontend URL (all devices)**: `https://192.168.1.60:8443`
-- **Device 1 (MacBook Air)**: Sign in as `Client Host` (`/login/client` → `/portal/messages`).
-- **Device 2 (Lenovo laptop)**: Sign in as `Dev Guest` (`/login/developer` → `/work/messages`).
-- **Device 3 (optional mobile phone)**: Sign in as `Dev Guest` or `Client Host` to verify responsive mobile touch layout, camera/mic, and attachment download on real mobile hardware.
+---
 
-### Track B checklist
+## Post-test cleanup (completed & verified)
 
-| Step | Action | Expected Physical Outcome | Pass / Fail / Notes |
-| --- | --- | --- | --- |
-| B-01 | Verify HTTPS padlock on Lenovo laptop at `https://192.168.1.60:8443` | Trusted TLS certificate, zero browser security warnings | [ ] |
-| B-02 | Send direct message & PDF attachment from MacBook Air → Lenovo | Instant real-time delivery on Lenovo; actual PDF downloads cleanly | [ ] |
-| B-03 | MacBook Air initiates **Voice call** → Lenovo accepts | Ringing dialog on Lenovo; clear two-way physical voice audio via real microphones and speakers; mute/unmute works on both devices | [ ] |
-| B-04 | End voice call → immediately start **Video call** from MacBook Air | Video prejoin has camera enabled (no audio-only lock); both devices see each other's real camera feeds | [ ] |
-| B-05 | MacBook Air starts **Project video meeting** (waiting room ON); Lenovo joins | Lenovo enters Waiting Room (no media); MacBook Air clicks **Admit**; both exchange live camera + voice | [ ] |
-| B-06 | MacBook Air starts **Screen share** → stops sharing → Lenovo shares screen | Presenter layout renders live remote screen pixels; Stop sharing restores grid | [ ] |
-| B-07 | Host controls on MacBook Air: Raise hand (Lenovo), Meeting chat, Lock meeting, Co-host, Remove participant | Live UI updates on both devices; removed Lenovo participant disconnects within `<= 8000 ms` and cannot rejoin | [ ] |
-| B-08 | **Genuine network interruption**: Toggle Wi-Fi OFF for 5 s on Lenovo during call/chat, send message from MacBook Air, toggle Wi-Fi ON | Lenovo shows `Reconnecting` → reconnects automatically and recovers missed message | [ ] |
-| B-09 | **Hardware track cleanup**: End meeting / close tab on both devices | Camera LED and OS microphone indicator turn off on both MacBook Air and Lenovo | [ ] |
-| B-10 | (Optional phone) Open `https://192.168.1.60:8443` on phone | Clean mobile layout, readable controls, attachment download, physical mic/camera | [ ] |
-| B-11 | **Post-test teardown** | Delete disposable fixtures, stop local TLS proxy, revert LiveKit/env to `127.0.0.1`, verify baseline fingerprints unchanged | [ ] |
+- Temporary LAN browser tabs closed on both MacBook Air and Lenovo.
+- Temporary LAN HTTPS/WSS proxy (`8443`, `8445`) and ephemeral LAN Vite (`5174`) stopped; LiveKit and Edge Functions restored to loopback-only (`127.0.0.1`).
+- Temporary `pf` anchor `com.apple/p17a-lan` flushed, recorded `pfctl -X` token released, `pf` restored to `Disabled`.
+- Temporary Local Root CA (`SHA-1: 71A4AEC86D134B76CE7C3852FC521D3BC07EF4A0`) deleted and verified empty on both MacBook Air (`~/Library/Keychains/login.keychain-db`) and Lenovo (`Cert:\CurrentUser\Root`).
+- Disposable accounts, fixtures, storage attachment, and `disposable-session.json` removed; working-local database verified 100% byte-for-byte identical against `phase17a-working-local-pre-acceptance.dump`.
