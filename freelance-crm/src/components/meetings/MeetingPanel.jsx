@@ -83,30 +83,34 @@ export default function MeetingPanel({ conversation, userId }) {
       setLoading(false)
       return
     }
-    setMeetings(result.meetings)
     const listed = await listConversationParticipants(conversation.conversation_id)
-    setPeople(listed.rows || [])
-    setInvitees((listed.rows || []).filter((person) => person.user_id !== userId))
+    const nextPeople = listed.rows || []
+    let nextCalls = null
     if (conversation.kind === "direct") {
       const history = await listCallHistory(conversation.conversation_id)
-      setCalls(history.calls)
+      nextCalls = history.calls
     }
     const open = result.meetings.find((item) => item.status === "waiting" || item.status === "active")
-    const scheduled = result.meetings.find((item) => item.status === "scheduled")
+    const scheduledList = result.meetings.filter((item) => item.status === "scheduled")
+    let nextWaiting = []
+    let nextWaitingSelf = false
     if (open) {
       const waitingPeople = await listWaitingParticipants(open.id)
-      setWaiting(waitingPeople.participants.filter((item) => item.admission_state === "waiting"))
-      setWaitingSelf(waitingPeople.participants.some((item) => item.user_id === userId && item.admission_state === "waiting"))
-    } else {
-      setWaiting([])
-      setWaitingSelf(false)
+      nextWaiting = waitingPeople.participants.filter((item) => item.admission_state === "waiting")
+      nextWaitingSelf = waitingPeople.participants.some((item) => item.user_id === userId && item.admission_state === "waiting")
     }
-    if (scheduled) {
-      const inviteResult = await listMeetingInvitations(scheduled.id)
-      setInvitations(inviteResult.invitations)
-    } else {
-      setInvitations([])
+    let nextInvitations = []
+    if (scheduledList.length > 0) {
+      const inviteResults = await Promise.all(scheduledList.map((item) => listMeetingInvitations(item.id)))
+      nextInvitations = inviteResults.flatMap((entry) => entry.invitations || [])
     }
+    setMeetings(result.meetings)
+    setPeople(nextPeople)
+    setInvitees(nextPeople.filter((person) => person.user_id !== userId))
+    if (nextCalls !== null) setCalls(nextCalls)
+    setWaiting(nextWaiting)
+    setWaitingSelf(nextWaitingSelf)
+    setInvitations(nextInvitations)
     setLoading(false)
   }, [conversation, userId])
 

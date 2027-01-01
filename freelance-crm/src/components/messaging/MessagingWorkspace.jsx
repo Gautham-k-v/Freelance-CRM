@@ -85,6 +85,11 @@ export default function MessagingWorkspace() {
   const typingTimer = useRef(null)
   const typingExpiry = useRef(null)
   const dialogRef = useRef(null)
+  const previousFocusRef = useRef(null)
+  const messagesRef = useRef([])
+  useEffect(() => {
+    messagesRef.current = messages
+  }, [messages])
 
   const selected = inbox.find((item) => item.conversation_id === selectedId) || null
   const visible = useMemo(() => {
@@ -205,7 +210,16 @@ export default function MessagingWorkspace() {
         })
         refreshInbox()
       },
-      onReceipt: () => loadThread(),
+      onReceipt: () => {
+        const own = messagesRef.current.filter((item) => item.author_id === userId && !String(item.id).startsWith("pending-")).slice(-12)
+        if (own.length === 0) return
+        Promise.all(own.map(async (item) => {
+          const listed = await listConversationReceipts(conversation.conversation_id, item.id)
+          return [item.id, listed.rows || []]
+        })).then((entries) => {
+          if (active) setReceipts(Object.fromEntries(entries))
+        })
+      },
       onTyping: (payload) => {
         if (!active) return
         setTyping(Boolean(payload?.payload?.active))
@@ -228,7 +242,14 @@ export default function MessagingWorkspace() {
   }, [selectedId, selectedConversationId, userId])
 
   useEffect(() => {
-    if (!composerOpen) return undefined
+    if (!composerOpen) {
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+        previousFocusRef.current.focus()
+        previousFocusRef.current = null
+      }
+      return undefined
+    }
+    previousFocusRef.current = document.activeElement
     const node = dialogRef.current?.querySelector("button, input, textarea")
     node?.focus()
     function onKey(event) {
@@ -273,22 +294,23 @@ export default function MessagingWorkspace() {
     setDraft("")
     setReplyTo(null)
     liveRef.current?.sendTyping(userId, false)
+    const attachmentToSend = pendingAttachment
     const result = await sendMessage({
       conversation: selected,
-      body: body || pendingAttachment?.display_name || "Attachment",
+      body: body || attachmentToSend?.display_name || "Attachment",
       replyToId: replyTo?.id || null,
       nonce,
     })
     if (!result.ok) {
       setMessages((current) => current.map((item) => (
-        item.id === optimistic.id ? { ...item, state: "failed", nonce } : item
+        item.id === optimistic.id ? { ...item, state: "failed", nonce, attachment: attachmentToSend || null } : item
       )))
       setNotice(result.message)
       return
     }
-    if (pendingAttachment) {
+    if (attachmentToSend) {
       await bindMessageAttachment(
-        pendingAttachment.id,
+        attachmentToSend.id,
         selected.kind === "project" ? "project" : "conversation",
         result.message.id,
       )
@@ -303,16 +325,31 @@ export default function MessagingWorkspace() {
   }
 
   async function retry(item) {
+    if (!selected) return
     const result = await sendMessage({
       conversation: selected,
       body: item.body,
       replyToId: item.reply_to_id,
       nonce: item.nonce,
     })
-    if (!result.ok) return
+    if (!result.ok) {
+      setNotice(result.message)
+      return
+    }
+    if (item.attachment) {
+      await bindMessageAttachment(
+        item.attachment.id,
+        selected.kind === "project" ? "project" : "conversation",
+        result.message.id,
+      )
+      setPendingAttachment((current) => (current?.id === item.attachment.id ? null : current))
+      const files = await listMessageAttachments(selected.conversation_id)
+      setAttachments(files.rows || [])
+    }
     setMessages((current) => current.map((row) => (
       row.id === item.id ? { ...result.message, source: item.source, state: "sent" } : row
     )))
+    refreshInbox()
   }
 
   async function runSearch(event) {
@@ -549,8 +586,28 @@ export default function MessagingWorkspace() {
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => markConversationRead(selected.conversation_id).then(refreshInbox)}>
                     Mark read
                   </button>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConversationPreference(selected.conversation_id, { presenceHidden: true }).then(refreshInbox)}>
-                    Hide presence
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={async () => {
+                      const nextHidden = !hiddenPresence[userId]
+                      const result = await setConversationPreference(selected.conversation_id, { presenceHidden: nextHidden })
+                      if (!result.ok) {
+                        setNotice(result.message)
+                        return
+                      }
+                      setHiddenPresence((current) => ({ ...current, [userId]: nextHidden }))
+                      if (nextHidden) {
+                        setPresence((current) => {
+                          const copy = { ...current }
+                          delete copy[userId]
+                          return copy
+                        })
+                      }
+                      refreshInbox()
+                    }}
+                  >
+                    {hiddenPresence[userId] ? "Show presence" : "Hide presence"}
                   </button>
                 </details>
               </div>
@@ -587,7 +644,18 @@ export default function MessagingWorkspace() {
                       {item.edited_at && !item.deleted_at ? <small>Edited</small> : null}
                       {mine && item.message_kind !== "system" ? <small>{receiptLabel(item)}</small> : null}
                       {files.map((file) => (
-                        <button key={file.id} type="button" className="btn btn-secondary btn-sm messaging-file" onClick={() => downloadMessageAttachment(file)}>
+                        <button
+                          key={file.id}
+                          type="button"
+                          className="btn btn-secondary btn-sm messaging-file"
+                          onClick={async () => {
+                            const result = await downloadMessageAttachment(file)
+                            if (!result.ok) {
+                              setNotice(result.message)
+                              toast.error(result.message)
+                            }
+                          }}
+                        >
                           Download {file.display_name}
                         </button>
                       ))}
@@ -675,13 +743,49 @@ export default function MessagingWorkspace() {
                       </span>
                       <span className={presence[person.user_id] && !hiddenPresence[person.user_id] ? "presence-dot is-online" : "presence-dot"} aria-hidden="true" />
                     </span>
-                    {selected.kind === "group" && person.user_id !== userId ? (
+                    {selected.kind === "group" && person.user_id !== userId && ["owner", "manager"].includes(participants.find((row) => row.user_id === userId)?.member_role) ? (
                       <span className="messaging-actions">
-                        <button type="button" className="btn btn-danger-outline btn-sm" onClick={() => removeGroupMember(selected.conversation_id, person.user_id).then(refreshInbox)}>Remove</button>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => transferGroupOwnership(selected.conversation_id, person.user_id).then(refreshInbox)}>Make owner</button>
-                        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setGroupMemberRole(selected.conversation_id, person.user_id, person.member_role === "manager" ? "member" : "manager").then(refreshInbox)}>
-                          {person.member_role === "manager" ? "Make member" : "Make manager"}
+                        <button
+                          type="button"
+                          className="btn btn-danger-outline btn-sm"
+                          onClick={async () => {
+                            const result = await removeGroupMember(selected.conversation_id, person.user_id)
+                            if (!result.ok) setNotice(result.message)
+                            else refreshInbox()
+                          }}
+                        >
+                          Remove
                         </button>
+                        {participants.find((row) => row.user_id === userId)?.member_role === "owner" ? (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const result = await transferGroupOwnership(selected.conversation_id, person.user_id)
+                                if (!result.ok) setNotice(result.message)
+                                else refreshInbox()
+                              }}
+                            >
+                              Make owner
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={async () => {
+                                const result = await setGroupMemberRole(
+                                  selected.conversation_id,
+                                  person.user_id,
+                                  person.member_role === "manager" ? "member" : "manager",
+                                )
+                                if (!result.ok) setNotice(result.message)
+                                else refreshInbox()
+                              }}
+                            >
+                              {person.member_role === "manager" ? "Make member" : "Make manager"}
+                            </button>
+                          </>
+                        ) : null}
                       </span>
                     ) : null}
                   </li>
@@ -689,18 +793,47 @@ export default function MessagingWorkspace() {
               </ul>
               {selected.kind === "group" ? (
                 <div className="messaging-actions">
-                  <button type="button" className="btn btn-secondary" onClick={async () => {
-                    setComposerOpen("add")
-                    const result = await listDirectCandidates()
-                    setCandidates(result.rows || [])
-                  }}>Add members</button>
-                  <button type="button" className="btn btn-secondary" onClick={() => leaveGroupConversation(selected.conversation_id).then(refreshInbox)}>Leave group</button>
-                  <button type="button" className="btn btn-danger-outline" onClick={() => archiveGroupConversation(selected.conversation_id).then(refreshInbox)}>Archive group</button>
+                  {["owner", "manager"].includes(participants.find((row) => row.user_id === userId)?.member_role) ? (
+                    <button type="button" className="btn btn-secondary" onClick={async () => {
+                      setComposerOpen("add")
+                      const result = await listDirectCandidates()
+                      setCandidates(result.rows || [])
+                    }}>Add members</button>
+                  ) : null}
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={async () => {
+                      const result = await leaveGroupConversation(selected.conversation_id)
+                      if (!result.ok) setNotice(result.message)
+                      else refreshInbox()
+                    }}
+                  >
+                    Leave group
+                  </button>
+                  {participants.find((row) => row.user_id === userId)?.member_role === "owner" ? (
+                    <button
+                      type="button"
+                      className="btn btn-danger-outline"
+                      onClick={async () => {
+                        const result = await archiveGroupConversation(selected.conversation_id)
+                        if (!result.ok) setNotice(result.message)
+                        else refreshInbox()
+                      }}
+                    >
+                      Archive group
+                    </button>
+                  ) : null}
                 </div>
               ) : null}
             </aside>
           </>
-        ) : <p className="chat-empty">Choose a conversation.</p>}
+        ) : (
+          <div className="messaging-empty-state">
+            {notice ? <p className="form-banner" role="alert">{notice}</p> : null}
+            <p className="chat-empty">Choose a conversation.</p>
+          </div>
+        )}
       </div>
       {composerOpen ? (
         <div className="messaging-dialog" role="dialog" aria-modal="true" aria-labelledby="messaging-dialog-title" ref={dialogRef}>

@@ -80,6 +80,7 @@ export default function MeetingHost() {
     function onStart(event) {
       const detail = event.detail || {}
       if (detail.meetingId) {
+        setAudioOnly(detail.mediaMode === "audio")
         setPending({
           kind: detail.kind || "meeting",
           meetingId: detail.meetingId,
@@ -149,6 +150,7 @@ export default function MeetingHost() {
     setAudioOnly(onlyAudio)
     const result = await acceptDirectCall(call.id)
     if (!result.ok) {
+      setAudioOnly(false)
       setNotice(result.error)
       return
     }
@@ -167,6 +169,7 @@ export default function MeetingHost() {
     if (active.kind === "call" && active.callId) await endDirectCall(active.callId)
     else if (active.meetingId) await leaveMeeting(active.meetingId)
     setActive(null)
+    setAudioOnly(false)
   }
 
   async function endActive() {
@@ -174,6 +177,7 @@ export default function MeetingHost() {
     if (active.kind === "call" && active.callId) await endDirectCall(active.callId)
     else if (active.meetingId) await endMeetingForEveryone(active.meetingId)
     setActive(null)
+    setAudioOnly(false)
   }
 
   async function cancelPending() {
@@ -181,6 +185,7 @@ export default function MeetingHost() {
     if (pending.kind === "call" && pending.callId) await endDirectCall(pending.callId)
     else if (pending.meetingId) await leaveMeeting(pending.meetingId)
     setPending(null)
+    setAudioOnly(false)
   }
 
   return (
@@ -234,7 +239,13 @@ export default function MeetingHost() {
           displayName={profile?.full_name || "You"}
           onJoin={(choices) => {
             setAudioOnly(Boolean(choices.audioOnly) || audioOnly)
-            setActive({ ...pending, startMuted: choices.startMuted, startCameraOff: choices.startCameraOff })
+            setActive({
+              ...pending,
+              startMuted: choices.startMuted,
+              startCameraOff: choices.startCameraOff,
+              audioInputId: choices.audioInputId || "",
+              videoInputId: choices.videoInputId || "",
+            })
             setPending(null)
           }}
           onCancel={cancelPending}
@@ -252,6 +263,8 @@ export default function MeetingHost() {
             canEnd={active.kind !== "call"}
             startMuted={Boolean(active.startMuted)}
             startCameraOff={Boolean(active.startCameraOff)}
+            initialAudioInputId={active.audioInputId || ""}
+            initialVideoInputId={active.videoInputId || ""}
             onLeave={leaveActive}
             onEnd={endActive}
           />

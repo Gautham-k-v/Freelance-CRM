@@ -138,7 +138,13 @@ export default function MeetingPrejoin({
         <Button
           onClick={() => {
             stopPreview()
-            onJoin({ audioOnly: audioOnly || mediaMode === "audio", startMuted: muted, startCameraOff: cameraOff })
+            onJoin({
+              audioOnly: audioOnly || mediaMode === "audio",
+              startMuted: muted,
+              startCameraOff: cameraOff,
+              audioInputId: selected.audioinput,
+              videoInputId: selected.videoinput,
+            })
           }}
         >
           Join meeting
