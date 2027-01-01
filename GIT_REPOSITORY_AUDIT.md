@@ -182,6 +182,14 @@ Updated inventory after Phase 17 merge closure:
 
 Result after the closure document is tracked: **408 of 408 = 100.0%**.
 
+Updated inventory during Phase 17A communication platform finalization (pre-physical-device gate):
+
+- Same definition, plus `PHASE17A_REQUIREMENT_MATRIX.md`, `PHASE17A_DEFECT_REGISTER.md`, `PHASE17A_NETWORK_ARCHITECTURE.md`, `PHASE17A_PHYSICAL_DEVICE_TESTING.md`, `PHASE17A_ACCEPTANCE.md`, and `PHASE19_HOSTED_MEDIA_REQUIREMENTS.md` (along with updated `PHASE18_OUTSTANDING.md`, communication component fixes, and Vitest regression tests).
+- Denominator: **414**
+- Diagnostic runners, local backups/dumps (`phase17a-working-local-pre-acceptance.dump`), ephemeral certificates (`.certs/`), fixtures, snippets, schema catalog evidence, and secrets remain excluded.
+
+Result after Phase 17A documentation is tracked: **414 of 414 = 100.0%**.
+
 Git source backup is not a complete working-environment backup. Additional protected backups required:
 
 - local env files and GitHub App private key, stored outside Git
