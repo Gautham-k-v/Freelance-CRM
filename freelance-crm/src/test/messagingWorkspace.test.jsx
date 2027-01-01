@@ -124,9 +124,10 @@ describe("messaging workspace", () => {
     })
     render(<MessagingWorkspace />)
     expect(await screen.findByText("Own message body")).toBeInTheDocument()
+    await waitFor(() => expect(subscribeHandlers?.onReceipt).toEqual(expect.any(Function)))
     listConversationReceipts.mockResolvedValueOnce({ ok: true, rows: [{ user_id: "user-2" }] })
     await act(async () => {
-      subscribeHandlers?.onReceipt?.()
+      subscribeHandlers.onReceipt()
     })
     expect(screen.getByText("Own message body")).toBeInTheDocument()
     expect(await screen.findByText("Read by 1")).toBeInTheDocument()
@@ -163,8 +164,9 @@ describe("messaging workspace", () => {
   it("keeps the revocation alert visible after a held-open conversation is revoked", async () => {
     render(<MessagingWorkspace />)
     expect(await screen.findByText("Hello")).toBeInTheDocument()
+    await waitFor(() => expect(subscribeHandlers?.onRevoked).toEqual(expect.any(Function)))
     await act(async () => {
-      subscribeHandlers?.onRevoked?.()
+      subscribeHandlers.onRevoked()
     })
     const banner = await screen.findByText("This conversation is no longer available.")
     expect(banner).toHaveAttribute("role", "alert")
