@@ -174,6 +174,14 @@ Updated inventory after the Phase 17 closure review:
 
 Result after those files are tracked: **407 of 407 = 100.0%**.
 
+Updated inventory after Phase 17 merge closure:
+
+- Same definition, plus `PHASE17_CLOSURE.md`.
+- Denominator: **408**
+- Diagnostic runners, dumps, fixtures, snippets, schema catalog evidence, and secrets remain excluded.
+
+Result after the closure document is tracked: **408 of 408 = 100.0%**.
+
 Git source backup is not a complete working-environment backup. Additional protected backups required:
 
 - local env files and GitHub App private key, stored outside Git
@@ -215,10 +223,10 @@ The repository is public, so GitHub already exposes commit messages and pull req
 10. Remaining local-only work: untracked diagnostic runners, fixtures, snippets, schema catalog evidence, Git workflow rule, accidental files, ignored secrets and dumps
 11. Secret scanning: no committed live secrets found; ignored local secret files remain untracked
 12. Recoverability: clone `develop` or the Phase 17 feature branch; do not clone default `main` expecting the current CRM
-13. Source-code backup completeness: 100.0% of the updated 399-file inventory after tracking the four schema documents and the Git workflow rule
-14. Final identities: `origin/develop` `d3e8cb2c85b348f363139596e8211858f9667a5e`; `origin/main` `7ba4755bf6b86525986d235c5947d92098eca237`; Phase 17 feature branch equals its remote after the authorized push
-15. Recommended next Phase 17 action: create and install the authorized read-only GitHub App on this repository, then run genuine API acceptance against existing commits and pull requests
+13. Source-code backup completeness: 100.0% of the updated 408-file inventory after tracking Phase 17 closure documentation
+14. Final identities: merge commit `9b5f18e705eb6e3c0c236f3e9e82155e3a750b5a` on `develop`; accepted feature HEAD `0bbd7dee731107407008c169ad16bc30e015eaf9`; `origin/main` `7ba4755bf6b86525986d235c5947d92098eca237`
+15. Recommended next action: start Phase 17A only after separate authorization
 
 ## 10. Production protection
 
-`origin/main` remains `7ba4755bf6b86525986d235c5947d92098eca237`. Production was not deployed. Phase 17 was not merged. Razorpay Live Mode was not activated. Public tunnels were not reopened. The working database was not reset. Mandatory Phase 19 release blockers remain in place.
+`origin/main` remains `7ba4755bf6b86525986d235c5947d92098eca237`. Production was not deployed. Phase 17 was merged into `develop` only. Razorpay Live Mode was not activated. Public tunnels were not reopened. The working database was not reset. Mandatory Phase 19 release blockers remain in place.
