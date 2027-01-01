@@ -281,7 +281,7 @@ img {
 
 .topbar-search {
   display: block;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   max-width: 420px;
 }
@@ -506,6 +506,16 @@ img {
   margin-bottom: 8px;
 }
 
+.github-activity-title {
+  flex-wrap: wrap;
+}
+
+.github-activity-title .filter {
+  min-width: 10rem;
+  flex: 1 1 10rem;
+  max-width: 100%;
+}
+
 .section-title h2,
 .record-card h3,
 .empty h2 {
@@ -661,6 +671,7 @@ img {
   display: flex;
   align-items: center;
   min-width: 0;
+  width: 100%;
 }
 
 .search .icon {
@@ -690,7 +701,12 @@ img {
 }
 
 .search input {
+  min-width: 0;
   padding: 0 36px;
+}
+
+.search input:placeholder-shown {
+  padding-right: 12px;
 }
 
 .search input::-webkit-search-cancel-button,
@@ -1711,13 +1727,24 @@ img {
     display: none;
   }
 
+  .topbar {
+    gap: 8px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
   .topbar-search {
     max-width: none;
+    min-width: 7.5rem;
   }
 
   .topbar-search .search input {
     padding-left: 32px;
     padding-right: 32px;
+  }
+
+  .topbar-search .search input:placeholder-shown {
+    padding-right: 12px;
   }
 
   .global-search-panel {
@@ -1726,6 +1753,12 @@ img {
     right: 12px;
     top: calc(var(--header) + 6px);
     width: auto;
+  }
+}
+
+@media (max-width: 359px) {
+  .topbar .activity-chip {
+    display: none;
   }
 }
 

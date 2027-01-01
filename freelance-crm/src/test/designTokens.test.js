@@ -65,4 +65,10 @@ describe("design tokens", () => {
     expect(css).toContain(".content {\n    max-width: none;")
     expect(css).toContain(".data td:not(.col-actions):not(.col-date):not(:has(.readiness-compact)):not(:has(.badge)) {\n  max-width: 16rem;")
   })
+
+  it("keeps the shared header search placeholder readable on the narrowest phones", () => {
+    expect(css).toContain(".search input:placeholder-shown {\n  padding-right: 12px;")
+    expect(css).toContain(".topbar-search {\n    max-width: none;\n    min-width: 7.5rem;")
+    expect(css).toContain("@media (max-width: 359px) {\n  .topbar .activity-chip {\n    display: none;")
+  })
 })

@@ -5,6 +5,7 @@ import ErrorState from "../components/ErrorState.jsx"
 import LoadingState from "../components/LoadingState.jsx"
 import ProjectDetail from "../components/ProjectDetail.jsx"
 import ProjectEditor from "../components/projects/ProjectEditor.jsx"
+import ProjectGitHubPanel from "../components/projects/ProjectGitHubPanel.jsx"
 import ProjectTrackingPanel from "../components/projects/ProjectTrackingPanel.jsx"
 import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
@@ -104,6 +105,7 @@ export default function AdminProjectPage() {
         }}
       />
       <ProjectTrackingPanel key={project.id} projectId={project.id} />
+      <ProjectGitHubPanel key={`github-${project.id}`} projectId={project.id} />
       {editing ? (
         <ProjectEditor
           mode="edit"

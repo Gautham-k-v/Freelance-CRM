@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 import EmptyState from "../../components/EmptyState.jsx"
 import LoadingState from "../../components/LoadingState.jsx"
+import ClientGitHubActivity from "../../components/projects/ClientGitHubActivity.jsx"
 import ProjectDetail from "../../components/ProjectDetail.jsx"
 import { usePageTitle } from "../../hooks/usePageTitle.js"
 import { projectName } from "../../lib/projectFields.js"
@@ -48,5 +49,10 @@ export default function ClientProjectPage() {
     )
   }
 
-  return <ProjectDetail project={project} canManage={false} showInternal={false} backTo="/portal/projects" backLabel="Back to my projects" />
+  return (
+    <div className="stack">
+      <ProjectDetail project={project} canManage={false} showInternal={false} backTo="/portal/projects" backLabel="Back to my projects" />
+      <ClientGitHubActivity key={project.id} projectId={project.id} />
+    </div>
+  )
 }
