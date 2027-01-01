@@ -182,13 +182,13 @@ Updated inventory after Phase 17 merge closure:
 
 Result after the closure document is tracked: **408 of 408 = 100.0%**.
 
-Updated inventory during Phase 17A communication platform finalization (pre-physical-device gate):
+Updated inventory upon Phase 17A communication platform finalization closure:
 
-- Same definition, plus `PHASE17A_REQUIREMENT_MATRIX.md`, `PHASE17A_DEFECT_REGISTER.md`, `PHASE17A_NETWORK_ARCHITECTURE.md`, `PHASE17A_PHYSICAL_DEVICE_TESTING.md`, `PHASE17A_ACCEPTANCE.md`, and `PHASE19_HOSTED_MEDIA_REQUIREMENTS.md` (along with updated `PHASE18_OUTSTANDING.md`, communication component fixes, and Vitest regression tests).
-- Denominator: **414**
-- Diagnostic runners, local backups/dumps (`phase17a-working-local-pre-acceptance.dump`), ephemeral certificates (`.certs/`), fixtures, snippets, schema catalog evidence, and secrets remain excluded.
+- Same definition, plus `PHASE17A_REQUIREMENT_MATRIX.md`, `PHASE17A_DEFECT_REGISTER.md`, `PHASE17A_NETWORK_ARCHITECTURE.md`, `PHASE17A_PHYSICAL_DEVICE_TESTING.md`, `PHASE17A_ACCEPTANCE.md`, `PHASE17A_PHASE18_OUTSTANDING.md`, `PHASE17A_CLOSURE.md`, and `PHASE19_HOSTED_MEDIA_REQUIREMENTS.md` (along with updated `PHASE18_OUTSTANDING.md`, communication component fixes, and Vitest regression tests).
+- Denominator: **416**
+- Diagnostic runners, local backups/dumps (`phase17a-working-local-pre-acceptance.dump`), ephemeral LAN tooling/evidence (`.backups/p17a-lan/`), ephemeral certificates (`.certs/`), fixtures, snippets, schema catalog evidence, and secrets remain excluded.
 
-Result after Phase 17A documentation is tracked: **414 of 414 = 100.0%**.
+Result after Phase 17A closure documentation is tracked: **416 of 416 = 100.0%**.
 
 Git source backup is not a complete working-environment backup. Additional protected backups required:
 
@@ -231,10 +231,10 @@ The repository is public, so GitHub already exposes commit messages and pull req
 10. Remaining local-only work: untracked diagnostic runners, fixtures, snippets, schema catalog evidence, Git workflow rule, accidental files, ignored secrets and dumps
 11. Secret scanning: no committed live secrets found; ignored local secret files remain untracked
 12. Recoverability: clone `develop` or the Phase 17 feature branch; do not clone default `main` expecting the current CRM
-13. Source-code backup completeness: 100.0% of the updated 408-file inventory after tracking Phase 17 closure documentation
-14. Final identities: merge commit `9b5f18e705eb6e3c0c236f3e9e82155e3a750b5a` on `develop`; accepted feature HEAD `0bbd7dee731107407008c169ad16bc30e015eaf9`; `origin/main` `7ba4755bf6b86525986d235c5947d92098eca237`
-15. Recommended next action: start Phase 17A only after separate authorization
+13. Source-code backup completeness: 100.0% of the updated 416-file inventory after tracking Phase 17A closure documentation
+14. Final identities: Phase 17A merge commit `82066570306996a918f57b6599aa5690ee02b9b0` on `develop` (accepted feature HEAD `9816930b8d75032d6004a69b2dc2e6d8ede1b42d`, PR `#15`); prior Phase 17 merge commit `9b5f18e705eb6e3c0c236f3e9e82155e3a750b5a`; `origin/main` `7ba4755bf6b86525986d235c5947d92098eca237`
+15. Recommended next action: stop after Phase 17A closure and wait for explicit Phase 17B authorization
 
 ## 10. Production protection
 
-`origin/main` remains `7ba4755bf6b86525986d235c5947d92098eca237`. Production was not deployed. Phase 17 was merged into `develop` only. Razorpay Live Mode was not activated. Public tunnels were not reopened. The working database was not reset. Mandatory Phase 19 release blockers remain in place.
+`origin/main` remains `7ba4755bf6b86525986d235c5947d92098eca237` (local `main` `4d31809c916979bd7d379e18e1118764fabb37eb`). Production was not deployed. Phase 17 and Phase 17A were merged into `develop` only. Razorpay Live Mode was not activated. Public tunnels were not opened. The working database was restored byte-for-byte to its pre-acceptance baseline and was not reset. Mandatory Phase 19 release blockers remain in place.
