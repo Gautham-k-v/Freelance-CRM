@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import MessagingWorkspace from "../components/messaging/MessagingWorkspace.jsx"
@@ -9,6 +9,11 @@ const sendMessage = vi.fn()
 const markConversationRead = vi.fn()
 const searchMessaging = vi.fn()
 const listDirectCandidates = vi.fn()
+const listMessageAttachments = vi.fn()
+const listConversationReceipts = vi.fn()
+const downloadMessageAttachment = vi.fn()
+const setConversationPreference = vi.fn()
+let subscribeHandlers = null
 
 vi.mock("../context/AuthContext.jsx", () => ({
   useAuth: () => ({ session: { user: { id: "user-1" } } }),
@@ -34,16 +39,25 @@ vi.mock("../lib/messagingApi.js", async () => {
     listDirectCandidates: (...args) => listDirectCandidates(...args),
     listConversationParticipants: async () => ({ ok: true, rows: [] }),
     listConversationPresence: async () => ({ ok: true, rows: [] }),
-    listMessageAttachments: async () => ({ ok: true, rows: [] }),
-    listConversationReceipts: async () => ({ ok: true, rows: [] }),
-    subscribeConversation: () => ({ stop() {}, sendTyping() {} }),
+    listMessageAttachments: (...args) => listMessageAttachments(...args),
+    listConversationReceipts: (...args) => listConversationReceipts(...args),
+    downloadMessageAttachment: (...args) => downloadMessageAttachment(...args),
+    subscribeConversation: (_conversation, handlers) => {
+      subscribeHandlers = handlers
+      return { stop() {}, sendTyping() {} }
+    },
     authorizeTyping: async () => true,
-    setConversationPreference: vi.fn(async () => ({ ok: true })),
+    setConversationPreference: (...args) => setConversationPreference(...args),
   }
 })
 
 describe("messaging workspace", () => {
   beforeEach(() => {
+    subscribeHandlers = null
+    setConversationPreference.mockReset().mockResolvedValue({ ok: true })
+    listMessageAttachments.mockReset().mockResolvedValue({ ok: true, rows: [] })
+    listConversationReceipts.mockReset().mockResolvedValue({ ok: true, rows: [] })
+    downloadMessageAttachment.mockReset().mockResolvedValue({ ok: true })
     loadInbox.mockResolvedValue({
       ok: true,
       rows: [{
@@ -57,6 +71,7 @@ describe("messaging workspace", () => {
         archived: false,
         muted: false,
         pinned: false,
+        presence_hidden: false,
       }],
     })
     loadMessages.mockResolvedValue({
@@ -93,5 +108,55 @@ describe("messaging workspace", () => {
     loadInbox.mockResolvedValue({ ok: true, rows: [] })
     render(<MessagingWorkspace />)
     expect(await screen.findByText("No conversations in this view.")).toBeInTheDocument()
+  })
+
+  it("refreshes receipts without clearing existing messages", async () => {
+    loadMessages.mockResolvedValueOnce({
+      ok: true,
+      hasOlder: false,
+      rows: [{
+        id: "m-own",
+        author_id: "user-1",
+        body: "Own message body",
+        created_at: "2026-12-28T00:00:00Z",
+        source: "project",
+      }],
+    })
+    render(<MessagingWorkspace />)
+    expect(await screen.findByText("Own message body")).toBeInTheDocument()
+    listConversationReceipts.mockResolvedValueOnce({ ok: true, rows: [{ user_id: "user-2" }] })
+    await act(async () => {
+      subscribeHandlers?.onReceipt?.()
+    })
+    expect(screen.getByText("Own message body")).toBeInTheDocument()
+    expect(await screen.findByText("Read by 1")).toBeInTheDocument()
+  })
+
+  it("restores focus to the trigger when closing the composer dialog and toggles presence visibility", async () => {
+    const user = userEvent.setup()
+    render(<MessagingWorkspace />)
+    const trigger = await screen.findByRole("button", { name: "New direct message" })
+    await user.click(trigger)
+    expect(await screen.findByRole("dialog", { name: "New direct message" })).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Close" }))
+    expect(trigger).toHaveFocus()
+
+    const hidePresenceBtn = screen.getByRole("button", { name: "Hide presence" })
+    await user.click(hidePresenceBtn)
+    await waitFor(() => expect(setConversationPreference).toHaveBeenCalledWith("c1", { presenceHidden: true }))
+  })
+
+  it("surfaces attachment download errors cleanly", async () => {
+    listMessageAttachments.mockResolvedValue({
+      ok: true,
+      rows: [{ id: "att-1", project_message_id: "m1", display_name: "spec.pdf" }],
+    })
+    downloadMessageAttachment.mockResolvedValue({ ok: false, message: "That attachment is no longer available." })
+    const user = userEvent.setup()
+    render(<MessagingWorkspace />)
+    const btn = await screen.findByRole("button", { name: "Download spec.pdf" })
+    await user.click(btn)
+    const banner = await screen.findByText("That attachment is no longer available.")
+    expect(banner).toHaveAttribute("role", "alert")
   })
 })

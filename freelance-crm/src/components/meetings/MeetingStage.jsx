@@ -85,8 +85,11 @@ export default function MeetingStage({
   canEnd,
   startMuted = false,
   startCameraOff = false,
+  initialAudioInputId = "",
+  initialVideoInputId = "",
 }) {
   const audioSinkRef = useRef(null)
+  const audioOutputRef = useRef("")
   const roomRef = useRef(null)
   const livekitRef = useRef(null)
   const [connectionState, setConnectionState] = useState("connecting")
@@ -97,7 +100,11 @@ export default function MeetingStage({
   const [sharing, setSharing] = useState(false)
   const [handRaised, setHandRaised] = useState(false)
   const [devices, setDevices] = useState({ audioinput: [], videoinput: [], audiooutput: [] })
-  const [selected, setSelected] = useState({ audioinput: "", videoinput: "", audiooutput: "" })
+  const [selected, setSelected] = useState({
+    audioinput: initialAudioInputId || "",
+    videoinput: initialVideoInputId || "",
+    audiooutput: "",
+  })
   const [participants, setParticipants] = useState([])
   const [labels, setLabels] = useState([])
   const [meeting, setMeeting] = useState(null)
@@ -214,6 +221,9 @@ export default function MeetingStage({
           const node = track.attach()
           node.autoplay = true
           node.dataset.identity = participant.identity
+          if (sinkSupported && audioOutputRef.current) {
+            node.setSinkId?.(audioOutputRef.current)?.catch?.(() => {})
+          }
           audioSinkRef.current?.appendChild(node)
         }
         refreshMedia()
@@ -245,38 +255,66 @@ export default function MeetingStage({
 
       try {
         await room.connect(issued.url, issued.token)
-        if (!cancelled) setConnectionState("connected")
+        if (cancelled) {
+          room.disconnect()
+          return
+        }
+        setConnectionState("connected")
         await room.startAudio().catch(() => {})
+        if (cancelled) {
+          room.disconnect()
+          return
+        }
         if (!audioOnly && mediaMode !== "audio" && !startCameraOff) {
           try {
-            await room.localParticipant.setCameraEnabled(true)
+            await room.localParticipant.setCameraEnabled(
+              true,
+              initialVideoInputId ? { deviceId: initialVideoInputId } : undefined,
+            )
+            if (cancelled) {
+              room.localParticipant.trackPublications.forEach((publication) => publication.track?.stop())
+              room.disconnect()
+              return
+            }
           } catch (cameraError) {
             const message = String(cameraError?.message || "")
-            setCameraOff(true)
-            if (/permission|notallowed/i.test(message)) {
-              setError("Camera permission was denied.")
-            } else {
-              setError("No camera is available.")
+            if (!cancelled) {
+              setCameraOff(true)
+              if (/permission|notallowed/i.test(message)) {
+                setError("Camera permission was denied.")
+              } else {
+                setError("No camera is available.")
+              }
             }
           }
         }
         if (!startMuted) {
           try {
             await Promise.race([
-              room.localParticipant.setMicrophoneEnabled(true),
+              room.localParticipant.setMicrophoneEnabled(
+                true,
+                initialAudioInputId ? { deviceId: initialAudioInputId } : undefined,
+              ),
               new Promise((_, reject) => {
                 window.setTimeout(() => reject(new Error("microphone-timeout")), 8000)
               }),
             ])
+            if (cancelled) {
+              room.localParticipant.trackPublications.forEach((publication) => publication.track?.stop())
+              room.disconnect()
+              return
+            }
           } catch (microphoneError) {
             const message = String(microphoneError?.message || "")
-            setMuted(true)
-            if (/permission|notallowed/i.test(message)) {
-              setError("Microphone permission was denied.")
-            } else if (/timeout/i.test(message)) {
-              setError("The microphone did not start.")
-            } else {
-              setError("No microphone is available.")
+            if (!cancelled) {
+              setMuted(true)
+              if (/permission|notallowed/i.test(message)) {
+                setError("Microphone permission was denied.")
+              } else if (/timeout/i.test(message)) {
+                setError("The microphone did not start.")
+              } else {
+                setError("No microphone is available.")
+              }
             }
           }
         } else {
@@ -289,10 +327,11 @@ export default function MeetingStage({
         ])
         if (!cancelled) {
           setDevices({ audioinput, videoinput, audiooutput })
+          refreshMedia()
+          setConnectionState("connected")
         }
-        refreshMedia()
-        setConnectionState("connected")
       } catch (connectError) {
+        if (cancelled) return
         const message = String(connectError?.message || "")
         if (/permission|notallowed/i.test(message)) {
           setError("Camera or microphone permission was denied.")
@@ -306,6 +345,7 @@ export default function MeetingStage({
     }
 
     connect()
+    const sinkNode = audioSinkRef.current
     return () => {
       cancelled = true
       if (room) {
@@ -314,8 +354,11 @@ export default function MeetingStage({
         })
         room.disconnect()
       }
+      if (sinkNode) {
+        while (sinkNode.firstChild) sinkNode.firstChild.remove()
+      }
     }
-  }, [meetingId, mediaMode, audioOnly, startMuted, startCameraOff])
+  }, [meetingId, mediaMode, audioOnly, startMuted, startCameraOff, initialAudioInputId, initialVideoInputId, sinkSupported])
 
   useEffect(() => {
     if (connectionState !== "connected") return undefined
@@ -359,8 +402,22 @@ export default function MeetingStage({
   async function toggleMute() {
     const room = roomRef.current
     if (!room) return
-    await room.localParticipant.setMicrophoneEnabled(muted)
-    setMuted(!muted)
+    const enable = muted
+    try {
+      await room.localParticipant.setMicrophoneEnabled(
+        enable,
+        enable && selected.audioinput ? { deviceId: selected.audioinput } : undefined,
+      )
+      setMuted(!enable)
+      setError("")
+    } catch (microphoneError) {
+      const message = String(microphoneError?.message || "")
+      if (/permission|notallowed/i.test(message)) {
+        setError("Microphone permission was denied.")
+      } else {
+        setError("No microphone is available.")
+      }
+    }
     if (livekitRef.current) setMediaPeople(collectPeople(room, livekitRef.current))
   }
 
@@ -368,8 +425,21 @@ export default function MeetingStage({
     const room = roomRef.current
     if (!room || mediaMode === "audio") return
     const next = cameraOff
-    await room.localParticipant.setCameraEnabled(next)
-    setCameraOff(!next)
+    try {
+      await room.localParticipant.setCameraEnabled(
+        next,
+        next && selected.videoinput ? { deviceId: selected.videoinput } : undefined,
+      )
+      setCameraOff(!next)
+      setError("")
+    } catch (cameraError) {
+      const message = String(cameraError?.message || "")
+      if (/permission|notallowed/i.test(message)) {
+        setError("Camera permission was denied.")
+      } else {
+        setError("No camera is available.")
+      }
+    }
     if (livekitRef.current) setMediaPeople(collectPeople(room, livekitRef.current))
   }
 
@@ -379,6 +449,7 @@ export default function MeetingStage({
     try {
       await room.localParticipant.setScreenShareEnabled(!sharing)
       setSharing(!sharing)
+      setError("")
     } catch {
       setError("Screen sharing was not started.")
     }
@@ -386,16 +457,30 @@ export default function MeetingStage({
 
   async function changeDevice(kind, deviceId) {
     const room = roomRef.current
-    if (!room || !deviceId) return
+    if (!room) return
     setSelected((current) => ({ ...current, [kind]: deviceId }))
     if (kind === "audiooutput") {
-      if (!sinkSupported) return
-      document.querySelectorAll(".meeting-stage audio, .meeting-stage video").forEach((node) => {
-        node.setSinkId?.(deviceId)
-      })
+      audioOutputRef.current = deviceId
+      if (!sinkSupported || !deviceId) return
+      try {
+        await Promise.all(
+          Array.from(document.querySelectorAll(".meeting-stage audio, .meeting-stage video")).map((node) => (
+            node.setSinkId ? node.setSinkId(deviceId) : Promise.resolve()
+          )),
+        )
+        setError("")
+      } catch {
+        setError("The selected speaker could not be activated.")
+      }
       return
     }
-    await room.switchActiveDevice(kind, deviceId)
+    if (!deviceId) return
+    try {
+      await room.switchActiveDevice(kind, deviceId)
+      setError("")
+    } catch {
+      setError("The selected device could not be activated.")
+    }
   }
 
   function personName(identity, isLocal) {

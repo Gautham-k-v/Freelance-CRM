@@ -92,7 +92,7 @@ export default function MeetingPanel({ conversation, userId }) {
       setCalls(history.calls)
     }
     const open = result.meetings.find((item) => item.status === "waiting" || item.status === "active")
-    const scheduled = result.meetings.find((item) => item.status === "scheduled")
+    const scheduledList = result.meetings.filter((item) => item.status === "scheduled")
     if (open) {
       const waitingPeople = await listWaitingParticipants(open.id)
       setWaiting(waitingPeople.participants.filter((item) => item.admission_state === "waiting"))
@@ -101,9 +101,9 @@ export default function MeetingPanel({ conversation, userId }) {
       setWaiting([])
       setWaitingSelf(false)
     }
-    if (scheduled) {
-      const inviteResult = await listMeetingInvitations(scheduled.id)
-      setInvitations(inviteResult.invitations)
+    if (scheduledList.length > 0) {
+      const inviteResults = await Promise.all(scheduledList.map((item) => listMeetingInvitations(item.id)))
+      setInvitations(inviteResults.flatMap((entry) => entry.invitations || []))
     } else {
       setInvitations([])
     }
