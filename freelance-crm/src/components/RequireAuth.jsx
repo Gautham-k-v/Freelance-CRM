@@ -46,7 +46,7 @@ export function RequireAuth() {
     return (
       <AuthScreen
         title="No role assigned"
-        subtitle="An administrator needs to set this account as an admin, developer, or client before the workspace can open."
+        subtitle="An administrator needs to set this account as an admin, developer, client, or employer before the workspace can open."
       >
         <PrimaryButton onClick={() => signOut()}>Sign out</PrimaryButton>
       </AuthScreen>
