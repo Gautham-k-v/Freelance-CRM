@@ -39,7 +39,7 @@ describe("summarizeFinancialReports", () => {
     ])
   })
 
-  it("excludes payments on void invoices and includes cross-month collected payments in project revenue (DEF-17B-02, DEF-17B-09)", () => {
+  it("retains unreversed recorded cash on voided invoices without counting void totals as billed, and includes cross-month collections in project revenue (DEF-17B-02, DEF-17B-09 reconciliation)", () => {
     const summary = summarizeFinancialReports({
       invoices: [
         { id: "i-dec", project_id: 7, project: { name: "Alpha Platform" }, status: "paid", issue_date: "2026-12-20", due_date: "2027-01-10", total_amount: "11800.00" },
@@ -47,7 +47,8 @@ describe("summarizeFinancialReports", () => {
       ],
       payments: [
         { id: "p-jan", invoice_id: "i-dec", amount: "11800.00", status: "recorded", paid_on: "2027-01-02" },
-        { id: "p-void", invoice_id: "i-void", amount: "4000.00", status: "recorded", paid_on: "2027-01-02" },
+        { id: "p-void-inv", invoice_id: "i-void", amount: "4000.00", status: "recorded", paid_on: "2027-01-02" },
+        { id: "p-void-entry", invoice_id: "i-void", amount: "500.00", status: "void", paid_on: "2027-01-02" },
       ],
       from: "2027-01-01",
       to: "2027-01-31",
@@ -56,9 +57,9 @@ describe("summarizeFinancialReports", () => {
 
     expect(summary.status).toBe("ready")
     expect(summary.billed).toBe(0)
-    expect(summary.collected).toBe(11800)
+    expect(summary.collected).toBe(15800)
     expect(summary.projects).toEqual([
-      { projectId: 7, projectName: "Alpha Platform", billed: 0, collected: 11800 },
+      { projectId: 7, projectName: "Alpha Platform", billed: 0, collected: 15800 },
     ])
   })
 })

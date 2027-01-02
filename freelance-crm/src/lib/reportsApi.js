@@ -24,7 +24,6 @@ export function summarizeFinancialReports({
   to = "",
   today = "",
 } = {}) {
-  const voidInvoiceIds = new Set(invoices.filter((row) => row.status === "void").map((row) => row.id))
   const activeInvoices = invoices.filter((row) => row.status === "sent" || row.status === "paid")
   const billedInvoices = activeInvoices.filter((row) => inRange(row.issue_date, from, to))
   let billedPaise = 0
@@ -34,14 +33,12 @@ export function summarizeFinancialReports({
     billedPaise += cents
   }
 
-  const rangedPayments = payments.filter(
-    (row) => row.status === "recorded" && !voidInvoiceIds.has(row.invoice_id) && inRange(row.paid_on, from, to),
-  )
+  const rangedPayments = payments.filter((row) => row.status === "recorded" && inRange(row.paid_on, from, to))
   const collectedPaise = recordedPaise(rangedPayments)
   if (collectedPaise == null) return { status: "error", message: "A recorded payment amount could not be read." }
   const refundedPaise = recordedPaise(
     refunds
-      .filter((row) => row.status === "processed" && !voidInvoiceIds.has(row.invoice_id) && inRange(row.created_at, from, to))
+      .filter((row) => row.status === "processed" && inRange(row.created_at, from, to))
       .map((row) => ({ ...row, status: "recorded" })),
   )
   if (refundedPaise == null) return { status: "error", message: "A processed refund amount could not be read." }
@@ -81,8 +78,9 @@ export function summarizeFinancialReports({
   }
 
   const projects = new Map()
-  for (const invoice of activeInvoices) {
-    const billedInRange = inRange(invoice.issue_date, from, to)
+  for (const invoice of invoices) {
+    const isBilledStatus = invoice.status === "sent" || invoice.status === "paid"
+    const billedInRange = isBilledStatus && inRange(invoice.issue_date, from, to)
     const billed = billedInRange ? moneyPaise(invoice.total_amount) : 0
     if (billed == null) return { status: "error", message: "A project invoice total could not be read." }
     const collected = recordedPaise(

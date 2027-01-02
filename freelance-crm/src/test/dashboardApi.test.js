@@ -68,7 +68,7 @@ describe("summarizeDashboard", () => {
     expect(summary.expenses).toBe(9)
   })
 
-  it("excludes recorded payments belonging to void invoices and computes sorted active upcoming deadlines (DEF-17B-09, DEF-17B-04)", () => {
+  it("retains unreversed recorded cash even on voided invoices while excluding void totals from billed/outstanding, and computes sorted active upcoming deadlines (DEF-17B-04, DEF-17B-09 reconciliation)", () => {
     const summary = summarizeDashboard({
       projects: [
         { id: 1, name: "Completed Soon", status: "completed", deadline: "2027-01-05" },
@@ -85,13 +85,14 @@ describe("summarizeDashboard", () => {
       payments: [
         { id: "p-active", invoice_id: "i-active", amount: "300.00", status: "recorded", paid_on: "2027-01-02" },
         { id: "p-void-inv", invoice_id: "i-void", amount: "400.00", status: "recorded", paid_on: "2027-01-02" },
+        { id: "p-void-entry", invoice_id: "i-void", amount: "150.00", status: "void", paid_on: "2027-01-02" },
       ],
       today: "2027-01-02",
     })
 
     expect(summary.status).toBe("ready")
     expect(summary.billed).toBe(1000)
-    expect(summary.collected).toBe(300)
+    expect(summary.collected).toBe(700)
     expect(summary.outstanding).toBe(700)
     expect(summary.upcomingDeadlines.map((row) => row.id)).toEqual([6, 5, 3])
   })
