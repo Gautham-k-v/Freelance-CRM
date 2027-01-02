@@ -103,10 +103,11 @@ export async function fetchEmployerProjects(userId) {
   return { connected: true, rows: data ?? [] }
 }
 
-export async function fetchEmployerPayments(userId) {
+export async function fetchEmployerPayments(projectIds = []) {
   if (!supabase) return { connected: false, total: null }
-  const byUser = await supabase.from("payments").select("*").eq("employer_user_id", userId)
-  const result = byUser.error ? await supabase.from("payments").select("*").eq("employer_id", userId) : byUser
+  const ids = [...new Set((projectIds || []).filter((value) => value != null))]
+  if (ids.length === 0) return { connected: true, total: null }
+  const result = await supabase.from("payments").select("id, project_id, amount").in("project_id", ids)
   if (result.error) return { connected: false, total: null }
   const amounts = (result.data ?? []).map(moneyValue).filter((value) => value != null)
   if (amounts.length === 0) return { connected: true, total: null }

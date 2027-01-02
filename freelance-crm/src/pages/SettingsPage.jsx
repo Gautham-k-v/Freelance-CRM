@@ -20,6 +20,7 @@ export default function SettingsPage() {
   const navigate = useNavigate()
   const [accountName, setAccountName] = useState(account?.full_name || "")
   const [accountMessage, setAccountMessage] = useState("")
+  const [savingAccount, setSavingAccount] = useState(false)
   usePageTitle("Settings")
 
   if (account?.role === "employer") {
@@ -28,11 +29,14 @@ export default function SettingsPage() {
 
   async function saveAccount(event) {
     event.preventDefault()
+    if (savingAccount) return
     if (!accountName.trim()) {
       setAccountMessage("Name is required.")
       return
     }
+    setSavingAccount(true)
     const message = await updateAccountName(accountName.trim())
+    setSavingAccount(false)
     setAccountMessage(message || "Account name saved.")
     if (!message) toast.success("Account name saved.")
     else toast.error(message)
@@ -58,7 +62,9 @@ export default function SettingsPage() {
           </div>
           {accountMessage ? <p className="save-note">{accountMessage}</p> : null}
           <div className="form-actions">
-            <PrimaryButton type="submit">Save account name</PrimaryButton>
+            <PrimaryButton type="submit" disabled={savingAccount}>
+              {savingAccount ? "Saving…" : "Save account name"}
+            </PrimaryButton>
             <button type="button" className="btn btn-secondary" onClick={onSignOut}>
               Sign out
             </button>

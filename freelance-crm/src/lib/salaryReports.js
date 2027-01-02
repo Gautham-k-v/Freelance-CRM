@@ -2,7 +2,16 @@ import { supabase } from "./supabase.js"
 
 const SALARY_SUMMARY_PAGE = 1000
 
-export async function fetchSalarySummary() {
+function inDateRange(value, from, to) {
+  if (!from && !to) return true
+  const key = String(value || "").slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false
+  if (from && key < from) return false
+  if (to && key > to) return false
+  return true
+}
+
+export async function fetchSalarySummary({ from: rangeFrom = "", to: rangeTo = "" } = {}) {
   if (!supabase) return salaryError("Supabase is not connected.")
 
   let paidCents = 0
@@ -20,7 +29,7 @@ export async function fetchSalarySummary() {
 
     const page = await supabase
       .from("salary_records")
-      .select("status, net_amount, paid_on")
+      .select("status, net_amount, paid_on, period_start, period_end")
       .order("id", { ascending: true })
       .range(from, from + SALARY_SUMMARY_PAGE - 1)
 
@@ -28,7 +37,7 @@ export async function fetchSalarySummary() {
 
     const rows = page.data ?? []
     for (const row of rows) {
-      const counted = countSalaryRow(row)
+      const counted = countSalaryRow(row, rangeFrom, rangeTo)
       if (!counted.ok) return salaryError(counted.message)
       paidCents += counted.paidCents
       pendingCents += counted.pendingCents
@@ -58,12 +67,13 @@ export async function fetchSalarySummary() {
   }
 }
 
-function countSalaryRow(row) {
+function countSalaryRow(row, rangeFrom = "", rangeTo = "") {
   const empty = { ok: true, paidCents: 0, pendingCents: 0, scheduledCents: 0, recordCount: 0, monthKey: "", skippedPaidDate: false }
   if (row?.status === "cancelled") return empty
   const cents = salaryCents(row?.net_amount)
   if (cents == null) return { ok: false, message: "A salary amount could not be read." }
   if (row.status === "paid") {
+    if ((rangeFrom || rangeTo) && !inDateRange(row.paid_on, rangeFrom, rangeTo)) return empty
     const monthKey = salaryMonth(row.paid_on)
     return { ...empty, paidCents: cents, recordCount: 1, monthKey, skippedPaidDate: !monthKey }
   }

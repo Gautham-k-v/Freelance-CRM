@@ -12,7 +12,7 @@ import { usePageTitle } from "../hooks/usePageTitle.js"
 import { accountStatusLabel } from "../lib/accountStatus.js"
 import { fetchEmployer, fetchEmployerPayments, fetchEmployerProjects } from "../lib/employersApi.js"
 import { projectName } from "../lib/projectFields.js"
-import { formatDate, formatMoney, initials } from "../utils/format.js"
+import { formatDate, formatInr, initials } from "../utils/format.js"
 
 export default function EmployerDetailPage() {
   const { employerId } = useParams()
@@ -34,10 +34,15 @@ export default function EmployerDetailPage() {
       setEmployer(result.row)
       setState("ready")
       fetchEmployerProjects(result.row.user_id).then((summary) => {
-        if (active) setProjects(summary)
-      })
-      fetchEmployerPayments(result.row.user_id).then((summary) => {
-        if (active) setPayments(summary)
+        if (!active) return
+        setProjects(summary)
+        if (!summary.connected) {
+          setPayments({ connected: false, total: null })
+          return
+        }
+        fetchEmployerPayments(summary.rows.map((project) => project.id)).then((paymentSummary) => {
+          if (active) setPayments(paymentSummary)
+        })
       })
     })
     return () => {
@@ -111,7 +116,9 @@ export default function EmployerDetailPage() {
           <ul className="plain-list">
             {projects.rows.map((project) => (
               <li key={project.id}>
-                <strong>{projectName(project)}</strong>
+                <Link className="text-link" to={`/projects/${project.id}`}>
+                  <strong>{projectName(project)}</strong>
+                </Link>
               </li>
             ))}
           </ul>
@@ -123,7 +130,7 @@ export default function EmployerDetailPage() {
         {!payments ? <LoadingState label="Loading milestone payments" /> : null}
         {payments && !payments.connected ? <ErrorState title="Milestone payments could not be loaded" text="Milestone payment rows could not be read for this employer." /> : null}
         {payments?.connected && payments.total == null ? <EmptyState title="No milestone payments" text="No milestone payment amount is stored for this employer." /> : null}
-        {payments?.connected && payments.total != null ? <p>{formatMoney(payments.total)} in milestone payments</p> : null}
+        {payments?.connected && payments.total != null ? <p>{formatInr(payments.total)} in milestone payments</p> : null}
       </section>
     </div>
   )

@@ -9,6 +9,7 @@ import ProjectChat from "../components/ProjectChat.jsx"
 import ProjectFilesSection from "../components/projects/ProjectFilesSection.jsx"
 import ProjectTimeline from "../components/ProjectTimeline.jsx"
 import { ProjectUpdateForm } from "../components/ProjectUpdateForm.jsx"
+import { useToast } from "../context/ToastContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
 import { loadTable, recordFacts, recordTitle } from "../lib/crmAccess.js"
 import { fetchMySalaryRecords } from "../lib/salaryApi.js"
@@ -24,6 +25,7 @@ const TASK_STATUSES = [
 ]
 
 export default function RoleHomePage() {
+  const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedId = searchParams.get("project") || ""
   const [projects, setProjects] = useState([])
@@ -51,12 +53,19 @@ export default function RoleHomePage() {
     }
   }, [])
 
+  const requested = projects.find((row) => String(row.id) === requestedId) || null
+  const selected = requestedId
+    ? requested
+    : projects.find((row) => String(row.id) === String(selectedId)) || projects[0] || null
+
   async function saveStatus(event) {
     event.preventDefault()
-    if (!selectedId || !supabase) return
+    const activeProjectId = selected?.id
+    if (!activeProjectId || !supabase || busy) return
     setBusy(true)
+    setNotice("")
     const { error } = await supabase.from("task_updates").insert({
-      project_ref: String(selectedId),
+      project_ref: String(activeProjectId),
       status,
       note: note.trim() || null,
     })
@@ -66,13 +75,9 @@ export default function RoleHomePage() {
       return
     }
     setNote("")
+    toast.success("Task status saved.")
     setRefreshKey((value) => value + 1)
   }
-
-  const requested = projects.find((row) => String(row.id) === requestedId) || null
-  const selected = requestedId
-    ? requested
-    : projects.find((row) => String(row.id) === String(selectedId)) || projects[0] || null
 
   function chooseProject(id) {
     setSelectedId(String(id))

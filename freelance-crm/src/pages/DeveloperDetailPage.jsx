@@ -26,7 +26,7 @@ import { fetchAssigneeTaskCount } from "../lib/tasksApi.js"
 import { TASK_STATUSES } from "../lib/taskValidation.js"
 import { EMPLOYMENT_TYPES, PAY_TYPES, PROJECT_ROLES, labelFor } from "../lib/developerValidation.js"
 import { isActiveStatus, projectStatus } from "../lib/projectFields.js"
-import { formatDate, formatMoney, initials } from "../utils/format.js"
+import { formatDate, formatInr, initials } from "../utils/format.js"
 
 export default function DeveloperDetailPage() {
   const { developerId } = useParams()
@@ -169,7 +169,7 @@ export default function DeveloperDetailPage() {
       <section className="card card-pad stack">
         <h2>Salary / payment</h2>
         <dl className="meta-grid">
-          <Info label="Pay rate" value={developer.pay_rate == null ? "" : formatMoney(Number(developer.pay_rate))} />
+          <Info label="Pay rate" value={developer.pay_rate == null ? "" : formatInr(Number(developer.pay_rate))} />
           <Info label="Payment type" value={labelFor(PAY_TYPES, developer.pay_type)} />
         </dl>
         {!payments ? <LoadingState label="Loading salary" /> : null}
@@ -179,7 +179,7 @@ export default function DeveloperDetailPage() {
           <ul className="plain-list">
             {payments.rows.map((row) => (
               <li key={row.id}>
-                <strong>{row.status || "Salary"} · {formatMoney(row.net_amount)}</strong>
+                <strong>{row.status || "Salary"} · {formatInr(row.net_amount)}</strong>
                 <span>{row.paid_on || row.period_end || row.period_start || "No date stored"}</span>
               </li>
             ))}
