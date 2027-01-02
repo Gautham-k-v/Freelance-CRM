@@ -16,9 +16,10 @@ import {
 } from "../components/icons.jsx"
 import { useAuth } from "../context/AuthContext.jsx"
 import { usePageTitle } from "../hooks/usePageTitle.js"
+import { accountStatusLabel } from "../lib/accountStatus.js"
 import { fetchDashboardSummary } from "../lib/dashboardApi.js"
-import { firstName, formatInr } from "../utils/format.js"
-import { projectDeadline, projectName } from "../lib/projectFields.js"
+import { firstName, formatDate, formatInr } from "../utils/format.js"
+import { humanStatus, projectDeadline, projectName } from "../lib/projectFields.js"
 
 function moneyValue(summary, key) {
   if (!summary) return "…"
@@ -49,7 +50,7 @@ export default function DashboardPage() {
     }
   }, [from, to])
 
-  const deadlines = (summary?.recentProjects || []).filter((row) => projectDeadline(row))
+  const deadlines = summary?.upcomingDeadlines || (summary?.recentProjects || []).filter((row) => projectDeadline(row))
 
   return (
     <div className="stack">
@@ -132,8 +133,10 @@ export default function DashboardPage() {
                 <ul className="plain-list">
                   {summary.recentProjects.map((row) => (
                     <li key={row.id}>
-                      <strong>{projectName(row)}</strong>
-                      <span>{row.status}</span>
+                      <Link className="text-link" to={`/projects/${row.id}`}>
+                        <strong>{projectName(row)}</strong>
+                      </Link>
+                      <span>{humanStatus(row.status)}</span>
                     </li>
                   ))}
                 </ul>
@@ -150,8 +153,10 @@ export default function DashboardPage() {
                 <ul className="plain-list">
                   {summary.recentClients.map((row) => (
                     <li key={row.user_id}>
-                      <strong>{row.profile?.full_name || "Client"}</strong>
-                      <span>{row.profile?.status || "No status"}</span>
+                      <Link className="text-link" to={row.id ? `/clients/${row.id}` : "/clients"}>
+                        <strong>{row.profile?.full_name || "Client"}</strong>
+                      </Link>
+                      <span>{row.profile?.status ? accountStatusLabel(row.profile.status) : "No status"}</span>
                     </li>
                   ))}
                 </ul>
@@ -167,7 +172,7 @@ export default function DashboardPage() {
                 <ul className="plain-list">
                   {summary.activity.map((row) => (
                     <li key={row.id}>
-                      <Link to={row.href}><strong>{row.title}</strong></Link>
+                      <Link className="text-link" to={row.href}><strong>{row.title}</strong></Link>
                       <span>{row.detail}</span>
                     </li>
                   ))}
@@ -179,13 +184,15 @@ export default function DashboardPage() {
                 <h2>Upcoming deadlines</h2>
               </div>
               {deadlines.length === 0 ? (
-                <EmptyState title="No deadlines yet" text="No project deadline is stored." />
+                <EmptyState title="No upcoming deadlines" text="No active project has an upcoming deadline." />
               ) : (
                 <ul className="plain-list">
                   {deadlines.map((row) => (
                     <li key={row.id}>
-                      <strong>{projectName(row)}</strong>
-                      <span>{projectDeadline(row)}</span>
+                      <Link className="text-link" to={`/projects/${row.id}`}>
+                        <strong>{projectName(row)}</strong>
+                      </Link>
+                      <span>{formatDate(projectDeadline(row))}</span>
                     </li>
                   ))}
                 </ul>

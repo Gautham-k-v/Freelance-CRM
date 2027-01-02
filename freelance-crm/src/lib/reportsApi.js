@@ -24,7 +24,9 @@ export function summarizeFinancialReports({
   to = "",
   today = "",
 } = {}) {
-  const billedInvoices = invoices.filter((row) => (row.status === "sent" || row.status === "paid") && inRange(row.issue_date, from, to))
+  const voidInvoiceIds = new Set(invoices.filter((row) => row.status === "void").map((row) => row.id))
+  const activeInvoices = invoices.filter((row) => row.status === "sent" || row.status === "paid")
+  const billedInvoices = activeInvoices.filter((row) => inRange(row.issue_date, from, to))
   let billedPaise = 0
   for (const row of billedInvoices) {
     const cents = moneyPaise(row.total_amount)
@@ -32,10 +34,16 @@ export function summarizeFinancialReports({
     billedPaise += cents
   }
 
-  const rangedPayments = payments.filter((row) => row.status === "recorded" && inRange(row.paid_on, from, to))
+  const rangedPayments = payments.filter(
+    (row) => row.status === "recorded" && !voidInvoiceIds.has(row.invoice_id) && inRange(row.paid_on, from, to),
+  )
   const collectedPaise = recordedPaise(rangedPayments)
   if (collectedPaise == null) return { status: "error", message: "A recorded payment amount could not be read." }
-  const refundedPaise = recordedPaise(refunds.filter((row) => row.status === "processed" && inRange(row.created_at, from, to)).map((row) => ({ ...row, status: "recorded" })))
+  const refundedPaise = recordedPaise(
+    refunds
+      .filter((row) => row.status === "processed" && !voidInvoiceIds.has(row.invoice_id) && inRange(row.created_at, from, to))
+      .map((row) => ({ ...row, status: "recorded" })),
+  )
   if (refundedPaise == null) return { status: "error", message: "A processed refund amount could not be read." }
   const netCollectedPaise = Math.max(0, collectedPaise - refundedPaise)
 
@@ -73,12 +81,10 @@ export function summarizeFinancialReports({
   }
 
   const projects = new Map()
-  for (const invoice of billedInvoices) {
-    const key = invoice.project_id == null ? "none" : String(invoice.project_id)
-    const current = projects.get(key) || { projectId: invoice.project_id, billedPaise: 0, collectedPaise: 0 }
-    const billed = moneyPaise(invoice.total_amount)
+  for (const invoice of activeInvoices) {
+    const billedInRange = inRange(invoice.issue_date, from, to)
+    const billed = billedInRange ? moneyPaise(invoice.total_amount) : 0
     if (billed == null) return { status: "error", message: "A project invoice total could not be read." }
-    current.billedPaise += billed
     const collected = recordedPaise(
       payments.filter((row) => row.invoice_id === invoice.id && row.status === "recorded" && inRange(row.paid_on, from, to)),
     )
@@ -86,7 +92,19 @@ export function summarizeFinancialReports({
       refunds.filter((row) => row.invoice_id === invoice.id && row.status === "processed" && inRange(row.created_at, from, to)).map((row) => ({ ...row, status: "recorded" })),
     )
     if (collected == null || refunded == null) return { status: "error", message: "A project payment amount could not be read." }
-    current.collectedPaise += Math.max(0, collected - refunded)
+    const netCollected = Math.max(0, collected - refunded)
+    if (!billedInRange && netCollected === 0) continue
+
+    const key = invoice.project_id == null ? "none" : String(invoice.project_id)
+    const current = projects.get(key) || {
+      projectId: invoice.project_id,
+      projectName: invoice.project?.name || "",
+      billedPaise: 0,
+      collectedPaise: 0,
+    }
+    if (!current.projectName && invoice.project?.name) current.projectName = invoice.project.name
+    current.billedPaise += billed
+    current.collectedPaise += netCollected
     projects.set(key, current)
   }
 
@@ -101,11 +119,15 @@ export function summarizeFinancialReports({
     expenses: rupees(expensePaise),
     paidSalary: rupees(paidSalaryPaise),
     salaryObligations: rupees(pendingSalaryPaise),
-    projects: [...projects.values()].map((row) => ({
-      projectId: row.projectId,
-      billed: rupees(row.billedPaise),
-      collected: rupees(row.collectedPaise),
-    })),
+    projects: [...projects.values()].map((row) => {
+      const entry = {
+        projectId: row.projectId,
+        billed: rupees(row.billedPaise),
+        collected: rupees(row.collectedPaise),
+      }
+      if (row.projectName) entry.projectName = row.projectName
+      return entry
+    }),
   }
 }
 
@@ -113,7 +135,7 @@ export async function fetchFinancialReports({ from = "", to = "" } = {}) {
   const today = new Date()
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
   const [invoices, payments, refunds, expenses, salary] = await Promise.all([
-    loadAllSelect("invoices", "id, project_id, status, issue_date, due_date, total_amount"),
+    loadAllSelect("invoices", "id, project_id, status, issue_date, due_date, total_amount, project:projects(name)"),
     loadAllSelect("invoice_payments", "id, invoice_id, amount, status, paid_on"),
     loadAllSelect("payment_refunds", "id, invoice_id, amount, status, created_at"),
     loadAllSelect("expenses", "id, amount, expense_date", "expense_date"),

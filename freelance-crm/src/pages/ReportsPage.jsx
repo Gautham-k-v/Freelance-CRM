@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
 import EmptyState from "../components/EmptyState.jsx"
 import ErrorState from "../components/ErrorState.jsx"
 import LoadingState from "../components/LoadingState.jsx"
@@ -57,13 +58,13 @@ export default function ReportsPage() {
 
   useEffect(() => {
     let active = true
-    fetchRecordedInvoiceRevenueByMonth().then((next) => {
+    fetchRecordedInvoiceRevenueByMonth({ from, to }).then((next) => {
       if (active) setRevenue(next)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [from, to])
 
   useEffect(() => {
     let active = true
@@ -77,13 +78,13 @@ export default function ReportsPage() {
 
   useEffect(() => {
     let active = true
-    fetchSalarySummary().then((next) => {
+    fetchSalarySummary({ from, to }).then((next) => {
       if (active) setSalary(next)
     })
     return () => {
       active = false
     }
-  }, [])
+  }, [from, to])
 
   useEffect(() => {
     let active = true
@@ -162,7 +163,13 @@ export default function ReportsPage() {
               <ul className="plain-list">
                 {finance.projects.map((row) => (
                   <li key={row.projectId ?? "none"}>
-                    <strong>{row.projectId == null ? "No project" : `Project ${row.projectId}`}</strong>
+                    {row.projectId == null ? (
+                      <strong>No project</strong>
+                    ) : (
+                      <Link className="text-link" to={`/projects/${row.projectId}`}>
+                        <strong>{row.projectName || `Project ${row.projectId}`}</strong>
+                      </Link>
+                    )}
                     <span>Billed {formatInr(row.billed)} · Collected {formatInr(row.collected)}</span>
                   </li>
                 ))}

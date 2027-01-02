@@ -1,4 +1,5 @@
 import { moneyPaise, outstandingPaise, recordedPaise } from "./invoicesApi.js"
+import { humanStatus } from "./projectFields.js"
 import { supabase } from "./supabase.js"
 
 const PAGE = 200
@@ -65,10 +66,17 @@ export function summarizeDashboard({
     billedPaise += cents
   }
 
-  const rangedPayments = payments.filter((row) => row.status === "recorded" && inRange(row.paid_on, from, to))
+  const voidInvoiceIds = new Set(invoices.filter((row) => row.status === "void").map((row) => row.id))
+  const rangedPayments = payments.filter(
+    (row) => row.status === "recorded" && !voidInvoiceIds.has(row.invoice_id) && inRange(row.paid_on, from, to),
+  )
   const collectedPaise = recordedPaise(rangedPayments)
   if (collectedPaise == null) return { status: "error", message: "A recorded payment amount could not be read." }
-  const refundedPaise = recordedPaise(refunds.filter((row) => row.status === "processed" && inRange(String(row.created_at || "").slice(0, 10), from, to)).map((row) => ({ ...row, status: "recorded", paid_on: row.created_at })))
+  const refundedPaise = recordedPaise(
+    refunds
+      .filter((row) => row.status === "processed" && !voidInvoiceIds.has(row.invoice_id) && inRange(String(row.created_at || "").slice(0, 10), from, to))
+      .map((row) => ({ ...row, status: "recorded", paid_on: row.created_at })),
+  )
   if (refundedPaise == null) return { status: "error", message: "A processed refund amount could not be read." }
   const netCollectedPaise = Math.max(0, collectedPaise - refundedPaise)
 
@@ -114,14 +122,14 @@ export function summarizeDashboard({
       id: `invoice-${row.id}`,
       at: row.created_at,
       title: row.invoice_number || "Invoice",
-      detail: `Invoice ${row.status}`,
+      detail: `Invoice · ${humanStatus(row.status)}`,
       href: `/invoices/${row.id}`,
     })),
     ...tasks.map((row) => ({
       id: `task-${row.id}`,
       at: row.created_at,
       title: row.title || "Task",
-      detail: `Task ${row.status}`,
+      detail: `Task · ${humanStatus(row.status)}`,
       href: "/tasks",
     })),
     ...leads.map((row) => ({
@@ -135,6 +143,16 @@ export function summarizeDashboard({
     .filter((row) => inRange(row.at, from, to))
     .sort((left, right) => String(right.at || "").localeCompare(String(left.at || "")))
     .slice(0, 8)
+
+  const upcomingDeadlines = projects
+    .filter((row) => {
+      if (row.status === "completed" || row.status === "done" || row.status === "cancelled") return false
+      const key = String(row.deadline || "").slice(0, 10)
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false
+      return !today || key >= today
+    })
+    .sort((left, right) => String(left.deadline || "").localeCompare(String(right.deadline || "")))
+    .slice(0, 5)
 
   return {
     status: "ready",
@@ -155,6 +173,7 @@ export function summarizeDashboard({
     activity,
     recentProjects: projects.slice(0, 5),
     recentClients: clients.slice(0, 5),
+    upcomingDeadlines,
   }
 }
 
@@ -175,7 +194,7 @@ export async function fetchDashboardSummary({ from = "", to = "" } = {}) {
     updates,
     leads,
   ] = await Promise.all([
-    loadAll("clients", "user_id, created_at, profile:profiles!clients_user_id_fkey (full_name, email, status)"),
+    loadAll("clients", "id, user_id, created_at, profile:profiles!clients_user_id_fkey (full_name, email, status)"),
     loadAll("employees", "user_id, created_at"),
     loadAll("employers", "user_id, created_at"),
     loadAll("projects", "id, name, status, deadline, created_at"),

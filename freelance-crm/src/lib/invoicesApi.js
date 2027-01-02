@@ -225,7 +225,16 @@ export async function fetchRecordedInvoiceRevenue() {
   }
 }
 
-export async function fetchRecordedInvoiceRevenueByMonth() {
+function dateInRange(value, from, to) {
+  if (!from && !to) return true
+  const key = String(value || "").slice(0, 10)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false
+  if (from && key < from) return false
+  if (to && key > to) return false
+  return true
+}
+
+export async function fetchRecordedInvoiceRevenueByMonth({ from: rangeFrom = "", to: rangeTo = "" } = {}) {
   if (!supabase) return { status: "error", months: [], message: "Unable to load revenue overview." }
   const totals = new Map()
   let skippedDates = 0
@@ -243,6 +252,7 @@ export async function fetchRecordedInvoiceRevenueByMonth() {
     for (const row of rows) {
       const cents = moneyPaise(row.amount)
       if (cents == null) return { status: "error", months: [], message: "Unable to load revenue overview." }
+      if (!dateInRange(row.paid_on, rangeFrom, rangeTo)) continue
       const month = paymentMonth(row.paid_on)
       if (!month) {
         skippedDates += 1
@@ -273,6 +283,7 @@ export async function fetchRecordedInvoiceRevenueByMonth() {
     for (const row of rows) {
       const cents = moneyPaise(row.amount)
       if (cents == null) return { status: "error", months: [], message: "Unable to load revenue overview." }
+      if (!dateInRange(row.created_at, rangeFrom, rangeTo)) continue
       const month = paymentMonth(row.created_at)
       if (!month) {
         skippedDates += 1
