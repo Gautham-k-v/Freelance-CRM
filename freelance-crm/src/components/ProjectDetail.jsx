@@ -14,7 +14,7 @@ import {
   projectStart,
   projectStatus,
 } from "../lib/projectFields.js"
-import { formatDate, formatMoney } from "../utils/format.js"
+import { formatDate, formatInr } from "../utils/format.js"
 import PersonName from "./PersonName.jsx"
 import ClientProjectTeam from "./projects/ClientProjectTeam.jsx"
 import ProjectFilesSection from "./projects/ProjectFilesSection.jsx"
@@ -68,7 +68,7 @@ export default function ProjectDetail({ project, canManage, backTo, backLabel, o
         <dl className="meta-grid">
           <Fact label="Status">{status ? humanStatus(status) : null}</Fact>
           <Fact label="Progress">{progress == null ? "No tasks yet" : `${progress}%`}</Fact>
-          {showInternal ? <Fact label="Budget">{budget == null ? null : formatMoney(Number(budget))}</Fact> : null}
+          {showInternal ? <Fact label="Budget">{budget == null ? null : formatInr(Number(budget))}</Fact> : null}
           <Fact label="Start">{start ? formatDate(start) : null}</Fact>
           <Fact label="Expected delivery">{deadline ? formatDate(deadline) : null}</Fact>
           {leadLabel ? <Fact label="Lead">{leadLabel}</Fact> : null}
